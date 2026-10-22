@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://trivoallan.github.io/regis/schemas/playbook/v1alpha1/playbook.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/SNCFdevelopers/regis/main/regis/schemas/playbook/v1alpha1/playbook.schema.json
 #
 # Tier allégé — régimes DÉROGATOIRE et REDISTRIBUTION (D-05, D-19).
 # D-05 le définit mot pour mot : « rédhibitoires réduits à secrets et licence,

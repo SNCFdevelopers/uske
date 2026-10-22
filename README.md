@@ -5,9 +5,9 @@
 <!-- trio:begin -->
 > **regis** says whether. **knock** does. **uske** beats time, and records.
 
-Together they form an admission gate for container images. [knock](https://github.com/trivoallan/knock)
-plans every import, update or rebuild; [regis](https://github.com/trivoallan/regis) judges each image
-against a declarative playbook; knock applies only what was accepted; [uske](https://github.com/trivoallan/uske)
+Together they form an admission gate for container images. [knock](https://github.com/SNCFdevelopers/knock)
+plans every import, update or rebuild; [regis](https://github.com/SNCFdevelopers/regis) judges each image
+against a declarative playbook; knock applies only what was accepted; [uske](https://github.com/SNCFdevelopers/uske)
 runs this screening on a schedule and records every decision.
 
 ```mermaid
@@ -60,7 +60,7 @@ cluster with Argo Workflows and a registry, then follow the instructions it prin
 screening:
 
 ```bash
-git clone https://github.com/trivoallan/uske && cd uske
+git clone https://github.com/SNCFdevelopers/uske && cd uske
 deploy/kind/up.sh        # kind + Argo Workflows + a local registry
 deploy/kind/up.sh down   # when you are done
 ```

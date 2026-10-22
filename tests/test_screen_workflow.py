@@ -458,7 +458,7 @@ class Shape(unittest.TestCase):
             "KNOCK_ATTEST_SIGNER=keyless",
             "KNOCK_ATTEST_VERIFY_OIDC_ISSUER=https://token.actions.githubusercontent.com",
             (
-                r"KNOCK_ATTEST_VERIFY_IDENTITY=^https://github\.com/trivoallan/uske/"
+                r"KNOCK_ATTEST_VERIFY_IDENTITY=^https://github\.com/SNCFdevelopers/uske/"
                 r"\.github/workflows/extra-screen\.yml@"
             ),
             "ACTIONS_ID_TOKEN_REQUEST_URL",

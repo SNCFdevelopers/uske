@@ -21,7 +21,7 @@ screening : tout passe par le verbe.
 #### Scenario: Un appel minimal
 
 - **GIVEN** un dépôt de politiques dont un job déclare
-  `uses: trivoallan/uske/.github/workflows/extra-screen.yml@<version>`, avec
+  `uses: SNCFdevelopers/uske/.github/workflows/extra-screen.yml@<version>`, avec
   `policy: policies/x.yaml` et `registries`
 - **WHEN** le job tourne
 - **THEN** `uske screen --policy policies/x.yaml` est lancée une fois
@@ -62,7 +62,7 @@ conteneur du placeur, par leur nom. Avec `cosign-key` (et `cosign-password`), il
 clé (`KNOCK_ATTEST_SIGNER=key`) : la clé est écrite dans un fichier lisible du seul runner, monté
 en lecture seule dans le seul conteneur du placeur. Sans clé, la promotion d'une image réparée
 SHALL exiger une signature émise par `token.actions.githubusercontent.com` pour l'identité du
-workflow appelé, `trivoallan/uske/.github/workflows/extra-screen.yml`, quel que soit son ref.
+workflow appelé, `SNCFdevelopers/uske/.github/workflows/extra-screen.yml`, quel que soit son ref.
 
 #### Scenario: Une image réparée promue sans clé
 
