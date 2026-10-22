@@ -81,7 +81,7 @@ jobs:
           POLICY: ${{ inputs.policy }}
           USKE_REF: ${{ inputs.uske-ref }}
         run: |
-          uv tool install -q "git+https://github.com/trivoallan/uske@${USKE_REF:-v$USKE_VERSION}"
+          uv tool install -q "git+https://github.com/SNCFdevelopers/uske@${USKE_REF:-v$USKE_VERSION}"
           want="$(realpath -- "$POLICY")"
           # Une affectation à part : `set -e` arrête le job sur l'erreur d'`uske list` elle-même.
           out="$(uske list --policies "$(dirname -- "$POLICY")")"
@@ -121,7 +121,7 @@ jobs:
       - name: Installer uske
         env:
           USKE_REF: ${{ inputs.uske-ref }}
-        run: uv tool install -q "git+https://github.com/trivoallan/uske@${USKE_REF:-v$USKE_VERSION}"
+        run: uv tool install -q "git+https://github.com/SNCFdevelopers/uske@${USKE_REF:-v$USKE_VERSION}"
       - name: Poser l'identité git
         run: |
           git config --global user.name "uske"
@@ -224,7 +224,7 @@ jobs:
           # Sans clé, la promotion vérifie l'identité du workflow appelé, quel que soit son ref.
           signer="-e KNOCK_ATTEST_SIGNER=keyless -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN"
           signer="$signer -e KNOCK_ATTEST_VERIFY_OIDC_ISSUER=https://token.actions.githubusercontent.com"
-          signer="$signer -e 'KNOCK_ATTEST_VERIFY_IDENTITY=^https://github\.com/trivoallan/uske/\.github/workflows/extra-screen\.yml@'"
+          signer="$signer -e 'KNOCK_ATTEST_VERIFY_IDENTITY=^https://github\.com/SNCFdevelopers/uske/\.github/workflows/extra-screen\.yml@'"
           if [ -n "$COSIGN_KEY" ]; then
             K="$RUNNER_TEMP/cosign.key"
             (umask 077; printf '%s\n' "$COSIGN_KEY" > "$K")

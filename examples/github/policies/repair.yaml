@@ -15,4 +15,4 @@ spec:
       remediate:
         - rewritePackageSources: {mirror: public}
         - upgradePackages: {}
-      destinations: [{registry: ghcr, project: trivoallan, repository: uske-example/alpine-repaired}]
+      destinations: [{registry: ghcr, project: sncfdevelopers, repository: uske-example/alpine-repaired}]

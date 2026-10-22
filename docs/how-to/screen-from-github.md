@@ -1,7 +1,7 @@
 # Screen from GitHub Actions
 
 This guide shows how to screen one policy from a policy repository, with the reusable workflow
-`trivoallan/uske/.github/workflows/extra-screen.yml`. The workflow runs `uske screen` on a
+`SNCFdevelopers/uske/.github/workflows/extra-screen.yml`. The workflow runs `uske screen` on a
 GitHub-hosted runner, writes the journal to a branch of your repository, and attaches the reports to
 the run. For every input, see the [reference](../reference/screen-workflow.md).
 
@@ -35,7 +35,7 @@ jobs:
       contents: write
       packages: write
       id-token: write
-    uses: trivoallan/uske/.github/workflows/extra-screen.yml@v0.11
+    uses: SNCFdevelopers/uske/.github/workflows/extra-screen.yml@v0.11
     with:
       policy: policies/x.yaml
       registries: '{"ghcr": {"host": "ghcr.io"}, "transit": {"host": "ghcr.io/<owner>/uske-transit"}}'
@@ -71,7 +71,7 @@ jobs:
       contents: write
       packages: write
       id-token: write
-    uses: trivoallan/uske/.github/workflows/extra-screen.yml@v0.11
+    uses: SNCFdevelopers/uske/.github/workflows/extra-screen.yml@v0.11
     with:
       policy: ${{ matrix.policy }}
       registries: '{"ghcr": {"host": "ghcr.io"}}'

@@ -1,6 +1,6 @@
 # Screen workflow reference
 
-`trivoallan/uske/.github/workflows/extra-screen.yml` is a reusable workflow that screens one policy
+`SNCFdevelopers/uske/.github/workflows/extra-screen.yml` is a reusable workflow that screens one policy
 with `uske screen`. For a walk-through, see [Screen from GitHub Actions](../how-to/screen-from-github.md).
 The file name and the inputs are a public interface: renaming or removing one is a breaking change.
 
@@ -90,9 +90,9 @@ In keyless mode, the promotion verifies the signature against this issuer and id
 | Setting | Value |
 | --- | --- |
 | `KNOCK_ATTEST_VERIFY_OIDC_ISSUER` | `https://token.actions.githubusercontent.com` |
-| `KNOCK_ATTEST_VERIFY_IDENTITY` | `^https://github\.com/trivoallan/uske/\.github/workflows/extra-screen\.yml@` |
+| `KNOCK_ATTEST_VERIFY_IDENTITY` | `^https://github\.com/SNCFdevelopers/uske/\.github/workflows/extra-screen\.yml@` |
 
 In a reusable workflow the certificate names the called workflow, not the calling repository. The
-identity is therefore hard-coded to `trivoallan/uske`, for any ref. A fork of the workflow must change
+identity is therefore hard-coded to `SNCFdevelopers/uske`, for any ref. A fork of the workflow must change
 it, or the promotion refuses its own signatures. It does not bind the signature to the calling
 repository.

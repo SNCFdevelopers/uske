@@ -61,8 +61,8 @@ their exit codes. Three environment variables change that:
 
 ```bash
 # A prefix replaces the command name; the arguments are appended.
-export USKE_REGIS_CMD="docker run --rm -v $PWD:$PWD ghcr.io/trivoallan/regis:VERSION"
-export USKE_KNOCK_CMD="docker run --rm -v $PWD:$PWD --env-file knock.env ghcr.io/trivoallan/knock:VERSION"
+export USKE_REGIS_CMD="docker run --rm -v $PWD:$PWD ghcr.io/sncfdevelopers/regis:VERSION"
+export USKE_KNOCK_CMD="docker run --rm -v $PWD:$PWD --env-file knock.env ghcr.io/sncfdevelopers/knock:VERSION"
 # Run by `sh -c`, with USKE_POLICY, USKE_RESULTS and USKE_STEP set, after each step that wrote the journal.
 export USKE_AFTER_RECORD='git -C "$USKE_RESULTS" add -A && git -C "$USKE_RESULTS" commit -qm "journal($USKE_POLICY): $USKE_STEP"'
 ```
@@ -77,7 +77,7 @@ cache in the `regis` container (`~/.cache/grype/db` is grype's default cache, fi
 export USKE_REGIS_CMD="docker run --rm -v $PWD:$PWD -v $HOME/.cache/grype/db:/grype-db \
   -e GRYPE_DB_CACHE_DIR=/grype-db -e GRYPE_DB_AUTO_UPDATE=false \
   -e GRYPE_DB_MAX_ALLOWED_BUILT_AGE=48h -e GRYPE_CHECK_FOR_APP_UPDATE=false \
-  ghcr.io/trivoallan/regis:VERSION"
+  ghcr.io/sncfdevelopers/regis:VERSION"
 ```
 
 Fill the cache once: run `grype db update` with `GRYPE_DB_CACHE_DIR` set to that directory, or
@@ -244,7 +244,7 @@ The journal lives on the `uske-results` volume. Read it from a throwaway pod tha
 volume read-only, in the namespace where the `CronWorkflow` runs, with the image it runs:
 
 ```bash
-NS=uske IMAGE=ghcr.io/trivoallan/uske:VERSION REF=docker.io/library/redis:7.2.8
+NS=uske IMAGE=ghcr.io/sncfdevelopers/uske:VERSION REF=docker.io/library/redis:7.2.8
 kubectl -n "$NS" run uske-decisions --rm -i -q --restart=Never --image="$IMAGE" --overrides='{
   "spec": {
     "volumes": [{"name": "results", "persistentVolumeClaim": {"claimName": "uske-results", "readOnly": true}}],

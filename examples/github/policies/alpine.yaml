@@ -10,4 +10,4 @@ spec:
   imports:
     - name: v3
       tags: {includeRegex: "^3\\.22\\.[0-9]+$"}
-      destinations: [{registry: ghcr, project: trivoallan, repository: uske-example/alpine}]
+      destinations: [{registry: ghcr, project: sncfdevelopers, repository: uske-example/alpine}]

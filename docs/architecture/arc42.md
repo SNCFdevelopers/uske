@@ -88,7 +88,7 @@ The measurable scenarios are in *Quality Requirements* (`QS-01` to `QS-07`).
 | **Platform owner** — runs the registry; main persona | persona; with no real person in the role, the maintainer answers | A screening runs on schedule without them, nothing doubtful gets in, and they understand the sequence of steps well enough to replay a failed screening on their own. |
 | **Application team** — waits for an image to ship | persona; the maintainer answers | To know why its image did not arrive: the reason for the refusal and the rule applied, without digging. |
 | **Security / compliance auditor** | persona; the maintainer answers | A journal that is authoritative: for an image and a date, the decision, the playbook and the reason; and proof that no line was rewritten. |
-| **Author and maintainer** | repository `trivoallan/uske` | To know where to put code and what may depend on what; to find why a decision was made. First real user, on a single registry. |
+| **Author and maintainer** | repository `SNCFdevelopers/uske` | To know where to put code and what may depend on what; to find why a decision was made. First real user, on a single registry. |
 | **Agents that write the changes** | the repository's agent context | To read the goals and the decisions in one place, without deducing them from the code. |
 
 **These five roles are the stakeholders of the system, not the readership of this document.**

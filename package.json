@@ -11,15 +11,15 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/trivoallan/uske.git"
+    "url": "git+https://github.com/SNCFdevelopers/uske.git"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/trivoallan/uske/issues"
+    "url": "https://github.com/SNCFdevelopers/uske/issues"
   },
-  "homepage": "https://github.com/trivoallan/uske#readme",
+  "homepage": "https://github.com/SNCFdevelopers/uske#readme",
   "devDependencies": {
     "surdesrails": "github:trivoallan/surdesrails#releaser-pleaser--branches--main"
   },
