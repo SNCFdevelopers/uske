@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1](https://github.com/SNCFdevelopers/uske/compare/v0.11.0...v0.11.1) (2026-10-22)
+
+
+### Bug Fixes
+
+* **ci:** vérifier les attestations du screening sous l'identité SNCFdevelopers ([#67](https://github.com/SNCFdevelopers/uske/issues/67)) ([8f3a319](https://github.com/SNCFdevelopers/uske/commit/8f3a319dcbd116d7e85939c359a8b52ae61189b2))
+
 ## [0.11.0](https://github.com/trivoallan/uske/compare/v0.10.0...v0.11.0) (2026-10-17)
 
 
