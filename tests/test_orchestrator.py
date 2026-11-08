@@ -287,11 +287,17 @@ def plan(
     kind: str = "import",
     transformed: bool | None = None,
     remediated: bool | None = None,
+    staged: bool | None = None,
+    transform_version: str | None = None,
 ) -> dict:
     """A ReconcilePlan as `knock reconcile --plan-out` writes it: (tag, source digest) per op."""
     extra = {} if transformed is None else {"transformed": transformed}
     if remediated is not None:
         extra["remediated"] = remediated
+    if staged is not None:
+        extra["staged"] = staged
+    if transform_version is not None:
+        extra["transformVersion"] = transform_version
     return {
         "apiVersion": "knock.io/v1alpha1",
         "kind": "ReconcilePlan",
@@ -839,7 +845,15 @@ class Rebuild(Workdir):
         rebuilt = plan(self.NAME, [("1.0", D1)], transformed=True)
         self.assertEqual(
             self.approve(rebuilt),
-            ({"approved": 0, "ordered": 0, "discarded": {"no-transit": 1}}, []),
+            (
+                {
+                    "approved": 0,
+                    "ordered": 0,
+                    "staged": 0,
+                    "discarded": {"no-transit": 1},
+                },
+                [],
+            ),
         )
         self.assertEqual(
             self.approve(rebuilt, "--transit", "")[0]["discarded"], {"no-transit": 1}
@@ -964,6 +978,8 @@ class Rebuild(Workdir):
             self.SOURCE,
             "--source-digest",
             source,
+            "--epoch",  # a repaired image: built under an order
+            "20261016T020000Z",
         )
         self.assertEqual(code, 0)
         return lines
@@ -1052,7 +1068,10 @@ class Rebuild(Workdir):
         rebuilt = plan(self.NAME, [("1.0", D1)], transformed=True)
         self.assertEqual(
             self.approve(rebuilt, "--transit", "transit"),
-            ({"approved": 0, "ordered": 0, "discarded": {"refused": 1}}, []),
+            (
+                {"approved": 0, "ordered": 0, "staged": 0, "discarded": {"refused": 1}},
+                [],
+            ),
         )
         todo = run(
             "pending",
@@ -1087,7 +1106,15 @@ class Rebuild(Workdir):
         self.record("held-third.json", self.judge_held(D1, S3, report(None)))
         self.assertEqual(
             self.approve(rebuilt, "--transit", "transit"),
-            ({"approved": 0, "ordered": 0, "discarded": {"attempts-exhausted": 1}}, []),
+            (
+                {
+                    "approved": 0,
+                    "ordered": 0,
+                    "staged": 0,
+                    "discarded": {"attempts-exhausted": 1},
+                },
+                [],
+            ),
         )
         self.assertEqual(
             self.journal()[-1]["digest"], S3
@@ -1387,3 +1414,148 @@ class NothingHardcoded(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TransformationJudged(Workdir):
+    """A rebuild whose transform alters behavior is held and judged (transformation-jugee)."""
+
+    POLICY, NAME, SOURCE, HELD = (
+        Rebuild.POLICY,
+        Rebuild.NAME,
+        Rebuild.SOURCE,
+        Rebuild.HELD,
+    )
+    record = Rebuild.record
+    judge_source = Rebuild.judge_source
+    approve = Rebuild.approve
+    journal = Rebuild.journal
+    pending_held = Rebuild.pending_held
+    QUARANTINED = report("Quarantaine", [SECRET_FAILED])
+
+    def judge_held(self, value, *extra: str) -> list[dict]:
+        code, lines = run(
+            "classify",
+            "--playbook",
+            str(FULL),
+            "--ref",
+            self.HELD,
+            "--digest",
+            S1,
+            "--report",
+            self.write("held.json", value),
+            "--source-ref",
+            self.SOURCE,
+            "--source-digest",
+            D1,
+            *extra,
+        )
+        self.assertEqual(code, 0)
+        return lines
+
+    def close(self, version: str = "v1") -> None:
+        """The source is sound, its transformed image refused under `version`."""
+        self.judge_source(D1, report("Placement direct"))
+        self.record(
+            "closing.json",
+            self.judge_held(self.QUARANTINED, "--transform-version", version),
+        )
+
+    def test_a_staged_operation_is_handed_back_and_counted(self):
+        self.judge_source(D1, report("Placement direct"))
+        value = plan(self.NAME, [("1.0", D1)], staged=True, transform_version="v1")
+        result, tags = self.approve(value, "--transit", "t")
+        self.assertEqual(tags, ["1.0"])
+        self.assertEqual((result["ordered"], result["staged"]), (0, 1))
+        approved = json.loads((self.tmp / "approved.json").read_text())
+        self.assertNotIn("remediate", approved["operations"][0])
+
+    def test_without_a_transit_only_the_staged_operation_is_withheld(self):
+        self.judge_source(D1, report("Placement direct"))
+        self.judge_source(D2, report("Placement direct"))
+        value = plan(self.NAME, [("1.0", D1), ("1.1", D2)])
+        value["operations"][0].update(staged=True, transformVersion="v1")
+        out = self.tmp / "approve-lines.json"
+        result, tags = self.approve(value, "--lines-out", str(out))
+        self.assertEqual(tags, ["1.1"])
+        self.assertEqual(result["discarded"], {"no-transit": 1})
+        [line] = json.loads(out.read_text())
+        self.assertEqual(
+            (line["digest"], line["state"], line["reason"]),
+            (D1, "inconclusive", "uske/no-transit"),
+        )
+
+    def test_a_plan_without_the_key_counts_nothing_staged(self):
+        self.judge_source(D1, report("Placement direct"))
+        result, tags = self.approve(plan(self.NAME, [("1.0", D1)], transformed=True))
+        self.assertEqual((tags, result["staged"]), (["1.0"], 0))
+
+    def test_a_refused_transformed_image_does_not_close_as_a_remediation(self):
+        lines = self.judge_held(self.QUARANTINED, "--transform-version", "v1")
+        closing = lines[-1]
+        self.assertEqual(
+            (closing["digest"], closing["state"], closing["reason"]),
+            (D1, "quarantine", "uske/transformation-refused"),
+        )
+        self.assertEqual(closing["transform_version"], "v1")
+
+    def test_a_refused_repaired_image_is_a_remediation_refusal_whatever_its_transform(
+        self,
+    ):
+        lines = self.judge_held(
+            self.QUARANTINED, "--epoch", "20261016T020000Z", "--transform-version", "v1"
+        )
+        self.assertEqual(lines[-1]["reason"], "uske/remediation-refused")
+        self.assertNotIn("transform_version", lines[-1])
+
+    def test_an_admitted_held_image_writes_no_closing_line(self):
+        lines = self.judge_held(report("Placement direct"), "--transform-version", "v1")
+        self.assertEqual([l["digest"] for l in lines], [S1])
+
+    def test_a_refused_source_is_withheld_while_its_transform_is_unchanged(self):
+        self.close("v1")
+        for version in ("v1", None):  # unchanged, or absent from the plan
+            with self.subTest(version=version):
+                value = plan(
+                    self.NAME, [("1.0", D1)], staged=True, transform_version=version
+                )
+                result, tags = self.approve(value, "--transit", "t")
+                self.assertEqual(tags, [])
+                self.assertEqual(result["discarded"], {"transformation-refused": 1})
+
+    def test_a_refused_source_is_handed_back_once_its_transform_changes(self):
+        self.close("v1")
+        value = plan(self.NAME, [("1.0", D1)], staged=True, transform_version="v2")
+        result, tags = self.approve(value, "--transit", "t")
+        self.assertEqual((tags, result["staged"]), (["1.0"], 1))
+
+    def test_a_refusal_line_without_a_version_keeps_the_source_withheld(self):
+        self.judge_source(D1, report("Placement direct"))
+        self.record("closing.json", self.judge_held(self.QUARANTINED))
+        value = plan(self.NAME, [("1.0", D1)], staged=True, transform_version="v2")
+        self.assertEqual(self.approve(value, "--transit", "t")[1], [])
+
+    def test_held_images_left_without_a_verdict_exhaust_a_staged_operation(self):
+        self.judge_source(D1, report("Placement direct"))
+        self.record(
+            "unjudged.json",
+            [
+                {
+                    "ts": f"2026-11-08T00:00:0{i}Z",
+                    "ref": self.HELD,
+                    "digest": f"sha256:{i}",
+                    "state": "inconclusive",
+                    "ruleset": "none",
+                    "source": D1,
+                }
+                for i in range(3)
+            ],
+        )
+        value = plan(self.NAME, [("1.0", D1)], staged=True, transform_version="v1")
+        result, tags = self.approve(value, "--transit", "t")
+        self.assertEqual((tags, result["discarded"]), ([], {"attempts-exhausted": 1}))
+
+    def test_a_held_candidate_carries_its_transform_version(self):
+        value = staged(self.NAME, [("1.0", D1, S1), ("1.1", D2, S2)])
+        value["entries"][0]["transformVersion"] = "v1"
+        todo = self.pending_held(value)
+        self.assertEqual([c.get("transformVersion") for c in todo], ["v1", ""])

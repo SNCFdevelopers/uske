@@ -31,6 +31,8 @@ class ResultLine:
     placed: str | None = (
         None  # on a placement line: the digest knock wrote at the destination
     )
+    # on a `uske/transformation-refused` closing line: the transform version refused
+    transform_version: str | None = None
 
     def to_dict(self) -> dict:
         return {k: v for k, v in asdict(self).items() if v is not None}

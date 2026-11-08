@@ -8,8 +8,10 @@
 
 The policy is the directory's name; its plan is FAKE_PLANS/<name>.json (default: the fixtures),
 an empty plan if there is none. An approved operation is imported, unless it carries a remediation
-order: it is then held in the transit when one is given, withheld otherwise. Held and written
-digests derive from the source digest (`held_digest`, `placed_digest`).
+order: it is then held in the transit when one is given, withheld otherwise. An operation marked
+`staged` (its transform alters behavior) is held too; without a transit the whole apply fails,
+as knock refuses such a plan. Held and written digests derive from the source digest, and a held
+one from the transform version too (`held_digest`, `placed_digest`).
 
 FAKE_FAIL, comma-separated `step` or `step:policy` (step: plan, apply, promote), makes that step
 exit 1; an apply that fails still writes what it did. Each call is logged to FAKE_CALLS.
@@ -25,8 +27,9 @@ from pathlib import Path
 PLANS = Path(__file__).resolve().parent.parent / "fixtures" / "fakes" / "plans"
 
 
-def held_digest(source: str) -> str:
-    return "sha256:" + hashlib.sha256(f"held:{source}".encode()).hexdigest()
+def held_digest(source: str, transform_version: str = "") -> str:
+    seed = f"held:{source}" + (f":{transform_version}" if transform_version else "")
+    return "sha256:" + hashlib.sha256(seed.encode()).hexdigest()
 
 
 def placed_digest(source: str) -> str:
@@ -50,9 +53,12 @@ def apply(argv: list[str], policy: str) -> None:
     plan = json.loads(Path(option(argv, "--apply-plan")).read_text())
     transit, staged_out = option(argv, "--stage-to"), option(argv, "--staged-out")
     applied, held = [], []
+    if not transit and any(op.get("staged") for op in plan.get("operations") or []):
+        print("the plan holds a rebuild whose transform alters behavior", file=sys.stderr)
+        sys.exit(1)
     for op in plan.get("operations") or []:
         base = {k: op[k] for k in ("policy", "destination", "tag", "sourceDigest")}
-        if not op.get("remediate"):
+        if not op.get("remediate") and not op.get("staged"):
             applied.append(
                 {**base, "kind": "imported", "writtenDigest": placed_digest(op["sourceDigest"])}
             )
@@ -66,8 +72,12 @@ def apply(argv: list[str], policy: str) -> None:
                     "source": op["source"],
                     "sourceTag": op["sourceTag"],
                     "staged": f"harbor.example/{transit}/app",
-                    "stagedDigest": held_digest(op["sourceDigest"]),
-                    "epoch": op["remediate"].get("epoch") or "",
+                    "stagedDigest": held_digest(
+                        op["sourceDigest"],
+                        "" if op.get("remediate") else op.get("transformVersion") or "",
+                    ),
+                    "epoch": (op.get("remediate") or {}).get("epoch") or "",
+                    "transformVersion": op.get("transformVersion") or "",
                     "aliases": [],
                 }
             )

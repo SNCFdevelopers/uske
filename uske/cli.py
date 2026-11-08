@@ -127,8 +127,9 @@ def classify_lines(
     source_digest: str,
     epoch: str,
     run: str,
+    transform_version: str = "",
 ) -> list[dict]:
-    """The result lines of one judged digest: one, or two when a repaired image closes its source.
+    """The result lines of one judged digest: one, or two when a held image closes its source.
 
     The report is read where the screening wrote it, and recorded where it will still be.
     """
@@ -178,7 +179,9 @@ def classify_lines(
         outcomes.Outcome.TRANSFORMATION_REQUIRED,
         outcomes.Outcome.QUARANTINE,
     ):
-        # the repaired image was judged and refused: close the source, one attempt only
+        # the held image was judged and refused. Repaired (an order's epoch): the source is
+        # closed, one attempt only. Transformed only: the transform is at fault, not the
+        # source, which is judged again under another transform version.
         lines.append(
             results.ResultLine(
                 ts=line.ts,
@@ -186,10 +189,13 @@ def classify_lines(
                 digest=source_digest,
                 state=outcomes.Outcome.QUARANTINE.value,
                 ruleset=ruleset,
-                reason=gate.REMEDIATION_REFUSED,
+                reason=gate.REMEDIATION_REFUSED
+                if epoch
+                else gate.TRANSFORMATION_REFUSED,
                 report=line.report,
                 run=line.run,
                 rebuilt=digest,
+                transform_version=None if epoch else transform_version or None,
             ).to_dict()
         )
     return lines
@@ -207,6 +213,7 @@ def cmd_classify(args) -> None:
         args.source_digest,
         args.epoch,
         args.run_id,
+        args.transform_version,
     )
     # the first gate prints one line, a held image the list of its lines
     _json(lines if args.source_digest else lines[0])
@@ -316,6 +323,7 @@ def approve_plan(
     count = {
         "approved": len(approved["operations"]),
         "ordered": gate.ordered(approved),
+        "staged": gate.staged(approved),
         "discarded": discarded,
     }
     if lines_out:
@@ -679,6 +687,11 @@ def parser() -> argparse.ArgumentParser:
         "--epoch",
         default="",
         help="for a held image: the remediation order it was built under",
+    )
+    s.add_argument(
+        "--transform-version",
+        default="",
+        help="for a held image: the transform version it was built under",
     )
     s.add_argument(
         "--run",

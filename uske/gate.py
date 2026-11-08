@@ -24,6 +24,7 @@ REBUILD_REFUSED = (
 )
 REMEDIATION_REFUSED = "uske/remediation-refused"
 REMEDIATION_UNDECLARED = "uske/remediation-undeclared"
+TRANSFORMATION_REFUSED = "uske/transformation-refused"
 NO_TRANSIT = "uske/no-transit"
 
 
@@ -73,8 +74,20 @@ def _decide(
     """
     line = last.get(op["sourceDigest"]) or {}
     state = line.get("state")
+    if line.get("reason") == TRANSFORMATION_REFUSED:
+        # the source was sound, the image its transform built refused: judged again only
+        # under another transform version; an absent version reads as unchanged
+        refused, planned = line.get("transform_version"), op.get("transformVersion")
+        if not refused or not planned or refused == planned:
+            return "transformation-refused"
+        state = Outcome.DIRECT_PLACEMENT
     if state == Outcome.DIRECT_PLACEMENT and op.get("remediated") is not True:
-        return None
+        if op.get("staged") is not True:
+            return None
+        # its transform alters behavior: knock holds the image for a verdict
+        if attempts(lines, op["sourceDigest"]) >= MAX_ATTEMPTS:
+            return "attempts-exhausted"
+        return None if transit else "no-transit"
     if state != Outcome.DIRECT_PLACEMENT and (
         state != Outcome.TRANSFORMATION_REQUIRED or not line.get("repairable")
     ):
@@ -139,6 +152,15 @@ def approve(
 def ordered(plan: dict) -> int:
     """How many operations of an approved plan carry a remediation order."""
     return sum(1 for op in plan.get("operations") or [] if op.get("remediate"))
+
+
+def staged(plan: dict) -> int:
+    """How many operations of an approved plan knock holds for a verdict without an order."""
+    return sum(
+        1
+        for op in plan.get("operations") or []
+        if op.get("staged") is True and not op.get("remediate")
+    )
 
 
 def from_applied(
@@ -228,6 +250,7 @@ def staged_candidates(staged: dict, policy: Policy) -> list[dict]:
                 "source": e["sourceDigest"],
                 "sourceRef": f"{e['source']}:{e['sourceTag']}",
                 "epoch": e.get("epoch") or "",
+                "transformVersion": e.get("transformVersion") or "",
             },
         )
     return list(seen.values())
