@@ -76,12 +76,21 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+      # Le banc installe uske depuis le commit à éprouver. Le dépôt est privé : `git+https` sans
+      # jeton n'y lit rien, actions/checkout passe par le jeton du run.
+      - if: inputs.uske-ref != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: SNCFdevelopers/uske
+          ref: ${{ inputs.uske-ref }}
+          path: .uske-src
+          persist-credentials: false
       - id: name
         env:
           POLICY: ${{ inputs.policy }}
           USKE_REF: ${{ inputs.uske-ref }}
         run: |
-          uv tool install -q "git+https://github.com/SNCFdevelopers/uske@${USKE_REF:-v$USKE_VERSION}"
+          if [ -n "$USKE_REF" ]; then uv tool install -q ./.uske-src; else uv tool install -q "git+https://github.com/SNCFdevelopers/uske@v$USKE_VERSION"; fi
           want="$(realpath -- "$POLICY")"
           # Une affectation à part : `set -e` arrête le job sur l'erreur d'`uske list` elle-même.
           out="$(uske list --policies "$(dirname -- "$POLICY")")"
@@ -118,10 +127,20 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+      # Le banc installe uske depuis le commit à éprouver. Le dépôt est privé : `git+https` sans
+      # jeton n'y lit rien, actions/checkout passe par le jeton du run.
+      - if: inputs.uske-ref != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: SNCFdevelopers/uske
+          ref: ${{ inputs.uske-ref }}
+          path: .uske-src
+          persist-credentials: false
       - name: Installer uske
         env:
           USKE_REF: ${{ inputs.uske-ref }}
-        run: uv tool install -q "git+https://github.com/SNCFdevelopers/uske@${USKE_REF:-v$USKE_VERSION}"
+        run: |
+          if [ -n "$USKE_REF" ]; then uv tool install -q ./.uske-src; else uv tool install -q "git+https://github.com/SNCFdevelopers/uske@v$USKE_VERSION"; fi
       - name: Poser l'identité git
         run: |
           git config --global user.name "uske"
