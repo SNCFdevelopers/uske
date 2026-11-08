@@ -59,8 +59,8 @@ env:
   USKE_VERSION: 0.11.1 # x-release-please-version
   # renovate: datasource=docker depName=ghcr.io/trivoallan/regis
   REGIS_VERSION: 0.42.0
-  # renovate: datasource=docker depName=ghcr.io/trivoallan/knock
-  KNOCK_VERSION: 0.16.0
+  # renovate: datasource=docker depName=ghcr.io/sncfdevelopers/knock
+  KNOCK_VERSION: 0.18.0
   # renovate: datasource=docker depName=moby/buildkit
   BUILDKIT_VERSION: v0.34.0
 
@@ -76,12 +76,21 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+      # Le banc installe uske depuis le commit à éprouver. Le dépôt est privé : `git+https` sans
+      # jeton n'y lit rien, actions/checkout passe par le jeton du run.
+      - if: inputs.uske-ref != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: SNCFdevelopers/uske
+          ref: ${{ inputs.uske-ref }}
+          path: .uske-src
+          persist-credentials: false
       - id: name
         env:
           POLICY: ${{ inputs.policy }}
           USKE_REF: ${{ inputs.uske-ref }}
         run: |
-          uv tool install -q "git+https://github.com/SNCFdevelopers/uske@${USKE_REF:-v$USKE_VERSION}"
+          if [ -n "$USKE_REF" ]; then uv tool install -q ./.uske-src; else uv tool install -q "git+https://github.com/SNCFdevelopers/uske@v$USKE_VERSION"; fi
           want="$(realpath -- "$POLICY")"
           # Une affectation à part : `set -e` arrête le job sur l'erreur d'`uske list` elle-même.
           out="$(uske list --policies "$(dirname -- "$POLICY")")"
@@ -118,10 +127,20 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+      # Le banc installe uske depuis le commit à éprouver. Le dépôt est privé : `git+https` sans
+      # jeton n'y lit rien, actions/checkout passe par le jeton du run.
+      - if: inputs.uske-ref != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: SNCFdevelopers/uske
+          ref: ${{ inputs.uske-ref }}
+          path: .uske-src
+          persist-credentials: false
       - name: Installer uske
         env:
           USKE_REF: ${{ inputs.uske-ref }}
-        run: uv tool install -q "git+https://github.com/SNCFdevelopers/uske@${USKE_REF:-v$USKE_VERSION}"
+        run: |
+          if [ -n "$USKE_REF" ]; then uv tool install -q ./.uske-src; else uv tool install -q "git+https://github.com/SNCFdevelopers/uske@v$USKE_VERSION"; fi
       - name: Poser l'identité git
         run: |
           git config --global user.name "uske"
@@ -188,7 +207,7 @@ jobs:
         name: Tirer les images et lancer BuildKit
         run: |
           docker pull -q "ghcr.io/trivoallan/regis:$REGIS_VERSION-full"
-          docker pull -q "ghcr.io/trivoallan/knock:$KNOCK_VERSION"
+          docker pull -q "ghcr.io/sncfdevelopers/knock:$KNOCK_VERSION"
           # Toujours lancé, même sans transit : une politique à `transform:` est reconstruite
           # et placée sans être réparée.
           docker run -d --name buildkitd --privileged -p 127.0.0.1:1234:1234 \
@@ -233,7 +252,7 @@ jobs:
           common="docker run --rm --network host --user $U -v $W:$W -v $T:$T -w $W"
           {
             echo "USKE_REGIS_CMD=$common -v $C:/home/regis/.docker/config.json:ro -v $RUNNER_TEMP/grype-db:/grype-db -e GRYPE_DB_CACHE_DIR=/grype-db -e GRYPE_DB_AUTO_UPDATE=false -e GRYPE_DB_MAX_ALLOWED_BUILT_AGE=48h -e GRYPE_CHECK_FOR_APP_UPDATE=false ghcr.io/trivoallan/regis:$REGIS_VERSION-full"
-            echo "USKE_KNOCK_CMD=$common -v $C:/tmp/.docker/config.json:ro -e KNOCK_REGISTRIES -e KNOCK_TRANSFORM_PACKAGE_MIRRORS $signer -e BUILDKIT_HOST=tcp://127.0.0.1:1234 ghcr.io/trivoallan/knock:$KNOCK_VERSION"
+            echo "USKE_KNOCK_CMD=$common -v $C:/tmp/.docker/config.json:ro -e KNOCK_REGISTRIES -e KNOCK_TRANSFORM_PACKAGE_MIRRORS $signer -e BUILDKIT_HOST=tcp://127.0.0.1:1234 ghcr.io/sncfdevelopers/knock:$KNOCK_VERSION"
             echo "USKE_AFTER_RECORD=$RUNNER_TEMP/after-record.sh"
             echo "USKE_WORK=$T"
           } >> "$GITHUB_ENV"

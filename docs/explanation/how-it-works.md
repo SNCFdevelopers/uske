@@ -39,7 +39,7 @@ refused does not close its source: the transform is at fault, not the source. Th
 `transform_version`, and the operation is withheld until a plan carries another transform version:
 fix the import's `transform:`, and the next screening builds and judges the image again. An image
 that is both repaired and transformed is a repair: its refusal says `uske/remediation-refused`.
-This needs the `knock` release that brings `setUser` and `removePackages`, which writes `staged`
+This needs `knock` 0.18.0 or later, which brings `setUser` and `removePackages` and writes `staged`
 and `transformVersion`; without the keys, nothing is held for this reason.
 
 `uske` orders a remediation when the source's verdict is the tier `transformation-required`, at
