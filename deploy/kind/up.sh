@@ -151,7 +151,8 @@ printf 'FROM scratch\nCOPY README.md /README.md\n' | docker build -q --provenanc
 docker build -q --provenance=false -t candidate-go:dev "$HERE/candidate-go"
 docker pull -q "$KNOCK" >/dev/null
 # ponytail: through an archive; `kind load docker-image` fails on Docker Desktop's containerd
-# store for multi-platform images. Zot, regis and knock (published) are pulled by the node.
+# store for multi-platform images. Zot, regis and knock (published) are pulled by the node,
+# knock with the ghcr-pull secret (step 4).
 archive="$(mktemp)"
 for image in uske:dev candidate-empty:dev candidate-go:dev; do
   docker save -o "$archive" "$image"
@@ -202,6 +203,11 @@ kubectl -n "$NS" get secret uske-artifacts >/dev/null 2>&1 || kubectl -n "$NS" c
   --from-literal=accesskey=uske --from-literal=secretkey="$(openssl rand -hex 16)"
 kubectl -n "$NS" create secret generic uske-harbor \
   --from-literal=HARBOR_HOST="$REGISTRY" --from-literal=SSL_CERT_FILE=/etc/registry-ca/bundle.pem \
+  --dry-run=client -o yaml | kubectl apply -f -
+# The knock package on ghcr.io is private: the node pulls it with your token (read:packages),
+# GHCR_USER/GHCR_TOKEN or else the gh CLI's. The kind overlay hands it to the service account.
+kubectl -n "$NS" create secret docker-registry ghcr-pull --docker-server=ghcr.io \
+  --docker-username="${GHCR_USER:-$(gh api user -q .login)}" --docker-password="${GHCR_TOKEN:-$(gh auth token)}" \
   --dry-run=client -o yaml | kubectl apply -f -
 
 # 5. uske, the registry (Zot, for the node's architecture) and an S3 gateway, the artifact repository a
