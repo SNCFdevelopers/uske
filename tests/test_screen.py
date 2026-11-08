@@ -12,6 +12,7 @@ import io
 import json
 import os
 import shlex
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -33,9 +34,10 @@ D1, D2, D3, D4, D5 = ("sha256:" + c * 64 for c in "12345")
 EPOCH = "20261017T040000Z"
 
 
-def held(source: str) -> str:
-    """The digest the fake knock gives the image it repairs from `source`."""
-    return "sha256:" + hashlib.sha256(f"held:{source}".encode()).hexdigest()
+def held(source: str, transform_version: str = "") -> str:
+    """The digest the fake knock gives the image it repairs (or only transforms) from `source`."""
+    seed = f"held:{source}" + (f":{transform_version}" if transform_version else "")
+    return "sha256:" + hashlib.sha256(seed.encode()).hexdigest()
 
 
 def placed(source: str) -> str:
@@ -892,3 +894,72 @@ class Tools(Fakes):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def only_a_transformed_source(tmp: Path, version: str) -> None:
+    """fixture-standard's plan reduced to 1.0, D1, rebuilt by a transform that alters behavior."""
+    os.environ["FAKE_PLANS"] = str(tmp / "plans")
+    (tmp / "plans").mkdir(exist_ok=True)
+    plan = json.loads((HERE / "fixtures/fakes/plans/fixture-standard.json").read_text())
+    plan["operations"] = [
+        {
+            **plan["operations"][0],
+            "transformed": True,
+            "staged": True,
+            "transformVersion": version,
+        }
+    ]
+    (tmp / "plans/fixture-standard.json").write_text(json.dumps(plan))
+
+
+class Transformation(Fakes):
+    """*Une transformation qui modifie le comportement* : held, judged, then promoted or withheld."""
+
+    def apply_calls(self) -> list[str]:
+        return [c for c in self.calls() if "--apply-plan" in c]
+
+    def test_a_transformed_image_is_held_judged_then_promoted(self):
+        only_a_transformed_source(self.tmp, "v1")
+        self.verdicts(**{D1: "direct", held(D1, "v1"): "direct"})
+        code, out, _ = self.screen("--policy", str(STANDARD), "--transit", "transit")
+        self.assertEqual(code, 0)
+        self.assertIn("--stage-to transit", self.apply_calls()[0])
+        self.assertTrue(any(c.startswith("knock promote") for c in self.calls()))
+        self.assertEqual(self.journal("fixture-standard")[-1]["placed"], held(D1, "v1"))
+        self.assertEqual((out[0]["ordered"], out[0]["promoted"]), (0, 1))
+
+    def test_without_a_transit_the_operation_is_withheld_not_the_plan(self):
+        only_a_transformed_source(self.tmp, "v1")
+        self.verdicts(**{D1: "direct"})
+        code, out, _ = self.screen("--policy", str(STANDARD))
+        self.assertEqual((code, out[0]["outcome"]), (0, "ok"))
+        self.assertEqual(
+            self.journal("fixture-standard")[-1]["reason"], "uske/no-transit"
+        )
+        self.assertEqual(self.apply_calls(), [])
+
+    def test_a_refused_transform_is_withheld_until_its_version_changes(self):
+        only_a_transformed_source(self.tmp, "v1")
+        self.verdicts(
+            **{D1: "direct", held(D1, "v1"): "quarantine", held(D1, "v2"): "direct"}
+        )
+        self.assertEqual(
+            self.screen("--policy", str(STANDARD), "--transit", "transit")[0], 0
+        )
+        closing = self.journal("fixture-standard")[-1]
+        self.assertEqual(
+            (closing["digest"], closing["reason"], closing["transform_version"]),
+            (D1, "uske/transformation-refused", "v1"),
+        )
+        # same version: nothing built, nothing judged
+        self.calls_file.unlink()
+        self.assertEqual(
+            self.screen("--policy", str(STANDARD), "--transit", "transit")[0], 0
+        )
+        self.assertEqual(self.apply_calls(), [])
+        # the policy's transform fixed: built, judged and promoted
+        shutil.rmtree(self.tmp / "plans")
+        only_a_transformed_source(self.tmp, "v2")
+        code, out, _ = self.screen("--policy", str(STANDARD), "--transit", "transit")
+        self.assertEqual((code, out[0]["promoted"]), (0, 1))
+        self.assertEqual(self.journal("fixture-standard")[-1]["placed"], held(D1, "v2"))

@@ -196,6 +196,16 @@ REASONS = (
         "a `uske/reopened` line by hand, as " + HOW + " shows.",
     ),
     Reason(
+        "uske/transformation-refused",
+        (Outcome.QUARANTINE,),
+        "Closing line on a sound source: the image its transform built (a step that alters "
+        "behavior, held without a remediation order) was judged and refused. The transform "
+        "is at fault, not the source: the line keeps the refused `transform_version`.",
+        "Fix the import's `transform:` in the policy. The next screening whose plan carries "
+        "another transform version builds and judges the image again; until then the "
+        "operation is withheld.",
+    ),
+    Reason(
         "uske/rebuild-refused",
         (Outcome.QUARANTINE,),
         "Older closing line, written before remediation on order: the source's rebuilt image "

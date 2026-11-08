@@ -237,10 +237,11 @@ class _Screening:
         self.record("record-approve", lines=p.approve_lines)
         if not count["approved"]:
             return
-        # place, place-staged: the transit only when the plan carries an order
+        # place, place-staged: the transit only when an operation is held for a verdict
+        held = count["ordered"] + count["staged"]
         stage = (
             ["--stage-to", str(self.transit), "--staged-out", str(p.staged)]
-            if count["ordered"]
+            if held
             else []
         )
         placed = not launch(
@@ -258,7 +259,7 @@ class _Screening:
         # record-applied: what was placed is recorded, even when the apply failed
         self.record("record-applied", applied=p.applied)
         # second-gate
-        if count["ordered"]:
+        if held:
             self.second_gate(playbook)
         # place-failed: once everything held has been handled
         if not placed:
@@ -336,6 +337,7 @@ class _Screening:
                 source_digest,
                 item.get("epoch", ""),
                 self.run,
+                item.get("transformVersion", ""),
             )
         lines_dir.mkdir(parents=True, exist_ok=True)
         (lines_dir / f"{item['key']}.json").write_text(

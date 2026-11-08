@@ -471,11 +471,12 @@ spec:
                     --lines /work/approve-lines/{{workflow.parameters.name}}.json
               artifacts:
                 - {name: work, from: "{{steps.approve.outputs.artifacts.work}}"}
-        - - name: place  # knock's gate, step 2, no order: copies and transform-only rebuilds placed
+        - - name: place  # knock's gate, step 2, nothing held: copies and neutral rebuilds placed
             template: knock-once
             when: >-
               {{=jsonpath(steps.approve.outputs.result, '$.approved') > 0 &&
-              jsonpath(steps.approve.outputs.result, '$.ordered') == 0}}
+              jsonpath(steps.approve.outputs.result, '$.ordered') +
+              jsonpath(steps.approve.outputs.result, '$.staged') == 0}}
             continueOn:  # what was placed must still be recorded
               failed: true
               error: true
@@ -488,9 +489,11 @@ spec:
                     --applied-out /work/applied/{{workflow.parameters.name}}.json
               artifacts:
                 - {name: work, from: "{{steps.record-approve.outputs.artifacts.work}}"}
-          - name: place-staged  # with orders: the remediated images are held in the transit
+          - name: place-staged  # repaired images, and those whose transform alters behavior, held
             template: knock-once
-            when: "{{=jsonpath(steps.approve.outputs.result, '$.ordered') > 0}}"
+            when: >-
+              {{=jsonpath(steps.approve.outputs.result, '$.ordered') +
+              jsonpath(steps.approve.outputs.result, '$.staged') > 0}}
             continueOn:  # one failed build must not withhold the images that were held
               failed: true
               error: true
@@ -518,9 +521,11 @@ spec:
               artifacts:
                 - name: work  # whichever apply ran left it there; a failed one too
                   s3: {key: "runs/{{workflow.parameters.run}}/policies/{{workflow.parameters.name}}/{{workflow.name}}/placed.tgz"}
-        - - name: second-gate  # ordered > 0 implies approved > 0: record-applied ran
+        - - name: second-gate  # something held implies approved > 0: record-applied ran
             template: staged
-            when: "{{=jsonpath(steps.approve.outputs.result, '$.ordered') > 0}}"
+            when: >-
+              {{=jsonpath(steps.approve.outputs.result, '$.ordered') +
+              jsonpath(steps.approve.outputs.result, '$.staged') > 0}}
             arguments:
               parameters:
                 - {name: playbook, value: "{{=jsonpath(steps.resolve.outputs.result, '$.playbook')}}"}
@@ -551,6 +556,7 @@ spec:
           - {name: source-digest, value: ""}
           - {name: lines, value: lines}
           - {name: epoch, value: ""}  # held image: the remediation order it was built under
+          - {name: transform-version, value: ""}  # held image: the transform it was built under
         artifacts:
           - name: work
       steps:
@@ -578,6 +584,7 @@ spec:
                     --source-ref "{{inputs.parameters.source-ref}}"
                     --source-digest "{{inputs.parameters.source-digest}}"
                     --epoch "{{inputs.parameters.epoch}}"
+                    --transform-version "{{inputs.parameters.transform-version}}"
                     --run "{{workflow.parameters.run}}"
                 - {name: lines, value: "{{inputs.parameters.lines}}"}
                 - {name: key, value: "{{inputs.parameters.key}}"}
@@ -616,6 +623,7 @@ spec:
                 - {name: source-ref, value: "{{item.sourceRef}}"}
                 - {name: source-digest, value: "{{item.source}}"}
                 - {name: epoch, value: "{{item.epoch}}"}
+                - {name: transform-version, value: "{{item.transformVersion}}"}
                 - {name: lines, value: staged-lines}
               artifacts:
                 - {name: work, from: "{{inputs.artifacts.work}}"}

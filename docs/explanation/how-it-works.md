@@ -22,11 +22,25 @@ Policies and playbooks are not in the image: a screening checks out the reposito
 
 ## Rebuilds and repairs
 
-`knock` applies two lists of a policy. `transform:` (internal CAs, package mirrors, timezone) is
-applied to every rebuild, which is placed directly: it is not judged again. `remediate:`
-(`upgradePackages`) is applied only to an operation `uske` orders remediated, and the repaired
-image is judged before it is placed. That needs a `knock` with remediation orders (`remediate:`
-and `--applied-out`); an older one refuses the plan.
+`knock` applies two lists of a policy. `transform:` is applied to every rebuild. A rebuild whose
+transform only adds to the image (internal CAs, package mirrors, timezone) is placed directly: it
+is not judged again. `remediate:` (`upgradePackages`) is applied only to an operation `uske`
+orders remediated, and the repaired image is judged before it is placed. That needs a `knock` with
+remediation orders (`remediate:` and `--applied-out`); an older one refuses the plan.
+
+An image goes through the transit, held and judged before it is placed, for one of two reasons:
+`uske` orders it repaired, or its transform **alters behavior** (`setUser`, `removePackages`).
+`knock` says which operations are in the second case: its plan marks them `staged: true` and gives
+each rebuild its `transformVersion`. `uske` trusts the mark and never reads the policy's steps.
+Without a transit, a `staged` operation is withheld and its source recorded `inconclusive`
+(`uske/no-transit`); the rest of the plan is placed. A transformed image that is judged and
+refused does not close its source: the transform is at fault, not the source. The journal gets a
+`quarantine` line on the source, reason `uske/transformation-refused`, with the refused
+`transform_version`, and the operation is withheld until a plan carries another transform version:
+fix the import's `transform:`, and the next screening builds and judges the image again. An image
+that is both repaired and transformed is a repair: its refusal says `uske/remediation-refused`.
+This needs the `knock` release that brings `setUser` and `removePackages`, which writes `staged`
+and `transformVersion`; without the keys, nothing is held for this reason.
 
 `uske` orders a remediation when the source's verdict is the tier `transformation-required`, at
 least one of its failed rules is tagged `curable` in its track's playbook (in the reference
@@ -38,9 +52,10 @@ ordered.
 An overlay must provide:
 
 - the workflow parameter `transit`, a name of `KNOCK_REGISTRIES` (default `transit`). It is passed
-  to `knock` only when the plan carries an order. Without it, an operation to repair is withheld
+  to `knock` only when the plan carries an order or a `staged` operation. Without it, an operation
+  to repair, or to hold, is withheld
   and its source recorded `inconclusive` (`uske/no-transit`), to be judged again; copies and
-  transform-only rebuilds are still placed;
+  rebuilds that are not held are still placed;
 - that entry **on the destination's host**, as a path prefix (`harbor.example/transit`). `regis`
   authenticates to one host, and `knock` opens one session per host: one `knock` identity writes
   to both the destination and the transit, and `regis` reads the transit;
@@ -57,7 +72,7 @@ changed, the order is renewed and the new image is judged; the source is not jud
 A repair is also renewed on the tag it repaired. When `knock`'s plan marks an operation
 `remediated: true` (the destination tag it replaces carries a repair), `uske` orders a remediation
 again, even when the new source is sound: placed as is, the next upstream patch would silently
-undo the repair, and an image repaired to run without root would run as root again. Without a
+undo the repair. Without a
 transit, the operation is withheld and its source recorded `inconclusive` (`uske/no-transit`). A
 refused or closed source stays withheld. `uske` never reads the destination to guess: it trusts
 the mark. That needs `knock` 0.16.0 or later, which writes `remediated` in its plan; an older
@@ -74,8 +89,8 @@ left without a verdict is retried, three times at most.
 
 The journal keeps both verdicts and the link: the source's line, the held image's line (with its
 `source` and the order's `epoch`), and a placement line on the source naming the digest `knock`
-wrote (`placed`): at `--apply-plan` for a copy or a transform-only rebuild, after `knock promote`
-for a repaired image.
+wrote (`placed`): at `--apply-plan` for a copy or a rebuild placed directly, after `knock promote`
+for a held image.
 
 To reopen a source, append one line to the policy's results file, dated when you write it:
 
