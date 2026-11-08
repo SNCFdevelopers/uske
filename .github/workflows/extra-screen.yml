@@ -57,8 +57,8 @@ permissions: {}
 
 env:
   USKE_VERSION: 0.11.1 # x-release-please-version
-  # renovate: datasource=docker depName=ghcr.io/trivoallan/regis
-  REGIS_VERSION: 0.42.0
+  # renovate: datasource=docker depName=ghcr.io/sncfdevelopers/regis
+  REGIS_VERSION: 0.43.1
   # renovate: datasource=docker depName=ghcr.io/sncfdevelopers/knock
   KNOCK_VERSION: 0.18.0
   # renovate: datasource=docker depName=moby/buildkit
@@ -206,7 +206,7 @@ jobs:
       - id: tools
         name: Tirer les images et lancer BuildKit
         run: |
-          docker pull -q "ghcr.io/trivoallan/regis:$REGIS_VERSION-full"
+          docker pull -q "ghcr.io/sncfdevelopers/regis:$REGIS_VERSION-full"
           docker pull -q "ghcr.io/sncfdevelopers/knock:$KNOCK_VERSION"
           # Toujours lancé, même sans transit : une politique à `transform:` est reconstruite
           # et placée sans être réparée.
@@ -225,7 +225,7 @@ jobs:
           mkdir -p "$G"
           [ -n "$(ls -A "$G")" ] || docker run --rm --user "$(id -u):$(id -g)" -v "$G:/grype-db" \
             -e GRYPE_DB_CACHE_DIR=/grype-db -e GRYPE_CHECK_FOR_APP_UPDATE=false \
-            --entrypoint grype "ghcr.io/trivoallan/regis:$REGIS_VERSION-full" db update
+            --entrypoint grype "ghcr.io/sncfdevelopers/regis:$REGIS_VERSION-full" db update
       # Sauvée avant le screening : un screening qui échoue ne perd pas la base téléchargée.
       - if: steps.grype-restore.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -251,7 +251,7 @@ jobs:
           fi
           common="docker run --rm --network host --user $U -v $W:$W -v $T:$T -w $W"
           {
-            echo "USKE_REGIS_CMD=$common -v $C:/home/regis/.docker/config.json:ro -v $RUNNER_TEMP/grype-db:/grype-db -e GRYPE_DB_CACHE_DIR=/grype-db -e GRYPE_DB_AUTO_UPDATE=false -e GRYPE_DB_MAX_ALLOWED_BUILT_AGE=48h -e GRYPE_CHECK_FOR_APP_UPDATE=false ghcr.io/trivoallan/regis:$REGIS_VERSION-full"
+            echo "USKE_REGIS_CMD=$common -v $C:/home/regis/.docker/config.json:ro -v $RUNNER_TEMP/grype-db:/grype-db -e GRYPE_DB_CACHE_DIR=/grype-db -e GRYPE_DB_AUTO_UPDATE=false -e GRYPE_DB_MAX_ALLOWED_BUILT_AGE=48h -e GRYPE_CHECK_FOR_APP_UPDATE=false ghcr.io/sncfdevelopers/regis:$REGIS_VERSION-full"
             echo "USKE_KNOCK_CMD=$common -v $C:/tmp/.docker/config.json:ro -e KNOCK_REGISTRIES -e KNOCK_TRANSFORM_PACKAGE_MIRRORS $signer -e BUILDKIT_HOST=tcp://127.0.0.1:1234 ghcr.io/sncfdevelopers/knock:$KNOCK_VERSION"
             echo "USKE_AFTER_RECORD=$RUNNER_TEMP/after-record.sh"
             echo "USKE_WORK=$T"

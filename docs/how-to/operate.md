@@ -26,7 +26,7 @@ deploy/kind/up.sh repair      # on that cluster: buildkitd and two sources to re
 deploy/kind/up.sh down
 ```
 
-The `knock` package on ghcr.io is private: `up.sh` pulls it with a token that can read packages,
+The `regis` and `knock` packages on ghcr.io are private: `up.sh` pulls them with a token that can read packages,
 `GHCR_USER` and `GHCR_TOKEN` if set, the `gh` CLI's login otherwise.
 
 [`deploy/base`](../../deploy/base) is the workflow; an overlay pins the images and names the repository to
