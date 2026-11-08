@@ -1,0 +1,14 @@
+# One screening of the two `setUser` policies (change transformation-jugee), started by hand
+# after `up.sh repair` (buildkitd), with a knock that writes `staged` in its plan:
+#   kubectl -n uske create -f deploy/kind/transform/transform.yaml && kubectl -n uske get wf -w
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  generateName: uske-transform-
+spec:
+  workflowTemplateRef:
+    name: uske-screening
+  arguments:
+    parameters:
+      - {name: policies, value: deploy/kind/transform/policies}
+      - {name: playbooks, value: deploy/kind/transform/playbooks}

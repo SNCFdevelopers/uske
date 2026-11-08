@@ -1,0 +1,34 @@
+# Demonstration policy for the kind environment (change transformation-jugee).
+# A sound source (producer/app:2.0, candidate-go: a Go binary on scratch built by up.sh) rebuilt
+# with `setUser`, which alters behavior: knock marks the operation `staged`, uske gives it the
+# transit, regis judges the rebuilt image. `uid:gid`: a scratch image has no /etc/passwd to
+# resolve a bare uid.
+# What the bench expects of it: judged and refused (the `utilisateur` track forbids 1000:1000);
+# its source is not closed: a `quarantine` line `uske/transformation-refused` with the refused
+# transform version, and the operation withheld until `setUser` changes.
+apiVersion: knock.io/v1alpha1
+kind: MirrorPolicy
+metadata:
+  name: hub-utilisateur-refuse
+  labels:
+    admission-track: utilisateur
+    cao: cao-plateforme
+spec:
+  artifactType: image
+  source:
+    registry: registry.uske.svc.cluster.local:5000  # a host; destinations name the roster
+    repository: producer/app
+  imports:
+    - name: demo
+      owners:
+        - group:default/cao-plateforme
+      tags:
+        includeRegex: "^2\\.0$"
+        semverOnly: false
+      transform:
+        - setUser: { user: "1000:1000" }
+      probe: { command: ["/candidate"] }
+      destinations:
+        - registry: local
+          project: hub
+          repository: app-utilisateur-refuse

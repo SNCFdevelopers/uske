@@ -1,4 +1,4 @@
-FROM golang:1.25-alpine AS build
+FROM golang:1.27-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum main.go ./
 RUN CGO_ENABLED=0 go build -trimpath -o /candidate .
