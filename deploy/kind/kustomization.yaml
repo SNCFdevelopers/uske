@@ -11,10 +11,10 @@ resources:
   - artifacts.yaml
 images:
   - {name: uske, newName: uske, newTag: dev}
-  - {name: regis, newName: ghcr.io/trivoallan/regis, digest: "sha256:c933471fedf0d6669c6757a4d9bd208acad5e295e827a426bbda631eb13f05ec"}  # 0.42.0-full
+  - {name: regis, newName: ghcr.io/sncfdevelopers/regis, digest: "sha256:e509c880f5880492623e4becd6e0d22c45d78059504f0136d5e241e60b455576"}  # 0.43.1-full
   - {name: knock, newName: ghcr.io/sncfdevelopers/knock, digest: "sha256:62373a8baaea7b129e275aac8e7db09db1d6dc5679180ab6cdb49a55365c3be7"}  # 0.18.0
 patches:
-  # knock is a private package: the node pulls it with up.sh's ghcr-pull secret.
+  # regis and knock are private packages: the node pulls them with up.sh's ghcr-pull secret.
   - target: {kind: ServiceAccount, name: uske}
     patch: |-
       - op: add
