@@ -154,7 +154,7 @@ def classify_lines(
             document = None  # unreadable is inconclusive, not a failure
         outcome, reason = outcomes.classify(document, rules, regis_exit)
     repairable = (
-        outcome is outcomes.Outcome.TRANSFORMATION_REQUIRED
+        outcome is outcomes.Outcome.REMEDIATION_REQUIRED
         and not source_digest  # a repaired image is judged, never repaired again
         and outcomes.repairable(document, playbooks.curable(rules))
     )
@@ -176,7 +176,7 @@ def classify_lines(
         dataclasses.replace(line, source=source_digest, epoch=epoch or None).to_dict()
     ]
     if outcome in (
-        outcomes.Outcome.TRANSFORMATION_REQUIRED,
+        outcomes.Outcome.REMEDIATION_REQUIRED,
         outcomes.Outcome.QUARANTINE,
     ):
         # the held image was judged and refused. Repaired (an order's epoch): the source is

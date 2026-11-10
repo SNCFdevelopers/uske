@@ -11,35 +11,35 @@ est refusée. Chacune de ces décisions est consignée au journal, qui n'avance 
 ### Requirement: Une source à réparer n'est rendue au placeur que s'il dit qu'il la reconstruira
 
 Le screening MUST NOT rendre au placeur une opération dont l'empreinte source est en
-`transformation-required`, sauf si le plan du placeur déclare que cette opération sera
+`remediation-required`, sauf si le plan du placeur déclare que cette opération sera
 reconstruite et que le screening a nommé un transit au filtrage. Une opération que le plan ne déclare pas reconstruite MUST être tenue pour une
 copie. Une source en `direct-placement` reste rendue, reconstruite ou non. `uske` ne déduit jamais
 lui-même, de la politique, ce qui sera reconstruit.
 
 #### Scenario: Une source à réparer, que le placeur reconstruira
 
-- **GIVEN** une empreinte source dont le dernier état au journal est `transformation-required`
+- **GIVEN** une empreinte source dont le dernier état au journal est `remediation-required`
 - **AND** un plan dont l'opération sur cette empreinte est déclarée reconstruite
 - **WHEN** le plan est filtré
 - **THEN** l'opération figure dans le plan rendu au placeur
 
 #### Scenario: Une source à réparer, que le placeur copierait
 
-- **GIVEN** une empreinte source dont le dernier état au journal est `transformation-required`
+- **GIVEN** une empreinte source dont le dernier état au journal est `remediation-required`
 - **AND** un plan dont l'opération sur cette empreinte est déclarée non reconstruite
 - **WHEN** le plan est filtré
 - **THEN** l'opération est retirée du plan rendu au placeur
 
 #### Scenario: Un plan qui ne dit rien de la reconstruction
 
-- **GIVEN** une empreinte source dont le dernier état au journal est `transformation-required`
+- **GIVEN** une empreinte source dont le dernier état au journal est `remediation-required`
 - **AND** un plan écrit par un placeur qui ne déclare pas ce qu'il reconstruit
 - **WHEN** le plan est filtré
 - **THEN** l'opération est retirée du plan rendu au placeur
 
 #### Scenario: Un screening qui ne nomme pas de transit
 
-- **GIVEN** une empreinte source dont le dernier état au journal est `transformation-required`
+- **GIVEN** une empreinte source dont le dernier état au journal est `remediation-required`
 - **AND** un plan dont l'opération sur cette empreinte est déclarée reconstruite
 - **WHEN** le plan est filtré sans qu'un transit soit nommé
 - **THEN** l'opération est retirée du plan rendu au placeur
@@ -93,7 +93,7 @@ pour la promotion MUST NOT nommer une image retenue dont le dernier état n'est 
 
 #### Scenario: La reconstruction n'a pas suffi
 
-- **GIVEN** une image retenue dont le verdict est `transformation-required` ou `quarantine`
+- **GIVEN** une image retenue dont le verdict est `remediation-required` ou `quarantine`
 - **WHEN** la liste des images retenues est filtrée
 - **THEN** son entrée est retirée du fichier rendu au placeur
 - **AND** la destination est inchangée
@@ -143,7 +143,7 @@ reste approuvable.
 
 #### Scenario: Le refus s'écrit deux fois
 
-- **GIVEN** une image retenue dont le verdict est `transformation-required` ou `quarantine`
+- **GIVEN** une image retenue dont le verdict est `remediation-required` ou `quarantine`
 - **WHEN** ce verdict est consigné
 - **THEN** le journal gagne la ligne de l'image retenue, puis une ligne `quarantine` de raison
   `uske/rebuild-refused` sur l'empreinte source

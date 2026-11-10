@@ -82,6 +82,11 @@ class Check(Directory):
                 self.write("standard.yaml", playbook(tier("T", tier_id)))
                 self.assertRefused("standard.yaml", "'T'")
 
+    def test_the_old_id_gives_the_new_name(self):
+        """*Ancien identifiant*: the journal reads it, a playbook never does."""
+        self.write("standard.yaml", playbook(tier("T", "transformation-required")))
+        self.assertRefused("standard.yaml", "'T'", "'remediation-required'")
+
     def test_a_file_that_is_no_playbook(self):
         """*Fichier qui n'est pas un playbook*."""
         for content in ("kind: MirrorPolicy\n", "a: [\n", "- just\n- a list\n"):
@@ -119,7 +124,9 @@ class Curable(unittest.TestCase):
     def test_the_fixture_regimes(self):
         """*Même règle, régimes différents*."""
         load = lambda name: yaml.safe_load((FIXTURES / name).read_text())
-        self.assertEqual(playbooks.curable(load("standard.yaml")), {"cve-critical"})
+        self.assertEqual(
+            playbooks.curable(load("standard.yaml")), {"cve-critical-os-fixable"}
+        )
         self.assertEqual(playbooks.curable(load("redistribution.yaml")), frozenset())
 
 

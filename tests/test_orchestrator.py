@@ -46,7 +46,7 @@ def run(*argv: str) -> tuple[int, object]:
 # the fixture playbooks' tier names -> their `id`, which is all uske reads
 TIER_IDS = {
     "Placement direct": "direct-placement",
-    "Transformation requise puis placement": "transformation-required",
+    "Transformation requise puis placement": "remediation-required",
     "Quarantaine": "quarantine",
 }
 
@@ -65,7 +65,7 @@ SECRET_FAILED = {
     "status": "failed",
 }
 CVE_FAILED = {
-    "slug": "cve-critical",
+    "slug": "cve-critical-os-fixable",
     "level": "critical",
     "passed": False,
     "status": "failed",
@@ -184,7 +184,7 @@ class Classify(Workdir):
         line = self.classify(
             FULL, "r:1", D1, report("Transformation requise puis placement")
         )
-        self.assertEqual(line["state"], "transformation-required")
+        self.assertEqual(line["state"], "remediation-required")
 
     def test_fail_closed(self):
         cases = {
@@ -213,7 +213,7 @@ class Classify(Workdir):
             "status": "incomplete",
         }
         critical = {
-            "slug": "cve-critical",
+            "slug": "cve-critical-os-fixable",
             "level": "critical",
             "passed": False,
             "status": "failed",
@@ -228,7 +228,7 @@ class Classify(Workdir):
         line = self.classify(FULL, "r:1", D2, report(repair, [critical, age_unread]))
         self.assertEqual(
             (line["state"], line["reason"]),
-            ("transformation-required", "cve/cve-count"),
+            ("remediation-required", "cve/cve-count-by-package"),
         )
         line = self.classify(
             FULL, "r:1", D3, report("Quarantaine", [SECRET_FAILED, age_unread])
@@ -502,7 +502,7 @@ class Record(Workdir):
             {
                 "ts": "2026-03-01T00:00:00Z",
                 "digest": D1,
-                "state": "transformation-required",
+                "state": "remediation-required",
             },
             {"ts": "2026-05-01T00:00:00Z", "digest": D1, "state": "quarantine"},
             {"ts": "2026-01-01T00:00:00Z", "digest": D1, "state": "abandoned"},
@@ -614,7 +614,7 @@ class Screening(Workdir):
         self.assertEqual((approved, applied), ({"approved": 0}, []))
         self.assertEqual(
             [l["state"] for l in self.results_of("fixture-standard")],
-            ["transformation-required", "quarantine", "inconclusive"],
+            ["remediation-required", "quarantine", "inconclusive"],
         )
 
     def test_unknown_regime_never_calls_regis(self):
@@ -684,7 +684,7 @@ class Screening(Workdir):
 class Attempts(unittest.TestCase):
     def test_counts_held_images_since_the_last_line_on_the_source(self):
         held = lambda digest: {"digest": digest, "state": "inconclusive", "source": D1}
-        own = {"digest": D1, "state": "transformation-required"}
+        own = {"digest": D1, "state": "remediation-required"}
         self.assertEqual(results.attempts([own, held(S1), held(S2)], D1), 2)
         self.assertEqual(results.attempts([own, held(S1), own, held(S2)], D1), 1)
         self.assertEqual(results.attempts([own, held(S1)], D2), 0)
@@ -725,7 +725,7 @@ class Rebuild(Workdir):
     NAME = "fixture-standard"
     SOURCE = "harbor.example/producer/app:1.0"
     HELD = "harbor.example/transit/shared-test/app:1.0"
-    # a critical CVE with a fix: the tier says repair, and `cve-critical` is curable (standard)
+    # a critical CVE with a fix: the tier says repair, and `cve-critical-os-fixable` is curable (standard)
     REPAIR = report("Transformation requise puis placement", [CVE_FAILED])
 
     def record(self, name: str, lines) -> int:
@@ -1047,7 +1047,7 @@ class Rebuild(Workdir):
         held, closing = lines
         self.assertEqual(
             (held["digest"], held["state"], held["source"]),
-            (S1, "transformation-required", D1),
+            (S1, "remediation-required", D1),
         )
         self.assertEqual(
             (closing["digest"], closing["ref"], closing["state"], closing["reason"]),
@@ -1374,7 +1374,7 @@ class Applied(Workdir):
         line = self.journal()[-1]
         self.assertEqual(
             (line["digest"], line["state"], line["placed"]),
-            (D1, "transformation-required", S1),
+            (D1, "remediation-required", S1),
         )
         self.assertEqual(self.promoted(value), 0)  # replaying the step adds nothing
         # the placement does not hide the verdict: a later rebuild renews the order

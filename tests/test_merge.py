@@ -111,6 +111,21 @@ class Merge(Dirs):
         self.assertEqual(self.journal("alpha"), a)
         self.assertEqual(self.journal("beta")[1:], b)
 
+    def test_old_state_lines_are_left_as_written(self) -> None:
+        """classe-reparable: a merge never rewrites a `transformation-required` line."""
+        path = results.path_for(self.results, "alpha")
+        write_journal(
+            path, [line(D2, "2026-10-01T00:00:00Z", "transformation-required")]
+        )
+        before = path.read_bytes()
+        archive(
+            self.out / "alpha" / "1-child.tgz",
+            {"lines.jsonl": jsonl([line(D1, "2026-10-17T04:00:00Z")])},
+            meta={"snapshot_lines": 1, "run": RUN},
+        )
+        self.assertEqual(self.merge()[:2], (0, {"alpha": 1}))
+        self.assertTrue(path.read_bytes().startswith(before))
+
     def test_replaying_the_merge_writes_nothing(self) -> None:
         """Scenario: Rejouer la fusion."""
         a = [

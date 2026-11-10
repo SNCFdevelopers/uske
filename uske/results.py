@@ -6,7 +6,7 @@ import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from uske.outcomes import Outcome
+from uske.outcomes import Outcome, current_state
 
 
 @dataclass(frozen=True)
@@ -48,7 +48,7 @@ def read(path: Path) -> list[dict]:
     # Split on "\n" only: splitlines() also breaks on U+2028, U+2029, \x0b, \x0c and
     # \x1c, which JSON allows raw inside a string (a hand-written arbitration line).
     lines = (line.removesuffix("\r") for line in path.read_text("utf-8").split("\n"))
-    return [json.loads(line) for line in lines if line.strip()]
+    return [current_state(json.loads(line)) for line in lines if line.strip()]
 
 
 def last_states(lines: list[dict]) -> dict[str, str]:
