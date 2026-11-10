@@ -131,7 +131,7 @@ class Select(Journal):
     def test_a_source_by_its_reference_shows_its_rebuilds(self):
         self.write(
             "repair.jsonl",
-            line(ref="hub/app:1", digest=S, state="transformation-required"),
+            line(ref="hub/app:1", digest=S, state="remediation-required"),
             line(ref="transit/app:1-r", digest=H, source=S, report="r.html"),
             line(ref="hub/app:1", digest=S, rebuilt=H, reason="uske/rebuild-refused"),
         )
@@ -143,7 +143,7 @@ class Select(Journal):
         h2 = "sha256:" + "c" * 64
         self.write(
             "family.jsonl",
-            line(ref="hub/app:1", digest=S, state="transformation-required"),
+            line(ref="hub/app:1", digest=S, state="remediation-required"),
             line(ref="transit/app:1-r", digest=H, source=S, state="direct-placement"),
             line(ref="transit/app:1-r", digest=h2, source=S, state="direct-placement"),
             line(ref="hub/other:2", digest=D1, state="direct-placement"),

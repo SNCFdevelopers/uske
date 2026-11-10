@@ -8,33 +8,31 @@ metadata:
     app.kubernetes.io/version: "1.0.0"
 
 spec:
-  # Trois issues. Premier tier vrai l'emporte. La distinction
-  # réparable / rédhibitoire sur les failles repose entièrement sur `cve-fixable`,
-  # qui se lit à l'envers de son nom : la règle `fix-available` de `regis` PASSE
-  # quand aucune faille n'a de correctif, et ÉCHOUE quand il en existe.
+  # Trois issues. Premier tier vrai l'emporte. Une faille critique ne va en réparation
+  # que si elle est dans un paquet du système avec correctif (`cve-critical-os-fixable`) :
+  # toute autre faille critique envoie en quarantaine, sans build.
   tiers:
     - id: direct-placement
       name: Placement direct
       condition:
         and:
-          - { var: rules.cve-critical.passed }
+          - { var: rules.cve-critical-os-fixable.passed }
+          - { var: rules.cve-critical-os-unfixed.passed }
+          - { var: rules.cve-critical-embedded.passed }
           - { var: rules.no-secret.passed }
           - { var: rules.no-licence-toxique.passed }
           - { var: rules.no-root.passed }
           - { var: rules.freshness.passed }
 
-    - id: transformation-required
+    - id: remediation-required
       name: Transformation requise puis placement
       condition:
         and:
           - { var: rules.no-secret.passed }
           - { var: rules.no-licence-toxique.passed }
-          # Une faille critique est acceptable ICI si et seulement si
-          # un correctif existe : la transformation l'appliquera. « Un correctif
-          # existe », c'est `cve-fixable` en ÉCHEC.
-          - or:
-              - { var: rules.cve-critical.passed }
-              - { "!": [{ var: rules.cve-fixable.passed }] }
+          # Seule `cve-critical-os-fixable` peut échouer ici : la réparation la corrige.
+          - { var: rules.cve-critical-os-unfixed.passed }
+          - { var: rules.cve-critical-embedded.passed }
 
     - id: quarantine
       name: Quarantaine
@@ -42,10 +40,8 @@ spec:
         or:
           - { "!": [{ var: rules.no-secret.passed }] }
           - { "!": [{ var: rules.no-licence-toxique.passed }] }
-          # Une faille critique, et aucun correctif nulle part dans l'image.
-          - and:
-              - { "!": [{ var: rules.cve-critical.passed }] }
-              - { var: rules.cve-fixable.passed }
+          - { "!": [{ var: rules.cve-critical-os-unfixed.passed }] }
+          - { "!": [{ var: rules.cve-critical-embedded.passed }] }
 
   rules:
     # ===== RÉDHIBITOIRE : rien ne les répare =====
@@ -73,25 +69,44 @@ spec:
           - AGPL-3.0-or-later
           - SSPL-1.0
 
-    # ===== LE COUPLE QUI DÉCIDE =====
-    # cve-critical dit qu'il y a un problème.
-    # cve-fixable dit si on peut le corriger à la mise à disposition : en échec,
-    # des correctifs existent. Limite : `regis` compte les correctifs de toutes
-    # sévérités, pas ceux des seules failles critiques. Une image peut donc partir
-    # en réparation sans que sa faille critique soit corrigeable ; c'est le
-    # jugement de l'image reconstruite qui le dira.
+    # ===== FAILLES CRITIQUES : chacune comptée par une seule des trois règles =====
+    # La réparation (`upgradePackages`) ne met à jour que les paquets du système, et
+    # seulement là où un correctif existe : seule la première règle est `curable`.
+    # `curable` : un ordre de réparation de l'orchestrateur corrige cet échec.
+    # C'est le seul tag que l'orchestrateur lit dans les règles.
+    # Les trois lisent la même liste de types (ancre `os-packages`) : une faute dans
+    # la liste envoie en quarantaine, jamais en réparation.
     - provider: cve
-      criterion: cve-count
-      slug: cve-critical
+      criterion: cve-count-by-package
+      slug: cve-critical-os-fixable
       level: critical
-      tags: [version, discriminant, curable]  # ce que la réparation corrige (uske)
-      options: { level: critical, max_count: 0 }
+      tags: [version, discriminant, curable]
+      options:
+        { level: critical, max_count: 0, package_types: &os-packages [deb, apk], fix: available }
 
+    - provider: cve
+      criterion: cve-count-by-package
+      slug: cve-critical-os-unfixed
+      level: critical
+      tags: [version, discriminant, redhibitoire]
+      options:
+        { level: critical, max_count: 0, package_types: *os-packages, fix: unavailable }
+
+    # Binaires, modules (Go, Java…) et types que le scanner ne sait pas nommer.
+    - provider: cve
+      criterion: cve-count-by-package
+      slug: cve-critical-embedded
+      level: critical
+      tags: [version, discriminant, redhibitoire]
+      options:
+        { level: critical, max_count: 0, package_types: *os-packages, exclude_package_types: true }
+
+    # Correctifs de toutes sévérités : ne décide plus rien, reste lisible dans le rapport.
     - provider: cve
       criterion: fix-available
       slug: cve-fixable
       level: warning
-      tags: [version, discriminant]
+      tags: [version, informatif]
 
     # ===== RÉPARABLE : les transformations déclarées les corrigent =====
     - provider: oci

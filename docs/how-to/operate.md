@@ -71,7 +71,7 @@ export USKE_AFTER_RECORD='git -C "$USKE_RESULTS" add -A && git -C "$USKE_RESULTS
 ```
 
 `uske` never runs `grype`, and `uske screen` never downloads its database: the caller supplies it.
-Without a database, `regis` still exits 0, but the `cve-critical` rule stays incomplete and a
+Without a database, `regis` still exits 0, but the critical CVE rules stay incomplete and a
 full-regime decision is `inconclusive` (see
 [Refreshing the vulnerability database](#refreshing-the-vulnerability-database)). Mount a `grype`
 cache in the `regis` container (`~/.cache/grype/db` is grype's default cache, filled by any local `grype db update`) and set four variables:
@@ -218,17 +218,17 @@ minutes. Each `regis-analyze` step unpacks the archive (about 13 seconds) and ru
 
 `grype` refuses a database built more than 48 hours ago (`GRYPE_DB_MAX_ALLOWED_BUILT_AGE=48h`),
 and an absent or unreadable one. `regis` still exits 0, with an error in `results.cve`, and the
-`cve-critical` rule stays incomplete. What follows depends on the regime:
+critical CVE rules stay incomplete. What follows depends on the regime:
 
 | Regime | Effect |
 |--------|--------|
-| Full (`cve-critical` is `critical`) | The decision is `inconclusive`, with the reason of the `cve-critical` rule (its criterion, `cve/cve-count`): nothing is placed |
+| Full (the CVE rules are `critical`) | The decision is `inconclusive`, with the reason of the first critical CVE rule (its criterion, such as `cve/cve-count-by-package` in `standard`): nothing is placed |
 | Light (D-05, CVEs informative) | The decision does not change |
 
 - **After you upgrade the `regis` image**, refresh by hand: a new `grype` can change the database
   schema, and the archive in the repository was built by the old one. In a cluster, run
   `argo -n <ns> submit --from cronwf/grype-db`.
-- **When the full regime goes `inconclusive` on `cve-critical` across the board**, look at the
+- **When the full regime goes `inconclusive` on its CVE rules across the board**, look at the
   `grype-db` runs first (`argo -n <ns> list`), and at when the database was built. Anchore not
   publishing for more than 48 hours has the same effect, by design. No alert exists yet.
 - **The artifact repository's bucket must exist before the first refresh.** An optional input in

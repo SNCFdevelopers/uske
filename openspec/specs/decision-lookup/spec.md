@@ -84,7 +84,7 @@ références complètes ; la sortie standard n'en est pas changée.
 
 #### Scenario: Une reconstruction montre sa source, pas ses sœurs
 
-- **GIVEN** un journal où la source S est en `transformation-required`
+- **GIVEN** un journal où la source S est en `remediation-required`
 - **AND** deux images retenues H1 et H2 portent `source` égal à S
 - **WHEN** `uske decisions` est lancée avec l'empreinte de H1
 - **THEN** la sortie contient les lignes de S et de H1, et pas celles de H2

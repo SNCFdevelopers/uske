@@ -2,10 +2,10 @@
   "playbooks": [
     {
       "tier": "Transformation requise puis placement",
-      "tier_id": "transformation-required",
+      "tier_id": "remediation-required",
       "rules": [
         {
-          "slug": "cve-critical",
+          "slug": "cve-critical-os-fixable",
           "level": "critical",
           "passed": false,
           "status": "failed"

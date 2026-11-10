@@ -155,7 +155,7 @@ playbooks/
 ```
 
 To add a track, add its file. In a playbook, `uske` reads only the `id` of each tier
-(`direct-placement`, `transformation-required` or `quarantine`) and the rules tagged `curable`, the
+(`direct-placement`, `remediation-required` or `quarantine`) and the rules tagged `curable`, the
 ones a remediation can fix (see [how it works](../explanation/how-it-works.md)).
 
 When the playbooks are wrong:

@@ -89,7 +89,7 @@ def _decide(
             return "attempts-exhausted"
         return None if transit else "no-transit"
     if state != Outcome.DIRECT_PLACEMENT and (
-        state != Outcome.TRANSFORMATION_REQUIRED or not line.get("repairable")
+        state != Outcome.REMEDIATION_REQUIRED or not line.get("repairable")
     ):
         return "refused"
     if attempts(lines, op["sourceDigest"]) >= MAX_ATTEMPTS:

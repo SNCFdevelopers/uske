@@ -10,7 +10,7 @@ import json
 from datetime import date, datetime
 from pathlib import Path
 
-from uske.outcomes import Outcome
+from uske.outcomes import Outcome, current_state
 
 TS = "%Y-%m-%dT%H:%M:%SZ"
 REQUIRED = ("ts", "digest", "state")
@@ -78,7 +78,7 @@ def read_journal(path: Path) -> list[dict]:
             raise JournalError(f"{where}: ts must be {TS}, got {line['ts']!r}") from exc
         if "policy" in line:
             raise JournalError(f"{where}: the key 'policy' is reserved")
-        lines.append(line)
+        lines.append(current_state(line))
     return lines
 
 
@@ -271,7 +271,7 @@ def _run_cell(run: str | None) -> str:
 DARK, WHITE = "#121212", "#ffffff"  # neutral-900, and white
 COLOURS = {
     "direct-placement": ("#00b388", DARK),  # success: vert-500
-    "transformation-required": ("#daaa00", DARK),  # warning: ambre-500
+    "remediation-required": ("#daaa00", DARK),  # warning: ambre-500
     "quarantine": ("#c80e0e", WHITE),  # critical: critical-500
     "inconclusive": ("#747678", WHITE),  # neutral-600
     "placed-by-exception": ("#002d51", WHITE),  # information: bleu-800

@@ -14,7 +14,7 @@ API (`census`: enumerate the registry, subtract what was admitted, count the byp
 A policy's track names its playbook: `admission-track: derogation` is judged with
 `<playbooks>/derogation.yaml`. `uske` knows no track, so a repository adds one by adding its file; a
 track without its file is never evaluated (`uske/unknown-track`). Of a playbook, `uske` reads only
-two things: the `id` of each tier (`direct-placement`, `transformation-required`, `quarantine`), never
+two things: the `id` of each tier (`direct-placement`, `remediation-required`, `quarantine`), never
 its name, and the rules tagged `curable`. Before anything is judged, it refuses a playbooks directory
 whose tiers lack such an `id` ([`uske/playbooks.py`](../../uske/playbooks.py)).
 
@@ -42,9 +42,10 @@ that is both repaired and transformed is a repair: its refusal says `uske/remedi
 This needs `knock` 0.18.0 or later, which brings `setUser` and `removePackages` and writes `staged`
 and `transformVersion`; without the keys, nothing is held for this reason.
 
-`uske` orders a remediation when the source's verdict is the tier `transformation-required`, at
+`uske` orders a remediation when the source's verdict is the tier `remediation-required`, at
 least one of its failed rules is tagged `curable` in its track's playbook (in the reference
-repository, `standard` tags `cve-critical`), and every failed **critical** rule is. A failed rule
+repository, `standard` tags `cve-critical-os-fixable`, the critical vulnerabilities of `deb` and
+`apk` packages that have a fix), and every failed **critical** rule is. A failed rule
 that is not critical does not stop the order. The order carries
 the screening's epoch (its start, UTC). A refusal on a critical rule that is not `curable` is not
 ordered.
