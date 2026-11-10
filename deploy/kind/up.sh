@@ -163,7 +163,7 @@ rm -f "$archive"
 # 4. TLS and secrets. A self-signed CA and Zot's certificate; a trust bundle (public CAs, which
 # grype needs for its database, plus ours) handed to every tool through SSL_CERT_FILE; knock's
 # test signing key; the registry roster.
-REGIS="ghcr.io/sncfdevelopers/regis@sha256:e509c880f5880492623e4becd6e0d22c45d78059504f0136d5e241e60b455576"  # 0.43.1-full
+REGIS="ghcr.io/sncfdevelopers/regis@sha256:c8394da029c04d7fb04f9ac2c2fd1943c8b59db131299bd7f05b40d46cb57a7d"  # 0.44.0-full
 if ! kubectl -n "$NS" get secret registry-tls >/dev/null 2>&1; then
   tls="$(mktemp -d)"
   # Full extensions: Python's ssl verifies strictly (key usage on the CA, key identifiers).
