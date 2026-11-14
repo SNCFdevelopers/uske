@@ -574,23 +574,23 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
 - [x] 11.1 Demander au mainteneur le style d'ADR à mémoriser (`madr-full`, `madr-minimal`,
   `nygard`, `y-statement` ou `custom`), en rappelant que les SDR existants suivent MADR, et écrire
   la réponse dans `.claude/skills/architectural-decision-records/preferences.md`.
-- [ ] 11.2 Créer `docs/adr/SDR-0024-repartition-sans-fusion.md`, en français, à la forme de
+- [x] 11.2 Créer `docs/adr/SDR-0024-repartition-sans-fusion.md`, en français, à la forme de
   `docs/adr/SDR-0021-screen-et-repartition.md` : `adr: SDR-0024`, `slug: repartition-sans-fusion`,
   `supersedes: [SDR-0021]`, `authors: [Tristan Rivoallan]`. *Context* : pourquoi SDR-0021 est revu
   (la fusion, la marque en souffrance, le conflit vu après le placement). *Decision Outcome* :
   les décisions de SDR-0021 qui tiennent, recopiées, sans la fusion. *Consequences* : plus
   d'instantané ni de fusion ; chaque enfant écrit le journal.
-- [ ] 11.3 Créer `docs/adr/SDR-0025-journal-en-segments.md` : `adr: SDR-0025`,
+- [x] 11.3 Créer `docs/adr/SDR-0025-journal-en-segments.md` : `adr: SDR-0025`,
   `slug: journal-en-segments`, `supersedes: []`. *Considered Options* : la fusion actuelle sur un
   volume ; Postgres dédié ; SQLite sur le PVC ; un objet réécrit sous `If-Match` ; des segments par
   mois ; des segments immuables (retenue). *Decision Outcome* : les segments immuables sous un
   préfixe S3 versionné, et les lignes écrites à la main entrant par le dépôt des politiques.
   *Consequences* : la lecture coûte une `LIST` et un `GET` par segment ; le versionnement est
   exigé ; `boto3` pour la sûreté avant la minceur ; `DEBT-08` fermée ; `RISK-01` réduit.
-- [ ] 11.4 Demander le verdict de chaque ADR au mainteneur, en nommant les deux fichiers. Accepté :
+- [x] 11.4 Demander le verdict de chaque ADR au mainteneur, en nommant les deux fichiers. Accepté :
   `status: accepted`, `date` du jour, et la phrase de tête « Verdict `accepted` reçu de Tristan
   Rivoallan le … ». Refusé : `status: rejected`, et le change s'arrête avant l'archive.
-- [ ] 11.5 Vérifier : `cd docs/adr && npx @jackchuka/mdschema@0.15.1 check '*.md'` ne signale
+- [x] 11.5 Vérifier : `cd docs/adr && npx @jackchuka/mdschema@0.15.1 check '*.md'` ne signale
   rien. Commit : `docs(adr): SDR-0024 et SDR-0025, la répartition sans fusion et le journal en segments`.
 
 ## 12. Vérification sur le banc
