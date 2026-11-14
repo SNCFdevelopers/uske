@@ -547,27 +547,27 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
 
 ## 10. La documentation (Plan de documentation)
 
-- [ ] 10.1 `docs/how-to/operate.md`, section *The workflow* : remplacer `then export and merge (a
+- [x] 10.1 `docs/how-to/operate.md`, section *The workflow* : remplacer `then export and merge (a
   child's new lines, then the journal; …)` (ligne 13) par l'étape `import` du parent et l'écriture
   directe des enfants ; retirer ce qui parle d'`argo retry` d'une fusion en souffrance.
-- [ ] 10.2 `docs/how-to/operate.md` : ajouter une section *Migrate the journal from the volume*,
+- [x] 10.2 `docs/how-to/operate.md` : ajouter une section *Migrate the journal from the volume*,
   en étapes : `argo cron suspend uske -n uske` ; attendre qu'aucun Workflow `uske` ne tourne
   (`argo list -n uske --running` vide) ; appliquer le `Job` de `deploy/kind/migrate-journal.yaml`
   adapté ; vérifier par `uske decisions --results s3://…` ; déployer le nouveau
   `WorkflowTemplate` ; `argo cron resume uske -n uske`. Et le retour arrière : le `WorkflowTemplate`
   précédent, et `uske import --from-results s3://… --results /results` dans le même `Job`.
-- [ ] 10.3 `docs/explanation/how-it-works.md`, section *Decisions* (lignes 103-105) : remplacer
+- [x] 10.3 `docs/explanation/how-it-works.md`, section *Decisions* (lignes 103-105) : remplacer
   « The file lives on a volume… the merge drops that line » par les segments immuables et la règle
   « a line another run wrote since this one started wins », qui joue avant le placement. Vérifier :
   `grep -rn "uske-results\|uske merge\|pending-merge\|snapshot" docs/how-to docs/explanation README.md`
   ne rend rien.
-- [ ] 10.4 `docs/architecture/arc42.md` : la ligne *Persistence* de *Solution Strategy* (segments
+- [x] 10.4 `docs/architecture/arc42.md` : la ligne *Persistence* de *Solution Strategy* (segments
   immuables sous un préfixe S3 versionné, renvoi à SDR-0025) ; *Deployment View* (plus de PVC, un
   bucket versionné, le secret et la `ConfigMap` `uske-journal`) ; `RISK-01` passe de **high** à
   **medium**, avec ce qui reste (un administrateur du bucket peut supprimer une version ; Object
   Lock le fermerait) et l'écart du banc (un seul jeu de clés pour les artefacts et le journal) ;
   `DEBT-08` est fermée par SDR-0025.
-- [ ] 10.5 Commit : `docs: le journal en segments sous un préfixe S3`.
+- [x] 10.5 Commit : `docs: le journal en segments sous un préfixe S3`.
 
 ## 11. Les ADR
 
