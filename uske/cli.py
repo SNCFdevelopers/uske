@@ -25,7 +25,6 @@ from uske import (
     dtsync,
     gate,
     journal,
-    merge,
     outcomes,
     playbooks,
     policies,
@@ -474,83 +473,6 @@ def cmd_screen(args) -> None:
         raise Failure(f"screening failed for: {', '.join(failed)}")
 
 
-def cmd_export(args) -> None:
-    policy = _policy(args.policy)
-    try:
-        count, warnings = merge.export(
-            policy.name,
-            Path(args.results),
-            args.snapshot_lines,
-            Path(args.out),
-            args.run_id,
-        )
-    except (merge.ArchiveError, OSError, ValueError) as exc:
-        raise Failure(str(exc)) from exc
-    for warning in warnings:
-        print(warning, file=sys.stderr)
-    _json({"exported": count, "out": args.out})
-
-
-def cmd_snapshot(args) -> None:
-    try:
-        listed = json.loads(Path(args.listed).read_text("utf-8"))
-        fanned = merge.snapshot(listed, Path(args.results), Path(args.out), args.run_id)
-        expected = Path(args.expected)
-        expected.parent.mkdir(parents=True, exist_ok=True)
-        expected.write_text(json.dumps([p["name"] for p in fanned]) + "\n")
-    except (merge.ArchiveError, OSError, ValueError, KeyError, TypeError) as exc:
-        raise Failure(str(exc)) from exc
-    _json(fanned)
-
-
-def cmd_merge(args) -> None:
-    try:
-        found = merge.archives(Path(args.source))
-        if args.pending:
-            merge.check_run(args.pending)
-    except merge.ArchiveError as exc:
-        raise Failure(str(exc)) from exc
-    merged, failed, conflicted = {}, [], []
-    # one bad archive never keeps the other policies out of the journal; within a policy, the
-    # archives after it wait, or their lines would make its own stale on the replay. A conflict is
-    # no such failure: the archive's other lines merged, so the next archive of its policy goes on.
-    for policy, files in found:
-        for n, archive in enumerate(files):
-            name = f"{policy}/{archive.name}"
-            try:
-                written, stale, conflicts = merge.merge_one(
-                    policy, archive, Path(args.results)
-                )
-            except merge.ArchiveError as exc:
-                print(f"error: {name}: {exc}", file=sys.stderr)
-                failed += [f"{policy}/{a.name}" for a in files[n:]]
-                break
-            for message in stale + conflicts:
-                print(f"{policy}: {message}", file=sys.stderr)
-            if conflicts and policy not in conflicted:
-                conflicted.append(policy)
-            merged[policy] = merged.get(policy, 0) + written
-    _json(merged)
-    problems = []
-    if failed:
-        problems.append(f"not merged: {', '.join(failed)}")
-    if conflicted:
-        mark = f"{Path(args.results) / merge.PENDING}/{args.pending or '<run>'}"
-        problems.append(
-            f"conflict in {', '.join(conflicted)}: a line written to the journal since the "
-            "snapshot wins over the child's lines on its digest, which were not merged. Check "
-            "each digest named above (the child may have placed it), then remove the mark "
-            f"{mark} by hand: `argo retry` would refuse the same lines again"
-        )
-    if problems:
-        raise Failure("; ".join(problems))
-    if args.pending:
-        try:
-            merge.merged(Path(args.results), args.pending)
-        except OSError as exc:
-            raise Failure(str(exc)) from exc
-
-
 SCREEN_EPILOG = """\
 environment:
   USKE_REGIS_CMD     the judge's command, split like a POSIX shell and run without one;
@@ -891,66 +813,6 @@ def parser() -> argparse.ArgumentParser:
         help="plan and judge only: print the verdict lines, record and place nothing",
     )
     s.set_defaults(run=cmd_screen)
-
-    s = sub.add_parser(
-        "export",
-        help="a child's lines past the snapshot, with the reports they cite, as one archive",
-    )
-    s.add_argument("--policy", required=True)
-    s.add_argument("--results", required=True, help="the child's copy of the journals")
-    s.add_argument(
-        "--snapshot-lines",
-        type=int,
-        required=True,
-        help="how many lines the journal had in the parent's snapshot",
-    )
-    s.add_argument("--out", required=True, help="the archive to write, <policy>.tgz")
-    s.add_argument(
-        "--run",
-        dest="run_id",
-        required=True,
-        help="the screening: the merge does not count its own lines in the journal as conflicts",
-    )
-    s.set_defaults(run=cmd_export)
-
-    s = sub.add_parser(
-        "snapshot",
-        help="the parent's snapshot: copy the journals, mark the run pending, count each policy's lines",
-    )
-    s.add_argument("--listed", required=True, help="`uske list`'s output, as a file")
-    s.add_argument("--results", required=True, help="where the journals are")
-    s.add_argument("--out", required=True, help="the directory to copy the journals to")
-    s.add_argument(
-        "--expected", required=True, help="where to write the listed policies' names"
-    )
-    s.add_argument(
-        "--run",
-        dest="run_id",
-        required=True,
-        help="the screening: its mark stays in <results>/.pending-merge until `merge --pending` "
-        "clears it, and another run's mark fails the snapshot",
-    )
-    s.set_defaults(run=cmd_snapshot)
-
-    s = sub.add_parser(
-        "merge",
-        help="append the children's archives to the journals; replaying it appends nothing. "
-        "A child's line on a digest the journal gained a line on since the snapshot is refused, "
-        "and the merge fails",
-    )
-    s.add_argument("--results", required=True, help="where the journals are")
-    s.add_argument(
-        "--from",
-        dest="source",
-        required=True,
-        help="a directory of <policy>/<archive>.tgz, written by `uske export`, merged by name",
-    )
-    s.add_argument(
-        "--pending",
-        default="",
-        help="the screening whose snapshot mark to clear once every archive has merged",
-    )
-    s.set_defaults(run=cmd_merge)
 
     s = sub.add_parser(
         "dt-plan",
