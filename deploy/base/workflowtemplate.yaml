@@ -360,7 +360,7 @@ spec:
                 - name: args
                   value: >-
                     record --policy {{workflow.parameters.path}} --results {{workflow.parameters.results}}
-                    --since {{workflow.parameters.epoch}}
+                    --since {{workflow.parameters.epoch}} --run "{{workflow.parameters.run}}"
                     --lines /tmp/judged/lines
               artifacts:
                 - {name: work, from: "{{steps.plan.outputs.artifacts.work}}"}
@@ -386,7 +386,7 @@ spec:
                 - name: args
                   value: >-
                     record --policy {{workflow.parameters.path}} --results {{workflow.parameters.results}}
-                    --since {{workflow.parameters.epoch}}
+                    --since {{workflow.parameters.epoch}} --run "{{workflow.parameters.run}}"
                     --lines /work/approve-lines/{{workflow.parameters.name}}.json
               artifacts:
                 - {name: work, from: "{{steps.approve.outputs.artifacts.work}}"}
@@ -554,7 +554,7 @@ spec:
                 - name: args
                   value: >-
                     record --policy {{workflow.parameters.path}} --results {{workflow.parameters.results}}
-                    --since {{workflow.parameters.epoch}}
+                    --since {{workflow.parameters.epoch}} --run "{{workflow.parameters.run}}"
                     --lines /tmp/judged/lines
                 - {name: lines, value: staged-lines}
               artifacts:
@@ -700,16 +700,9 @@ spec:
       container:
         image: uske
         command: [sh, -c]
-        # The reports first, under `reports/` beside the journals: a line never cites a report
-        # the prefix lacks. One already there (a retried step) is never rewritten.
-        args:
-          - >-
-            python -c 'import sys; from pathlib import Path; from uske import journal;
-            store, root = journal.open_store(sys.argv[1]), Path("/tmp/judged/reports");
-            [store.put_report(k, f) for f in sorted(root.rglob("*")) if f.is_file()
-            for k in [str("reports" / f.relative_to(root))] if not store.report_exists(k)]'
-            {{workflow.parameters.results}} &&
-            python -m uske {{inputs.parameters.args}}
+        # The reports go first, under `reports/` beside the journals: a line never cites a
+        # report the prefix lacks. One already there (a retried step) is never rewritten.
+        args: ["python -m uske {{inputs.parameters.args}} --reports /tmp/judged/reports"]
         workingDir: /app
         env: *journal-env
       outputs:

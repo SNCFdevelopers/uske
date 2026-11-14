@@ -146,6 +146,7 @@ class Manifests(unittest.TestCase):
         for arg in records:
             with self.subTest(args=arg):
                 self.assertIn("--since {{workflow.parameters.epoch}}", arg)
+                self.assertIn('--run "{{workflow.parameters.run}}"', arg)
                 self.assertIn("--results {{workflow.parameters.results}}", arg)
         for arg in args:
             self.assertNotIn("/work/results", arg)

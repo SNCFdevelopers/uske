@@ -277,11 +277,14 @@ def record_lines(
     promoted: str | Path | None,
     run: str,
     since: str = "",
+    reports: str | Path | None = None,
 ) -> tuple[int, list[str]]:
     """Append this screening's lines to the journal: how many were written, and the stale ones.
 
     `since` is the run's start, `%Y-%m-%dT%H:%M:%SZ`; a line another run or a hand wrote
-    after it wins on its digest and is refused.
+    after it wins on its digest and is refused. Every file under `reports`, laid out as
+    `<policy>/<digest>/<name>.<ext>`, goes first to `reports/` and that same path, unless
+    already there (D5): a retried step rewrites nothing.
     """
     if not (lines or applied or promoted):
         raise Failure("record needs --lines, --applied or --promoted")
@@ -333,6 +336,11 @@ def record_lines(
     refused: list[str] = []
     if run:
         found, refused = results.overridden(existing, found, run, since)
+    root = Path(reports) if reports else None
+    for f in sorted(root.rglob("*")) if root else []:
+        key = str("reports" / f.relative_to(root))
+        if f.is_file() and not store.report_exists(key):
+            store.put_report(key, f)
     written, stale = store.append(policy.name, found)
     if refused:
         # the caller never sees `stale` once this raises: print it here, for record and screen alike
@@ -362,6 +370,7 @@ def cmd_record(args) -> None:
         args.promoted,
         args.run_id,
         since,
+        args.reports,
     )
     for message in stale:
         print(message, file=sys.stderr)
@@ -739,6 +748,12 @@ def parser() -> argparse.ArgumentParser:
         "--since",
         default="",
         help="the run's start, as the epoch the parent sets (%%Y%%m%%dT%%H%%M%%SZ)",
+    )
+    s.add_argument(
+        "--reports",
+        default="",
+        help="a directory of <policy>/<digest>/<name>.<ext> reports, put under reports/ "
+        "before the lines, unless already there: a line never cites a missing report",
     )
     s.set_defaults(run=cmd_record)
 

@@ -260,7 +260,8 @@ class Classify(Workdir):
         # The line written by an earlier screening must keep pointing at its own report: named
         # by the screening's `run`, the parent's name that every child carries.
         template = (HERE.parent / "deploy/base/workflowtemplate.yaml").read_text()
-        links = re.findall(r"/results/reports/\S+?\.html", template)
+        # the key under the journals' prefix, as the line cites it (D3)
+        links = re.findall(r"--report-link (reports/\S+?\.html)", template)
         self.assertTrue(links)
         for link in links:
             self.assertTrue(link.endswith("/{{workflow.parameters.run}}.html"), link)
@@ -394,6 +395,23 @@ class Record(Workdir):
             str(linedir),
         )
         self.assertEqual(out, {"written": 2})
+
+    def test_reports_go_before_the_lines_and_once(self):
+        """`--reports`: each file at reports/<its path>; a retry writes and fails nothing."""
+        report_dir = self.tmp / "judged"
+        (report_dir / "fixture-standard" / D1).mkdir(parents=True)
+        (report_dir / "fixture-standard" / D1 / "R.html").write_text("<p>1</p>")
+        line = {**self.classify(LIGHT, "r:1", D1, None), "run": "R"}
+        argv = (
+            "record", "--policy", str(FIXTURES / "standard.yaml"),
+            "--results", str(self.results), "--run", "R", "--since", "20201114T050000Z",
+            "--lines", self.write("l.json", [line]), "--reports", str(report_dir),
+        )  # fmt: skip
+        self.assertEqual(run(*argv), (0, {"written": 1}))
+        cited = self.results / "reports" / "fixture-standard" / D1 / "R.html"
+        self.assertEqual(cited.read_text(), "<p>1</p>")
+        self.assertEqual(run(*argv), (0, {"written": 0}))
+        self.assertEqual(cited.read_text(), "<p>1</p>")
 
     def test_refusal_line_has_the_journal_keys(self):
         journal = [json.loads(l) for l in JOURNAL.read_text().splitlines() if l.strip()]
@@ -1606,6 +1624,27 @@ class ObjectStore(Workdir):
         out = self.tmp / "approved.json"
         _, approved = run("approve", *base, "--plan", plan_file, "--out", str(out))
         self.assertEqual(approved["approved"], 1)
+
+    def test_the_report_lands_before_the_segment_that_cites_it(self):
+        report_dir = self.tmp / "judged"
+        (report_dir / "fixture-redistribution" / D1).mkdir(parents=True)
+        (report_dir / "fixture-redistribution" / D1 / "R.html").write_text("<p>1</p>")
+        line = {**self.classify(LIGHT, "r:1", D1, None), "run": "R"}
+        base = (
+            "record", "--policy", self.POLICY_FILE, "--results", self.URL,
+            "--run", "R", "--since", "20201114T050000Z",
+            "--lines", self.write("l.json", [line]),
+        )  # fmt: skip
+        self.assertEqual(run(*base, "--reports", str(report_dir)), (0, {"written": 1}))
+        key = f"results/reports/fixture-redistribution/{D1}/R.html"
+        self.assertEqual(list(self.fake.objects), [key] + self.segments())
+        self.assertEqual(self.fake.objects[key], b"<p>1</p>")
+        line["state"] = "quarantine"  # a new verdict, the same report already there
+        self.write("l.json", [line])
+        self.assertEqual(run(*base, "--reports", str(report_dir)), (0, {"written": 1}))
+        self.assertEqual(len(self.fake.objects), 3)
+        self.assertEqual(run(*base), (0, {"written": 0}))  # no --reports: lines only
+        self.assertEqual(len(self.fake.objects), 3)
 
     def test_a_step_without_a_start_writes_nothing(self):
         verdict = self.classify(LIGHT, "r:1", D1, report("Placement direct"))
