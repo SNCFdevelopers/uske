@@ -1694,16 +1694,24 @@ class Import(Workdir):
         )  # fmt: skip
 
     def test_a_closure_approved_during_a_screening_enters_the_journal(self):
+        origin = [json.loads(t) for t in JOURNAL.read_text().splitlines()]
+        closure = origin[1]
+        # the screening judged the digest again after the closure was written
+        screening = {
+            **closure, "state": "quarantine", "ts": "2026-09-22T09:10:00Z", "run": "S",
+        }  # fmt: skip
+        screening.pop("arbitration")
+        journal.open_store(self.results).append(self.NAME, [screening])
         code, out = self.do_import()
         self.assertEqual(code, 0)
-        self.assertEqual(out, [{"policy": self.NAME, "imported": 5}])
+        self.assertEqual(out, [{"policy": self.NAME, "imported": 4}])
         lines = journal.open_store(self.results).read(self.NAME)
-        origin = [json.loads(t) for t in JOURNAL.read_text().splitlines()]
-        self.assertEqual([x["ts"] for x in lines], [self.NOW] * 5)
-        self.assertEqual({x["run"] for x in lines}, {"R"})
-        self.assertEqual([x["ts_origin"] for x in lines], [x["ts"] for x in origin])
-        closure = next(x for x in lines if x["state"] == "abandoned")
-        self.assertEqual(closure["arbitration"]["by"], "cao-data")
+        last = [x for x in lines if x["digest"] == closure["digest"]][-1]
+        self.assertEqual(last["state"], "abandoned")
+        self.assertEqual(last["ts"], self.NOW)
+        self.assertEqual(last["ts_origin"], closure["ts"])
+        self.assertEqual(last["run"], "R")
+        self.assertEqual(last["arbitration"]["by"], "cao-data")
 
     def test_importing_twice_adds_nothing(self):
         self.do_import()
