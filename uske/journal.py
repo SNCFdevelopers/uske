@@ -111,7 +111,7 @@ class S3Store:
             try:
                 got = self.s3.get_object(Bucket=self.bucket, Key=obj["Key"])
                 body = got["Body"].read().decode("utf-8")
-            except (BotoCoreError, ClientError) as exc:
+            except (BotoCoreError, ClientError, UnicodeDecodeError) as exc:
                 raise _fail(f"s3://{self.bucket}/{obj['Key']}", exc) from exc
             name = obj["Key"].rsplit("/", 1)[-1]
             out += [

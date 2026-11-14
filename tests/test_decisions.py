@@ -503,7 +503,13 @@ class ObjectPrefix(unittest.TestCase):
         self.fake.objects["results/p1/0001.jsonl"] = (line() + "\n{\n").encode()
         code, out, err = self.call()
         self.assertEqual((code, out), (1, ""))
-        self.assertIn("p1/0001.jsonl:2: ", err)
+        self.assertIn("s3://uske/results/p1/0001.jsonl:2: ", err)
+
+    def test_a_segment_that_is_not_utf8_names_its_segment(self):
+        self.fake.objects["results/p1/0001.jsonl"] = b"\xff\n"
+        code, out, err = self.call()
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("s3://uske/results/p1/0001.jsonl", err)
 
     def test_nothing_to_read(self):
         self.fake.objects["results/reports/p1/x.html"] = b"<html>"

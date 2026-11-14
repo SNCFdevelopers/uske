@@ -447,21 +447,21 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
 
 ## 6. `uske decisions` sur S3 (spec `decision-lookup`)
 
-- [ ] 6.1 Dans `tests/test_decisions.py`, le test *Une lecture sous un préfixe S3* : deux
+- [x] 6.1 Dans `tests/test_decisions.py`, le test *Une lecture sous un préfixe S3* : deux
   politiques en segments dans un `FakeS3`, des rapports sous `reports/` ; `uske decisions
   --results s3://uske/results` rend les décisions des deux, et le `FakeS3` n'a reçu aucun
   `put_object`.
-- [ ] 6.2 Le test *Rien à lire* sous S3 : un préfixe vide sort avec `error:` et le code 1, et le
+- [x] 6.2 Le test *Rien à lire* sous S3 : un préfixe vide sort avec `error:` et le code 1, et le
   message contient `the directory or S3 prefix where the journals live`.
-- [ ] 6.3 Dans `uske/decisions.py`, extraire de `read_journal` (lignes 46-84) la validation d'une
+- [x] 6.3 Dans `uske/decisions.py`, extraire de `read_journal` (lignes 46-84) la validation d'une
   ligne en `_parse(name: str, number: int, text: str) -> dict` ; `read_journal` l'appelle pour
   chaque ligne du fichier. Lancer `uv run python -m pytest --no-cov -q tests/test_decisions.py`.
   Attendu : les tests existants passent toujours.
-- [ ] 6.4 Dans `load` (ligne 85) : `store = journal.open_store(results_dir)`, les noms viennent de
+- [x] 6.4 Dans `load` (ligne 85) : `store = journal.open_store(results_dir)`, les noms viennent de
   `store.names()`, les lignes de `[_parse(*t) for t in store.raw(name)]`. Le message de la ligne
   90 dit `the directory or S3 prefix where the journals live` au lieu de nommer `uske-results`.
   Lancer les tests de `tests/test_decisions.py`. Attendu : tout passe.
-- [ ] 6.5 `make test`, puis commit : `feat(decisions): lire un préfixe S3 comme un répertoire`.
+- [x] 6.5 `make test`, puis commit : `feat(decisions): lire un préfixe S3 comme un répertoire`.
 
 ## 7. Retirer l'instantané et la fusion (spec `screening-fan-out`, REMOVED)
 
