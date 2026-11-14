@@ -217,7 +217,15 @@ class Parity(Fakes):
             "--applied-out", str(applied),
         )  # fmt: skip
         # record-applied
-        step(*record, "--applied", str(applied), "--run", run)
+        step(
+            *record,
+            "--applied",
+            str(applied),
+            "--run",
+            run,
+            "--since",
+            "20200101T000000Z",
+        )
         if not count["ordered"]:
             return
         # second-gate: pending, evaluate, record, approve, promote, record-promoted
@@ -239,7 +247,15 @@ class Parity(Fakes):
         )  # fmt: skip
         if promoted["approved"]:
             tool("knock", "promote", str(directory), "--staged", str(staged_approved))
-            step(*record, "--promoted", str(staged_approved), "--run", run)
+            step(
+                *record,
+                "--promoted",
+                str(staged_approved),
+                "--run",
+                run,
+                "--since",
+                "20200101T000000Z",
+            )
 
     def test_parity_screen_writes_the_lines_of_the_steps(self):
         # a copy, a source to repair whose repair is sound, a quarantine; then an unknown track
@@ -708,6 +724,35 @@ class Journal(Fakes):
         self.assertFalse([c for c in self.calls() if "--apply-plan" in c])
         self.assertIn("error: fixture-redistribution:", err)
         self.assertIn("fixture-redistribution.jsonl", err)
+
+
+class LateLine(Fakes):
+    def test_a_line_written_by_hand_after_the_start_stops_the_policy(self):
+        """*Une ligne écrite par un autre run depuis son début l'emporte*."""
+        self.results.mkdir()
+        hand = {
+            "ts": "2026-11-14T05:10:00Z",
+            "ref": "r:1",
+            "digest": D4,
+            "state": "inconclusive",
+            "reason": "by hand",
+        }  # open, so the digest is still owed a verdict
+        (self.results / "fixture-redistribution.jsonl").write_text(
+            json.dumps(hand) + "\n"
+        )
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            summary = screen.screen_policy(
+                policies.load(REDISTRIBUTION), self.work, self.results, PLAYBOOKS,
+                "transit", EPOCH, "41", screen.Tools.from_env(os.environ), None, False,
+                "2026-11-14T05:00:00Z",
+            )  # fmt: skip
+        self.assertEqual(summary["outcome"], "failed")
+        self.assertIn(
+            f"fixture-redistribution: {D4}: inconclusive (by hand)", err.getvalue()
+        )
+        self.assertFalse([c for c in self.calls() if "--apply-plan" in c])
+        self.assertEqual(len(self.journal("fixture-redistribution")), 1)
 
 
 class Hook(Fakes):

@@ -22,7 +22,7 @@ from pathlib import Path
 
 import yaml
 
-from uske import gate, playbooks, policies, results
+from uske import gate, journal, playbooks, policies, results
 from uske.cli import (
     Failure,
     approve_plan,
@@ -132,7 +132,7 @@ class _Screening:
         self,
         policy: policies.Policy,
         work: Path,
-        results_dir: Path,
+        results_dir: str | Path,
         playbooks_dir: Path,
         transit: str | None,
         epoch: str,
@@ -140,11 +140,14 @@ class _Screening:
         tools: Tools,
         after_record: str | None,
         judge_only: bool,
+        since: str,
     ) -> None:
         self.policy = policy
         self.work = work
         self.paths: _Paths  # set by steps(): its checks are failures of this policy
         self.results = results_dir
+        self.store = journal.open_store(results_dir)
+        self.since = since
         self.playbooks = playbooks_dir
         self.transit = transit
         self.epoch = epoch
@@ -187,7 +190,8 @@ class _Screening:
     def steps(self) -> None:
         name = self.policy.name
         self.paths = p = _Paths(self.work, name)
-        inside(results.path_for(self.results, name), self.results)
+        if isinstance(self.store, journal.DirStore):
+            inside(results.path_for(self.store.root, name), self.store.root)
         p.clear()
         # prepare
         p.policy.mkdir(parents=True, exist_ok=True)
@@ -296,7 +300,7 @@ class _Screening:
         self.summary["promoted"] = count["approved"]
 
     def journal(self) -> list[dict]:
-        return results.read(results.path_for(self.results, self.policy.name))
+        return self.store.read(self.policy.name)
 
     def evaluate(self, item: dict, playbook: Path | None, lines_dir: Path) -> None:
         """One digest judged; its lines written where `record` reads them."""
@@ -363,15 +367,14 @@ class _Screening:
             return str(out / f"report.{written[0]}")
         # the epoch names the report, never the run: one judgment, one file, never rewritten
         relative = Path("reports") / self.policy.name / digest
-        folder = inside(self.results / relative, self.results / "reports")
-        folder.mkdir(parents=True, exist_ok=True)
-        stem = _free_stem(folder, _file_name(self.epoch) or "report")
-        for ext in written:
-            with (
-                (out / f"report.{ext}").open("rb") as src,
-                (folder / f"{stem}.{ext}").open("xb") as dst,
-            ):  # exclusive: fails rather than rewrite a cited report
-                shutil.copyfileobj(src, dst)
+        if isinstance(self.store, journal.DirStore):
+            root = self.store.root
+            inside(root / relative, root / "reports")
+        stem = _free_stem(self.store, relative, _file_name(self.epoch) or "report")
+        for ext in written:  # exclusive: fails rather than rewrite a cited report
+            self.store.put_report(
+                str(relative / f"{stem}.{ext}"), out / f"report.{ext}"
+            )
         return str(relative / f"{stem}.{written[0]}")
 
     def record(
@@ -383,7 +386,7 @@ class _Screening:
         promoted: Path | None = None,
     ) -> None:
         written, stale = record_lines(
-            self.policy, self.results, lines, applied, promoted, self.run
+            self.policy, self.results, lines, applied, promoted, self.run, self.since
         )
         for message in stale:
             print(message, file=sys.stderr)
@@ -412,10 +415,12 @@ def _file_name(text: str) -> str:
 REPORT_EXTS = ("md", "html", "json")
 
 
-def _free_stem(folder: Path, base: str) -> str:
-    """The first name no report carries yet in `folder`: `base`, then `base-2`, `base-3`…"""
+def _free_stem(store, relative: Path, base: str) -> str:
+    """The first name no report carries yet under `relative`: `base`, then `base-2`, `base-3`…"""
     stem, n = base, 1
-    while any((folder / f"{stem}.{ext}").exists() for ext in REPORT_EXTS):
+    while any(
+        store.report_exists(str(relative / f"{stem}.{ext}")) for ext in REPORT_EXTS
+    ):
         n += 1
         stem = f"{base}-{n}"
     return stem
@@ -424,7 +429,7 @@ def _free_stem(folder: Path, base: str) -> str:
 def screen_policy(
     policy: policies.Policy,
     work: Path,
-    results_dir: Path,
+    results_dir: str | Path,
     playbooks_dir: Path,
     transit: str | None,
     epoch: str,
@@ -432,6 +437,7 @@ def screen_policy(
     tools: Tools,
     after_record: str | None,
     judge_only: bool,
+    since: str = "",
 ) -> dict:
     """Screen one policy; never raises for the policy's own failure.
 
@@ -451,4 +457,5 @@ def screen_policy(
         tools,
         after_record,
         judge_only,
+        since,
     ).screen()

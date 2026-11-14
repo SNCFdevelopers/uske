@@ -14,10 +14,12 @@ import tempfile
 import unittest
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest import mock
 
 import yaml
 
-from uske import cli, outcomes, results
+from tests.fakes.s3 import FakeS3
+from uske import cli, journal, outcomes, results
 
 HERE = Path(__file__).parent
 FIXTURES = HERE / "fixtures" / "policies"
@@ -1559,3 +1561,86 @@ class TransformationJudged(Workdir):
         value["entries"][0]["transformVersion"] = "v1"
         todo = self.pending_held(value)
         self.assertEqual([c.get("transformVersion") for c in todo], ["v1", ""])
+
+
+class ObjectStore(Workdir):
+    """`--results s3://…`: the subcommands read and write segments, not a file."""
+
+    URL = "s3://uske/results"
+    POLICY_FILE = str(FIXTURES / "redistribution.yaml")
+
+    def setUp(self):
+        super().setUp()
+        self.fake = FakeS3()
+        real = journal.S3Store
+        patcher = mock.patch.object(
+            journal, "S3Store", lambda url: real(url, client=self.fake)
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def segments(self) -> list[str]:
+        return sorted(k for k in self.fake.objects if k.endswith(".jsonl"))
+
+    def test_record_pending_and_approve_share_the_segments(self):
+        p = plan("fixture-redistribution", [("1.0", D1)])
+        plan_file = self.write("plan.json", p)
+        base = ("--policy", self.POLICY_FILE, "--results", self.URL)
+        _, todo = run("pending", *base, "--plan", plan_file)
+        self.assertEqual([c["digest"] for c in todo], [D1])
+        verdict = self.classify(LIGHT, "r:1", D1, report("Placement direct"))
+        self.assertEqual(
+            run("record", *base, "--lines", self.write("l.json", [verdict]))[1],
+            {"written": 1},
+        )
+        self.assertEqual(len(self.segments()), 1)
+        self.assertEqual(run("pending", *base, "--plan", plan_file)[1], [])
+        out = self.tmp / "approved.json"
+        _, approved = run("approve", *base, "--plan", plan_file, "--out", str(out))
+        self.assertEqual(approved["approved"], 1)
+
+    def test_a_step_without_a_start_writes_nothing(self):
+        verdict = self.classify(LIGHT, "r:1", D1, report("Placement direct"))
+        code, _ = run(
+            "record", "--policy", self.POLICY_FILE, "--results", self.URL,
+            "--run", "R", "--lines", self.write("l.json", [verdict]),
+        )  # fmt: skip
+        self.assertEqual(code, 1)
+        self.assertEqual(self.segments(), [])
+
+    def test_a_quarantine_written_during_the_judgment_wins(self):
+        hand = {
+            "ts": "2026-11-14T05:10:00Z",
+            "ref": "r:1",
+            "digest": D1,
+            "state": "quarantine",
+            "reason": "by hand",
+        }
+        self.results.mkdir()
+        (self.results / "fixture-redistribution.jsonl").write_text(
+            json.dumps(hand) + "\n"
+        )
+        sound = {**hand, "ts": "2026-11-14T05:20:00Z", "state": "sound", "run": "R"}
+        lines = [sound, {**sound, "digest": D2}]
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            code = cli.main(
+                [
+                    "record", "--policy", self.POLICY_FILE,
+                    "--results", str(self.results), "--run", "R",
+                    "--since", "20261114T050000Z",
+                    "--lines", self.write("l.json", lines),
+                ]
+            )  # fmt: skip
+        self.assertEqual(code, 1)
+        written = [
+            json.loads(t)["digest"]
+            for t in (self.results / "fixture-redistribution.jsonl")
+            .read_text()
+            .splitlines()
+        ]
+        self.assertEqual(written, [D1, D2])  # D1 is the hand's line, D2 the new one
+        self.assertIn(
+            f"fixture-redistribution: {D1}: quarantine (by hand)", err.getvalue()
+        )
+        self.assertNotIn(f"{D2}:", err.getvalue())

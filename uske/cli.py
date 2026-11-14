@@ -24,6 +24,7 @@ from uske import (
     decisions,
     dtsync,
     gate,
+    journal,
     merge,
     outcomes,
     playbooks,
@@ -91,7 +92,7 @@ def target(candidate: dict) -> dict:
 
 def cmd_pending(args) -> None:
     policy = _policy(args.policy)
-    lines = results.read(results.path_for(args.results, policy.name))
+    lines = journal.open_store(args.results).read(policy.name)
     if args.staged:
         found = gate.staged_candidates(read_staged(args.staged), policy)
     else:
@@ -230,10 +231,19 @@ def record_lines(
     applied: str | Path | None,
     promoted: str | Path | None,
     run: str,
+    since: str = "",
 ) -> tuple[int, list[str]]:
-    """Append this screening's lines to the journal: how many were written, and the stale ones."""
+    """Append this screening's lines to the journal: how many were written, and the stale ones.
+
+    `since` is the run's start, `%Y-%m-%dT%H:%M:%SZ`; a line another run or a hand wrote
+    after it wins on its digest and is refused.
+    """
     if not (lines or applied or promoted):
         raise Failure("record needs --lines, --applied or --promoted")
+    if run and not since:
+        raise Failure(
+            "record --run needs --since: the run's start, set once by the parent"
+        )
     files: list[Path] = []
     if lines:
         source = Path(lines)
@@ -246,13 +256,14 @@ def record_lines(
     for f in files:
         value = read_json(str(f))
         found.extend(value if isinstance(value, list) else [value])
-    journal_path = results.path_for(str(results_dir), policy.name)
+    store = journal.open_store(results_dir)
+    existing = store.read(policy.name)
     if applied and Path(applied).exists():
         found.extend(
             gate.from_applied(
                 read_json(str(applied)),
                 policy,
-                results.read(journal_path),
+                existing,
                 ts=_now(),
                 run=run or None,
             )
@@ -262,7 +273,7 @@ def record_lines(
             gate.from_promoted(
                 read_staged(str(promoted)),
                 policy,
-                results.read(journal_path),
+                existing,
                 ts=_now(),
                 run=run or None,
             )
@@ -274,10 +285,28 @@ def record_lines(
             raise Failure(
                 f"{line.get('digest')}: ts must be %Y-%m-%dT%H:%M:%SZ, got {line.get('ts')!r}"
             ) from exc
-    return results.append(journal_path, found)
+    refused: list[str] = []
+    if run:
+        found, refused = results.overridden(existing, found, run, since)
+    written, stale = store.append(policy.name, found)
+    if refused:
+        for message in refused:
+            print(f"{policy.name}: {message}", file=sys.stderr)
+        raise Failure(
+            f"{len(refused)} line(s) lost to a later line; nothing more is placed"
+        )
+    return written, stale
 
 
 def cmd_record(args) -> None:
+    since = args.since
+    if since:
+        try:
+            since = datetime.strptime(since, "%Y%m%dT%H%M%SZ").strftime(
+                "%Y-%m-%dT%H:%M:%SZ"
+            )
+        except ValueError as exc:
+            raise Failure(f"--since must be %Y%m%dT%H%M%SZ, got {since!r}") from exc
     written, stale = record_lines(
         _policy(args.policy),
         args.results,
@@ -285,6 +314,7 @@ def cmd_record(args) -> None:
         args.applied,
         args.promoted,
         args.run_id,
+        since,
     )
     for message in stale:
         print(message, file=sys.stderr)
@@ -295,7 +325,7 @@ def approve_staged(
     policy: policies.Policy, results_dir: str | Path, staged: str | Path
 ) -> tuple[dict, dict]:
     """The held rebuilds this screening approves, and their count."""
-    lines = results.read(results.path_for(str(results_dir), policy.name))
+    lines = journal.open_store(results_dir).read(policy.name)
     approved = gate.approve_staged(read_staged(str(staged)), policy, lines)
     return approved, {"approved": len(approved["entries"])}
 
@@ -310,7 +340,7 @@ def approve_plan(
     lines_out: str | Path | None = None,
 ) -> tuple[dict, dict]:
     """The plan minus its refused operations, and its count; the transit lines go to `lines_out`."""
-    lines = results.read(results.path_for(str(results_dir), policy.name))
+    lines = journal.open_store(results_dir).read(policy.name)
     approved, discarded, written = gate.approve(
         read_json(str(plan)),
         policy,
@@ -368,12 +398,15 @@ def cmd_screen(args) -> None:
     work = Path(args.work) if args.work else Path(tempfile.mkdtemp(prefix="uske-"))
     print(f"work: {work}", file=sys.stderr)  # kept: a failed screening is read there
     epoch = args.epoch or datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    since = (
+        _now()
+    )  # the screening's start: a line written after it wins over this run's
     failed = []
     for policy in found:
         summary = screen.screen_policy(
             policy,
             work,
-            Path(args.results),
+            args.results,
             Path(args.playbooks),
             args.transit,
             epoch,
@@ -381,6 +414,7 @@ def cmd_screen(args) -> None:
             tools,
             os.environ.get("USKE_AFTER_RECORD") or None,
             args.judge_only,
+            since,
         )
         if args.judge_only:
             for line in summary["lines"]:
@@ -722,6 +756,11 @@ def parser() -> argparse.ArgumentParser:
         "per source, naming the promoted digest",
     )
     s.add_argument("--run", dest="run_id", default="", help="the screening that writes")
+    s.add_argument(
+        "--since",
+        default="",
+        help="the run's start, as the epoch the parent sets (%%Y%%m%%dT%%H%%M%%SZ)",
+    )
     s.set_defaults(run=cmd_record)
 
     s = sub.add_parser(
@@ -937,7 +976,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
         args.run(args)
-    except Failure as exc:
+    except (Failure, journal.JournalError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     return 0
