@@ -474,52 +474,53 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
 
 ## 8. Les manifestes (spec `screening-fan-out`, review.md finding 2)
 
-- [ ] 8.1 Dans `tests/test_manifests.py`, remplacer `test_only_the_merge_writes_the_journal`
+- [x] 8.1 Dans `tests/test_manifests.py`, remplacer `test_only_the_merge_writes_the_journal`
   (ligne 86) par le scénario *Le rendu des manifestes* : aucun template ne monte `uske-results` ;
   aucun template de `uske-policy` ne déclare de volume persistant ; le seul volume persistant du
   parent est celui de son `volumeClaimTemplates`.
-- [ ] 8.2 Ajouter : le pas `import` du template `screening` vient avant la création des enfants ;
+- [x] 8.2 Ajouter : le pas `import` du template `screening` vient avant la création des enfants ;
   chaque `record` de `uske-policy` porte `--since {{workflow.parameters.epoch}}` et
   `--results {{workflow.parameters.results}}` ; aucun template ne nomme `snapshot`,
   `snapshot-lines`, `merge` ni `uske export`.
-- [ ] 8.3 Lancer `uv run python -m pytest --no-cov -q tests/test_manifests.py`. Attendu : les tests
+- [x] 8.3 Lancer `uv run python -m pytest --no-cov -q tests/test_manifests.py`. Attendu : les tests
   de 8.1 et 8.2 échouent.
-- [ ] 8.4 Dans `deploy/base/workflowtemplate.yaml`, template `screening` : remplacer le pas
+- [x] 8.4 Dans `deploy/base/workflowtemplate.yaml`, template `screening` : remplacer le pas
   `snapshot` (ligne 72) par un pas `import` qui lance
   `python -m uske import --policies /work/repo/{{workflow.parameters.policies}} --results {{workflow.parameters.results}} --run {{workflow.name}}`
   sur le volume de travail du parent, comme le template `list` (ligne 143).
-- [ ] 8.5 Même template : supprimer les pas `merge` (ligne 92) et `merge-failed` (ligne 105), le
+- [x] 8.5 Même template : supprimer les pas `merge` (ligne 92) et `merge-failed` (ligne 105), le
   paramètre `merge` du `summary` (ligne 266), et l'argument `snapshot-lines` passé aux enfants
   (ligne 90) ; passer aux enfants le paramètre `results`.
-- [ ] 8.6 Supprimer les templates `snapshot` (ligne 164) et `merge` (ligne 237) du parent, et le
+- [x] 8.6 Supprimer les templates `snapshot` (ligne 164) et `merge` (ligne 237) du parent, et le
   mutex `uske-journal` qu'ils déclarent ; ajouter au parent un paramètre `results` (la valeur de
   base : `s3://uske/results`).
-- [ ] 8.7 Dans `uske-policy` : retirer les paramètres `snapshot-lines` et `merge` (lignes 342-345),
+- [x] 8.7 Dans `uske-policy` : retirer les paramètres `snapshot-lines` et `merge` (lignes 342-345),
   ajouter `results` ; supprimer le pas `merge` de `main` (ligne 355) et le template `merge` de
   l'enfant (vers la ligne 960) ; retirer l'entrée `snapshot` de `checkout` (ligne 686) et la copie
   de `/tmp/snapshot` (lignes 708-710).
-- [ ] 8.8 Dans `uske-policy`, remplacer `--results /work/results` par
+- [x] 8.8 Dans `uske-policy`, remplacer `--results /work/results` par
   `--results {{workflow.parameters.results}}` dans `pending`, `record` et `approve` (lignes 403,
   445, 455, 470, 518, 610, 636, 647, 670), et ajouter `--since {{workflow.parameters.epoch}}`
   après chaque `record`.
-- [ ] 8.9 Dans `uske-policy`, templates `record` (ligne 742) et `record-judged` (ligne 771) :
+- [x] 8.9 Dans `uske-policy`, templates `record` (ligne 742) et `record-judged` (ligne 771) :
   retirer `&& python -m uske export …` (lignes 755 et 803) et la sortie d'artefact
   `runs/.../out/...` qui portait l'archive (ligne 767 et son équivalent).
-- [ ] 8.10 Dans les templates qui lancent `uske` avec `--results` (`uske` ligne 722, `uske-read`
+- [x] 8.10 Dans les templates qui lancent `uske` avec `--results` (`uske` ligne 722, `uske-read`
   ligne 995, `record`, `record-judged`, et le pas `import` du parent), ajouter `env` :
   `AWS_ACCESS_KEY_ID` et `AWS_SECRET_ACCESS_KEY` par `secretKeyRef` sur le secret `uske-journal`
   (finding 2) ; `AWS_ENDPOINT_URL` et `AWS_DEFAULT_REGION` par `configMapKeyRef` sur une
   `ConfigMap` `uske-journal` que l'overlay fournit (une adresse n'est pas un secret).
-- [ ] 8.11 Dans `deploy/kind/up.sh` : créer le secret `uske-journal` avec les clés de
+- [x] 8.11 Dans `deploy/kind/up.sh` : créer le secret `uske-journal` avec les clés de
   `uske-artifacts` (RustFS n'a pas de politique par préfixe : l'écart se consigne à la tâche
   10.4), la `ConfigMap` `uske-journal` (`AWS_ENDPOINT_URL=http://artifacts:9000`,
   `AWS_DEFAULT_REGION=us-east-1`), et activer le versionnement du bucket `uske` par la commande de
   la tâche 1.6 lancée dans le pod `artifacts`.
-- [ ] 8.12 Lancer `uv run python -m pytest --no-cov -q tests/test_manifests.py`, puis `make lint`.
+- [x] 8.12 Lancer `uv run python -m pytest --no-cov -q tests/test_manifests.py`, puis `make lint`.
   Attendu : tout passe, et `argo lint` ne signale rien.
-- [ ] 8.13 Commit : `feat(deploy)!: le journal sous le préfixe S3, sans instantané ni fusion`, avec
+- [x] 8.13 Commit : `feat(deploy)!: le journal sous le préfixe S3, sans instantané ni fusion`, avec
   un pied `BREAKING CHANGE: uske snapshot, export et merge et le paramètre merge des enfants disparaissent ; migrer le journal avant de déployer (docs/how-to/operate.md)`.
   Le PVC `uske-results` reste déclaré : il part au groupe 13.
+- [x] 8.14 Écarts constatés à l'implémentation : l'import vient juste après l'extraction (la spec dit « première étape … après avoir fixé le commit »), avant `list` ; les rapports HTML de `regis`, que le plan n'acheminait pas, partent par une option `uske record --reports <dir>` qui les dépose avant les lignes qui les citent (D5) ; chaque `record` du workflow porte `--run` et `--since`, pour que la règle de l'autre `run` couvre aussi les verdicts jugés.
 
 ## 9. La migration une fois depuis le PVC (design jumeau, Migration Plan)
 
