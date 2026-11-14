@@ -110,11 +110,18 @@ gives the steps.
 The journal itself is a series of immutable segments under an S3 prefix, in a versioned bucket:
 each write adds one segment, nothing is rewritten, and an overwrite or a deletion by anyone other
 than `uske` shows in the bucket's version history. Each child writes its own policy's journal
-directly, so a decision is in the journal before the placement it allows. A line that another run,
-or a hand, wrote on a digest after this screening started wins over this screening's lines on that
-digest. The child checks it when it records its verdicts, before any placement: it does not place
-an image against a closure written meanwhile, and fails, naming the line that won, rather than
-overrule it silently.
+directly, so a decision is in the journal before the placement it allows. A line that another run
+wrote on a digest after this screening started, or one written straight to the bucket, wins over
+this screening's verdicts on that digest. The child checks it when it records its verdicts, before
+any placement of that digest: it does not place the image, and fails, naming the line that won,
+rather than overrule it silently. A placement line is never refused: it records what `knock`
+already did.
+
+A closure merged in the policies repository while a screening runs is not one of those lines. The
+screening judges from the commit it checked out, and the closure enters the journal only at the
+next screening's `import`, under that screening's `run`. Until then, the running screening may
+place the image. Outside the cluster, `uske screen` has no import: a line appended by hand to the
+journal file during a run wins as soon as it is written.
 
 ## Decisions
 

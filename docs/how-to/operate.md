@@ -205,23 +205,30 @@ the bucket:
    `run`. A line already imported is not imported again. An unreadable file fails the screening
    before any child.
 
+A line merged while a screening runs is not seen by that screening: it judges from the commit it
+checked out. The next screening imports the line; in the meantime, the running one may still place
+the image.
+
 Outside the cluster, nothing imports. `uske screen` reads `<results>/<policy>.jsonl`: append the
 line to that file (for the GitHub workflow, on its journal branch).
 
 ### A record step fails: a later line wins
 
-Each `record` step gets `--since`, the screening's start. A line that another run, or a hand,
-wrote on a digest after that start wins over this run's lines on the same digest: the step writes
-none of them and exits 1, and nothing more is placed for that policy in this screening.
+Each `record` step gets `--since`, the screening's start. A line that another run wrote on a
+digest after that start, or one written straight to the bucket without `run`, wins over this
+run's lines on the same digest. The step drops those lines, writes this run's other lines, then
+exits 1: nothing more is placed for that policy in this screening.
+
+Only the steps that record before a placement of their digests can lose lines this way: the first
+gate's `record` (the verdicts) and `record-approve`, and the second gate's `record` (the verdicts
+on the held images). A refused line there means nothing was placed for that digest. The placement
+lines, written by `record-applied` and `record-promoted` after `knock` placed the image, are never
+refused: a placement is always in the journal.
 
 1. Read the failed step's log. Each refused line reads
    `<policy>: <digest>: <state> (<reason>) of <ts> wins over this run's <state>`: the policy, the
    digest and the line that won.
-2. Check which `record` step failed. The first `record`, on the verdicts, runs before `approve`:
-   nothing was placed for that digest. `record-applied` and `record-promoted` run after a
-   placement: look at the registry and act on the winning line (remove the placed tag if it
-   should not be there).
-3. Do nothing more. The next screening judges on the journal as it now stands, winning line
+2. Do nothing more. The next screening judges on the journal as it now stands, winning line
    included.
 
 ### Refreshing the vulnerability database
@@ -314,7 +321,8 @@ prefix once, before the first screening that writes there. The copy keeps every 
    the volume keeps the Job below in `ContainerCreating`.
 3. Copy [`deploy/kind/migrate-journal.yaml`](../../deploy/kind/migrate-journal.yaml). Set your
    `uske` image (one that has `uske import --from-results`) and drop `imagePullPolicy: Never`,
-   which is for the kind bench. In `args`, set the `--results` destination to your prefix.
+   which is for the kind bench. In `args`, set the `--results` destination to your prefix. Set
+   `claimName` to your overlay's PersistentVolumeClaim.
 4. Run it and wait for it to complete:
 
    ```bash
@@ -324,7 +332,9 @@ prefix once, before the first screening that writes there. The copy keeps every 
    ```
 
    The log is one JSON array: `{"policy": …, "imported": …}` per policy, then `{"reports": …}`.
-   To run it again, delete the Job first.
+   The Job does not retry (`backoffLimit: 0`): if it fails, `kubectl wait` only returns at its
+   timeout. Read `kubectl -n "$NS" logs job/uske-migrate-journal` for the error. To run it again,
+   delete the Job first.
 5. Check the copy: read a few images you know with `uske decisions --results s3://<bucket>/<prefix>`,
    as in [Why was an image not placed?](#why-was-an-image-not-placed).
 6. Deploy the new `WorkflowTemplate`. Keep the journal's PersistentVolumeClaim in your
