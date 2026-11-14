@@ -1,7 +1,11 @@
 # journal-storage Specification
 
 ## Purpose
-TBD - created by archiving change journal-stockage-objet. Update Purpose after archive.
+Ce que garantit le support du journal, dans un répertoire comme sous un préfixe S3 : les mêmes
+lignes dans le même ordre ; sous S3, des segments immuables qu'aucune écriture ne réécrit, dans un
+bucket versionné ; une ligne écrite par un autre `run` depuis le début de celui-ci qui l'emporte
+avant tout placement, sauf sur une ligne de placement, qui constate un fait ; et les lignes écrites
+à la main, qui n'entrent que par le dépôt des politiques.
 
 ## Requirements
 
