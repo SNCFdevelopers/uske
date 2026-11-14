@@ -40,9 +40,10 @@ class Failure(Exception):
 class Refused(Failure):
     """Lines lost to a later line: the others are written (`written`), the step still fails."""
 
-    def __init__(self, message: str, written: int):
+    def __init__(self, message: str, written: int, stale: list[str]):
         super().__init__(message)
         self.written = written
+        self.stale = stale
 
 
 def _json(value) -> None:
@@ -303,6 +304,7 @@ def record_lines(
         raise Refused(
             f"{len(refused)} line(s) lost to a later line; nothing more is placed",
             written,
+            stale,
         )
     return written, stale
 
@@ -407,9 +409,8 @@ def cmd_screen(args) -> None:
     work = Path(args.work) if args.work else Path(tempfile.mkdtemp(prefix="uske-"))
     print(f"work: {work}", file=sys.stderr)  # kept: a failed screening is read there
     epoch = args.epoch or datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    since = (
-        _now()
-    )  # the screening's start: a line written after it wins over this run's
+    # the screening's start: a line written after it wins over this run's
+    since = _now()
     failed = []
     for policy in found:
         summary = screen.screen_policy(

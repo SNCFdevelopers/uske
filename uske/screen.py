@@ -169,7 +169,7 @@ class _Screening:
     def screen(self) -> dict:
         try:
             self.steps()
-        except (Failure, OSError) as exc:
+        except (Failure, OSError, journal.JournalError) as exc:
             print(f"error: {self.policy.name}: {exc}", file=sys.stderr)
             self.summary["outcome"] = "failed"
         except (KeyError, TypeError, ValueError) as exc:
@@ -397,10 +397,9 @@ class _Screening:
                 self.run,
                 self.since,
             )
-        except (
-            Refused
-        ) as exc:  # the others are written: the hook sees them, then the policy stops
-            written, stale, refused = exc.written, [], exc
+        except Refused as exc:
+            # the others are written: the hook sees them, then the policy stops
+            written, stale, refused = exc.written, exc.stale, exc
         for message in stale:
             print(message, file=sys.stderr)
         if written:

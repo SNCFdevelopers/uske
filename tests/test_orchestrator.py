@@ -1563,6 +1563,13 @@ class TransformationJudged(Workdir):
         self.assertEqual([c.get("transformVersion") for c in todo], ["v1", ""])
 
 
+def run_err(*argv: str) -> tuple[int, str]:
+    err = io.StringIO()
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+        code = cli.main(list(argv))
+    return code, err.getvalue()
+
+
 class ObjectStore(Workdir):
     """`--results s3://…`: the subcommands read and write segments, not a file."""
 
@@ -1601,11 +1608,12 @@ class ObjectStore(Workdir):
 
     def test_a_step_without_a_start_writes_nothing(self):
         verdict = self.classify(LIGHT, "r:1", D1, report("Placement direct"))
-        code, _ = run(
+        code, err = run_err(
             "record", "--policy", self.POLICY_FILE, "--results", self.URL,
             "--run", "R", "--lines", self.write("l.json", [verdict]),
         )  # fmt: skip
         self.assertEqual(code, 1)
+        self.assertIn("record --run needs --since", err)
         self.assertEqual(self.segments(), [])
 
     def test_a_quarantine_written_during_the_judgment_wins(self):
@@ -1616,43 +1624,32 @@ class ObjectStore(Workdir):
             "state": "quarantine",
             "reason": "by hand",
         }
-        self.results.mkdir()
-        (self.results / "fixture-redistribution.jsonl").write_text(
-            json.dumps(hand) + "\n"
+        key = (
+            "results/fixture-redistribution/20261114T051000000000Z-none-00000000.jsonl"
         )
+        self.fake.objects[key] = (json.dumps(hand) + "\n").encode()
         sound = {**hand, "ts": "2026-11-14T05:20:00Z", "state": "sound", "run": "R"}
         lines = [sound, {**sound, "digest": D2}]
-        err = io.StringIO()
-        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
-            code = cli.main(
-                [
-                    "record", "--policy", self.POLICY_FILE,
-                    "--results", str(self.results), "--run", "R",
-                    "--since", "20261114T050000Z",
-                    "--lines", self.write("l.json", lines),
-                ]
-            )  # fmt: skip
+        code, err = run_err(
+            "record", "--policy", self.POLICY_FILE, "--results", self.URL,
+            "--run", "R", "--since", "20261114T050000Z",
+            "--lines", self.write("l.json", lines),
+        )  # fmt: skip
         self.assertEqual(code, 1)
-        written = [
-            json.loads(t)["digest"]
-            for t in (self.results / "fixture-redistribution.jsonl")
-            .read_text()
-            .splitlines()
-        ]
-        self.assertEqual(written, [D1, D2])  # D1 is the hand's line, D2 the new one
-        self.assertIn(
-            f"fixture-redistribution: {D1}: quarantine (by hand)", err.getvalue()
-        )
-        self.assertNotIn(f"{D2}:", err.getvalue())
+        stored = journal.open_store(self.URL).read("fixture-redistribution")
+        self.assertEqual({x["digest"] for x in stored}, {D1, D2})  # the hand's, the new
+        self.assertIn(f"fixture-redistribution: {D1}: quarantine (by hand)", err)
+        self.assertNotIn(f"{D2}:", err)
 
     def test_a_start_that_is_not_a_date_writes_nothing(self):
         verdict = self.classify(LIGHT, "r:1", D1, report("Placement direct"))
-        code, _ = run(
+        code, err = run_err(
             "record", "--policy", self.POLICY_FILE, "--results", self.URL,
             "--run", "R", "--since", "not-a-date",
             "--lines", self.write("l.json", [verdict]),
         )  # fmt: skip
         self.assertEqual(code, 1)
+        self.assertIn("--since must be %Y%m%dT%H%M%SZ, got 'not-a-date'", err)
         self.assertEqual(self.segments(), [])
 
     def test_two_steps_of_the_same_run_never_conflict(self):
@@ -1664,13 +1661,13 @@ class ObjectStore(Workdir):
             **self.classify(LIGHT, "r:1", D1, report("Placement direct")),
             "run": "R",
         }
-        placed = {**verdict, "digest": D2, "state": "placement", "run": "R"}
+        placed = {**verdict, "state": "placement"}  # the same digest, the same run
         self.assertEqual(
-            run("record", *base, "--lines", self.write("a.json", [verdict])),
-            (0, {"written": 1}),
+            run_err("record", *base, "--lines", self.write("a.json", [verdict])),
+            (0, ""),
         )
         self.assertEqual(
-            run("record", *base, "--lines", self.write("b.json", [placed])),
-            (0, {"written": 1}),
+            run_err("record", *base, "--lines", self.write("b.json", [placed])),
+            (0, ""),
         )
         self.assertEqual(len(self.segments()), 2)

@@ -20,7 +20,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from uske import cli, policies, screen
+from uske import cli, journal, policies, screen
 
 HERE = Path(__file__).parent
 FAKES = HERE / "fakes"
@@ -543,6 +543,27 @@ class Policies(Fakes):
             any("--apply-plan" in c and "fixture-standard" in c for c in self.calls())
         )
         self.assertIn("error: screening failed for: fixture-redistribution", err)
+
+    def test_a_journal_error_fails_its_policy_only(self):
+        append = journal.DirStore.append
+
+        def broken(store, policy, lines):
+            if policy == "fixture-redistribution":
+                raise journal.JournalError("s3://uske: unreachable")
+            return append(store, policy, lines)
+
+        with mock.patch.object(journal.DirStore, "append", broken):
+            code, out, err = self.screen("--policies", str(FIXTURES))
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            [(o["policy"], o["outcome"]) for o in out],
+            [
+                ("fixture-redistribution", "failed"),
+                ("fixture-standard", "ok"),
+                ("fixture-unknown", "ok"),
+            ],
+        )
+        self.assertIn("error: fixture-redistribution: s3://uske: unreachable", err)
 
     def test_a_failed_plan_fails_its_policy_only(self):
         os.environ["FAKE_FAIL"] = "plan:fixture-standard"
