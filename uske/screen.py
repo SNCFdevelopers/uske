@@ -399,7 +399,7 @@ class _Screening:
             )
         except Refused as exc:
             # the others are written: the hook sees them, then the policy stops
-            written, stale, refused = exc.written, exc.stale, exc
+            written, stale, refused = exc.written, [], exc  # record_lines printed stale
         for message in stale:
             print(message, file=sys.stderr)
         if written:

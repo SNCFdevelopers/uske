@@ -40,10 +40,9 @@ class Failure(Exception):
 class Refused(Failure):
     """Lines lost to a later line: the others are written (`written`), the step still fails."""
 
-    def __init__(self, message: str, written: int, stale: list[str]):
+    def __init__(self, message: str, written: int):
         super().__init__(message)
         self.written = written
-        self.stale = stale
 
 
 def _json(value) -> None:
@@ -299,12 +298,12 @@ def record_lines(
         found, refused = results.overridden(existing, found, run, since)
     written, stale = store.append(policy.name, found)
     if refused:
-        for message in refused:
-            print(f"{policy.name}: {message}", file=sys.stderr)
+        # the caller never sees `stale` once this raises: print it here, for record and screen alike
+        for message in stale + [f"{policy.name}: {m}" for m in refused]:
+            print(message, file=sys.stderr)
         raise Refused(
             f"{len(refused)} line(s) lost to a later line; nothing more is placed",
             written,
-            stale,
         )
     return written, stale
 

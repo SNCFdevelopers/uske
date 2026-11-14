@@ -370,45 +370,45 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
 
 ## 4. Les sous-commandes écrivent par le support (specs `journal-storage`, `screening-fan-out`)
 
-- [ ] 4.1 Dans `tests/test_orchestrator.py`, ajouter les tests de `pending`, `record` et `approve`
+- [x] 4.1 Dans `tests/test_orchestrator.py`, ajouter les tests de `pending`, `record` et `approve`
   lancés avec `--results s3://uske/results`, le client remplacé par
   `monkeypatch.setattr(journal, "S3Store", lambda url: journal.S3Store(url, client=fake))` :
   `record` écrit un segment ; `pending` le lit ; `approve` voit le verdict que `record` vient
   d'écrire (scénario *Une décision de la première porte pèse sur l'approbation*).
-- [ ] 4.2 Ajouter le test *Une étape sans début* : `record --run R` sans `--since` sort avec le
+- [x] 4.2 Ajouter le test *Une étape sans début* : `record --run R` sans `--since` sort avec le
   code 1, sans segment écrit.
-- [ ] 4.3 Ajouter le test *Une quarantaine écrite pendant le jugement* : un journal qui porte une
+- [x] 4.3 Ajouter le test *Une quarantaine écrite pendant le jugement* : un journal qui porte une
   `quarantine` sans `run` sur D à `2026-11-14T05:10:00Z` ; `record --run R --since
   20261114T050000Z` avec une ligne saine sur D et une sur E écrit E, pas D, nomme D sur la sortie
   d'erreur et sort avec le code 1.
-- [ ] 4.4 Lancer `uv run python -m pytest --no-cov -q tests/test_orchestrator.py`. Attendu : les
+- [x] 4.4 Lancer `uv run python -m pytest --no-cov -q tests/test_orchestrator.py`. Attendu : les
   tests de 4.1 à 4.3 échouent.
-- [ ] 4.5 Dans `uske/cli.py`, remplacer chaque `results.read(results.path_for(args.results,
+- [x] 4.5 Dans `uske/cli.py`, remplacer chaque `results.read(results.path_for(args.results,
   policy.name))` et `results.read(results.path_for(str(results_dir), policy.name))` (lignes 94, 298
   et 313 aujourd'hui) par `journal.open_store(<la même valeur>).read(policy.name)`. Lancer les tests
   de `pending` et `approve` : attendu, ils passent.
-- [ ] 4.6 Ajouter `--since` au parseur de `record` (ligne 704), avec l'aide `the run's start, as
+- [x] 4.6 Ajouter `--since` au parseur de `record` (ligne 704), avec l'aide `the run's start, as
   the epoch the parent sets (%Y%m%dT%H%M%SZ)`. Dans la fonction qu'appelle `cmd_record`
   (ligne 234), recevoir `since` et le convertir par
   `datetime.strptime(since, "%Y%m%dT%H%M%SZ").strftime("%Y-%m-%dT%H:%M:%SZ")`.
-- [ ] 4.7 Dans la même fonction : si `run` est posé et `since` vide, lever
+- [x] 4.7 Dans la même fonction : si `run` est posé et `since` vide, lever
   `Failure("record --run needs --since: the run's start, set once by the parent")` avant toute
   lecture. Sinon, `store = journal.open_store(results_dir)`, `existing = store.read(policy.name)`
   une fois (le passer aussi à `gate.from_applied` et `gate.from_promoted` à la place de leurs
   `results.read(journal_path)`), `found, refused = results.overridden(existing, found, run,
   since)` si `run`, puis `written, stale = store.append(policy.name, found)`. Si `refused` :
   écrire chaque message sur la sortie d'erreur, puis lever `Failure` **après** l'écriture.
-- [ ] 4.8 Là où `cli.py` convertit `Failure` en `error:` et code 1, convertir aussi
+- [x] 4.8 Là où `cli.py` convertit `Failure` en `error:` et code 1, convertir aussi
   `journal.JournalError`. Lancer `uv run python -m pytest --no-cov -q tests/test_orchestrator.py`.
   Attendu : tout passe.
-- [ ] 4.9 Dans `uske/screen.py` : à la construction, `self.store = journal.open_store(results)` ;
+- [x] 4.9 Dans `uske/screen.py` : à la construction, `self.store = journal.open_store(results)` ;
   `journal()` (ligne 298) rend `self.store.read(self.policy.name)` ; le contrôle `inside(...)` de la
   ligne 190 ne s'applique que si `self.store` est un `DirStore`.
-- [ ] 4.10 Dans `uske/screen.py`, `keep_report` (ligne 350) : remplacer la copie par
+- [x] 4.10 Dans `uske/screen.py`, `keep_report` (ligne 350) : remplacer la copie par
   `self.store.put_report(str(relative / f"{stem}.{ext}"), out / f"report.{ext}")` et faire
   interroger `self.store.report_exists(str(relative / f"{candidate}.{ext}"))` par `_free_stem` au
   lieu du dossier.
-- [ ] 4.11 Dans `uske/cli.py`, `cmd_screen` (ligne 355) prend `since` une fois, au démarrage, au
+- [x] 4.11 Dans `uske/cli.py`, `cmd_screen` (ligne 355) prend `since` une fois, au démarrage, au
   format `%Y-%m-%dT%H:%M:%SZ`, et le passe aux écritures de `screen.py`. Lancer
   `uv run python -m pytest --no-cov -q tests/test_screen.py tests/test_screen_workflow.py`. Attendu :
   tout passe.
@@ -416,7 +416,7 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
   `botocore.exceptions.NoCredentialsError` en `JournalError("set AWS_ACCESS_KEY_ID,
   AWS_SECRET_ACCESS_KEY and AWS_ENDPOINT_URL for an s3:// --results")` (review.md, finding 7), avec
   un test dans `tests/test_journal.py`.
-- [ ] 4.13 `make test`, puis commit : `feat(cli): --results accepte un préfixe S3, et record exige --since avec --run`.
+- [x] 4.13 `make test`, puis commit : `feat(cli): --results accepte un préfixe S3, et record exige --since avec --run`.
 
 ## 5. `uske import` (spec `journal-storage`, review.md finding 4)
 
