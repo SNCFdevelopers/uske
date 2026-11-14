@@ -465,10 +465,10 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
 
 ## 7. Retirer l'instantané et la fusion (spec `screening-fan-out`, REMOVED)
 
-- [ ] 7.1 `git rm uske/merge.py tests/test_merge.py`.
-- [ ] 7.2 Dans `uske/cli.py`, supprimer `cmd_export`, `cmd_snapshot` et `cmd_merge` (lignes
+- [x] 7.1 `git rm uske/merge.py tests/test_merge.py`.
+- [x] 7.2 Dans `uske/cli.py`, supprimer `cmd_export`, `cmd_snapshot` et `cmd_merge` (lignes
   396-506 aujourd'hui), leurs trois parseurs, et `merge` dans l'import `from uske import …`.
-- [ ] 7.3 Vérifier : `grep -rn "merge\|snapshot\|pending-merge" uske/` ne rend aucune ligne. Puis
+- [x] 7.3 Vérifier : `grep -rn "merge\|snapshot\|pending-merge" uske/` ne rend aucune ligne. Puis
   `make test`. Attendu : `Required test coverage of 90% reached`. Commit :
   `refactor(cli): retirer snapshot, export et merge`.
 
