@@ -120,7 +120,7 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
 - [x] 1.7 Lancer `uv run python deploy/kind/s3-primitives.py uske`. Attendu, trois lignes :
   `If-None-Match: refused overwrite`, `versioning: Enabled`, `list order: ok`. **Une autre sortie
   arrête le plan** et rouvre la revue (review.md, critère d'achèvement) : ne pas continuer.
-- [ ] 1.8 Commit : `build(deps): boto3, et un contrôle des primitives S3 du banc`.
+- [x] 1.8 Commit : `build(deps): boto3, et un contrôle des primitives S3 du banc`.
 
 ## 2. La règle d'ajout, pure (spec `journal-storage`)
 
