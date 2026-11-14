@@ -413,6 +413,18 @@ class Record(Workdir):
         self.assertEqual(run(*argv), (0, {"written": 0}))
         self.assertEqual(cited.read_text(), "<p>1</p>")
 
+    def test_a_symlinked_report_is_never_put(self):
+        report_dir = self.tmp / "judged" / "fixture-standard" / D1
+        report_dir.mkdir(parents=True)
+        (report_dir / "R.html").symlink_to(self.write("secret.txt", "x"))
+        line = self.classify(LIGHT, "r:1", D1, None)
+        run(
+            "record", "--policy", str(FIXTURES / "standard.yaml"),
+            "--results", str(self.results), "--lines", self.write("l.json", [line]),
+            "--reports", str(self.tmp / "judged"),
+        )  # fmt: skip
+        self.assertFalse((self.results / "reports").exists())
+
     def test_refusal_line_has_the_journal_keys(self):
         journal = [json.loads(l) for l in JOURNAL.read_text().splitlines() if l.strip()]
         refusal = next(l for l in journal if l["state"] == "quarantine")

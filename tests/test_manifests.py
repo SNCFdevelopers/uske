@@ -159,6 +159,48 @@ class Manifests(unittest.TestCase):
                     for word in ("snapshot", "merge", "uske export"):
                         self.assertNotIn(word, text)
 
+    def test_every_journal_reader_has_its_credentials(self) -> None:
+        """review finding 2: keys from the Secret, the address from the ConfigMap."""
+        for wt in self.base.values():
+            templates = {t["name"]: t for t in wt["spec"]["templates"]}
+            readers = {n for n, t in templates.items() if "--results" in shell(t)}
+            readers |= {
+                step["template"]
+                for t in templates.values()
+                for group in t.get("steps", [])
+                for step in group
+                for param in step.get("arguments", {}).get("parameters", [])
+                if param["name"] == "args" and "--results" in str(param.get("value"))
+            }
+            for name in readers:
+                with self.subTest(template=f"{wt['metadata']['name']}/{name}"):
+                    env = {
+                        e["name"]: e.get("valueFrom", {})
+                        for e in templates[name]["container"].get("env", [])
+                    }
+                    self.assertEqual(
+                        env["AWS_ACCESS_KEY_ID"]["secretKeyRef"]["name"], "uske-journal"
+                    )
+                    self.assertEqual(
+                        env["AWS_ENDPOINT_URL"]["configMapKeyRef"]["name"],
+                        "uske-journal",
+                    )
+        parent = {
+            t["name"]: t for t in self.base["uske-screening"]["spec"]["templates"]
+        }
+        self.assertIn("--results", shell(parent["import"]))
+        child = {t["name"]: t for t in self.base["uske-policy"]["spec"]["templates"]}
+        self.assertIn("--reports /tmp/judged/reports", shell(child["record-judged"]))
+        self.assertTrue(
+            {"uske", "uske-read", "record", "record-judged"}
+            <= {
+                n
+                for n, t in child.items()
+                if "AWS_ACCESS_KEY_ID"
+                in {e["name"] for e in t.get("container", {}).get("env", [])}
+            }
+        )
+
     def test_no_token_on_disk(self) -> None:
         """review C1: no remote URL carries the token; the child's .git always goes."""
         for overlay in (self.base, self.kind):

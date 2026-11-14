@@ -339,7 +339,7 @@ def record_lines(
     root = Path(reports) if reports else None
     for f in sorted(root.rglob("*")) if root else []:
         key = str("reports" / f.relative_to(root))
-        if f.is_file() and not store.report_exists(key):
+        if f.is_file() and not f.is_symlink() and not store.report_exists(key):
             store.put_report(key, f)
     written, stale = store.append(policy.name, found)
     if refused:

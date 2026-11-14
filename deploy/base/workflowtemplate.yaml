@@ -46,7 +46,9 @@ spec:
         value: playbooks
       - name: transit  # a name of KNOCK_REGISTRIES: where remediated images are held until judged
         value: transit
-      - name: results  # the journals' S3 prefix, in a versioned bucket; credentials: uske-journal
+      # The journals' S3 prefix, in a versioned bucket; credentials: uske-journal. The default
+      # names the kind bench's bucket: a production overlay sets its own bucket and prefix.
+      - name: results
         value: s3://uske/results
       # The remediation orders' epoch: the screening's start, UTC. Written into the repair's RUN,
       # so a later screening never reuses an earlier upgrade layer. Also each `record`'s --since:
