@@ -44,8 +44,8 @@ flowchart LR
 
 - **Runs one screening per policy, on a schedule**, as an Argo Workflows `CronWorkflow`. A policy is
   a knock policy: which images to bring in, and how. A screening is one pass over it: plan, judge,
-  place, record. Each policy gets its own child Workflow, so one can be replayed alone, and no
-  volume is shared between them: their lines are merged into the journal at the end.
+  place, record. Each policy gets its own child Workflow, so one can be replayed alone, and each
+  child writes its own policy's journal, before the placements it allows.
 - **Asks regis only what is still owed a decision**, and hands knock only what was accepted.
 - **Holds rebuilt images in a staging registry** until regis has judged them by their own digest:
   a rebuild is a new image, so it is judged again before it is placed.

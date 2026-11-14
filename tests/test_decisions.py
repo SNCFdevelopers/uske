@@ -10,8 +10,12 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
-from uske import cli, decisions
+from botocore.exceptions import EndpointConnectionError
+
+from tests.fakes.s3 import FakeS3
+from uske import cli, decisions, journal
 
 HERE = Path(__file__).parent
 GOLDEN = HERE / "golden"
@@ -69,6 +73,7 @@ class Read(Journal):
         (self.dir / "reports").mkdir()
         (self.dir / "reports" / "x.jsonl").write_text("not json\n")
         (self.dir / "a-4711-redis-7.jsonl~").write_text("not json\n")
+        (self.dir / "a-4711-redis-7.jsonl.lock").write_text("")
         lines, _ = decisions.load(self.dir)
         self.assertEqual(len(lines), 5)
 
@@ -78,7 +83,9 @@ class Read(Journal):
         self.assertEqual([l["policy"] for l in lines], ["other"])
 
     def test_nothing_to_read_is_an_error(self):
-        with self.assertRaisesRegex(decisions.JournalError, "uske-results volume"):
+        with self.assertRaisesRegex(
+            decisions.JournalError, "the directory or S3 prefix where the journals live"
+        ):
             decisions.load(self.dir / "missing")
         with self.assertRaisesRegex(decisions.JournalError, "present: a-4711-redis-7$"):
             decisions.load(self.dir, "redis-7")
@@ -453,3 +460,79 @@ class Command(Journal):
         before = (path.read_bytes(), path.stat().st_mtime_ns)
         self.call("--format", "md")
         self.assertEqual((path.read_bytes(), path.stat().st_mtime_ns), before)
+
+
+class ObjectPrefix(unittest.TestCase):
+    URL = "s3://uske/results"
+
+    def setUp(self):
+        self.fake = FakeS3()
+        real = journal.S3Store
+        patcher = mock.patch.object(
+            journal, "S3Store", lambda url: real(url, client=self.fake)
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def call(self, *argv: str) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(["decisions", "--results", self.URL, *argv])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_a_read_under_an_s3_prefix(self):
+        put = self.fake.objects
+        put["results/p1/0001.jsonl"] = (line() + "\n").encode()
+        put["results/p1/0002.jsonl"] = (line(state="abandoned") + "\n").encode()
+        put["results/p2/0001.jsonl"] = (line(digest=S) + "\n").encode()
+        put["results/reports/p1/x.html"] = b"<html>"
+        before = dict(put)
+        calls = []
+        real_put = self.fake.put_object
+        self.fake.put_object = lambda **kw: calls.append(kw) or real_put(**kw)
+        code, out, err = self.call()
+        self.assertEqual(code, 0)
+        found = json.loads(out)
+        self.assertEqual({l["policy"] for l in found}, {"p1", "p2"})
+        self.assertEqual(len(found), 3)
+        self.assertEqual((calls, put), ([], before))
+        self.assertIn("s3://uske/results/p1: 2 lines", err)
+        self.assertIn("s3://uske/results/p2: 1 lines", err)
+
+    def test_a_bad_segment_names_its_segment_and_line(self):
+        self.fake.objects["results/p1/0001.jsonl"] = (line() + "\n{\n").encode()
+        code, out, err = self.call()
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("s3://uske/results/p1/0001.jsonl:2: ", err)
+
+    def test_a_segment_that_is_not_utf8_names_its_segment(self):
+        self.fake.objects["results/p1/0001.jsonl"] = b"\xff\n"
+        code, out, err = self.call()
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("s3://uske/results/p1/0001.jsonl", err)
+
+    def test_nothing_to_read(self):
+        self.fake.objects["results/reports/p1/x.html"] = b"<html>"
+        code, out, err = self.call()
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("error:", err)
+        self.assertIn("the directory or S3 prefix where the journals live", err)
+
+    def test_one_policy_by_its_name_and_an_unknown_one(self):
+        self.fake.objects["results/p1/0001.jsonl"] = (line() + "\n").encode()
+        self.fake.objects["results/p2/0001.jsonl"] = (line(digest=S) + "\n").encode()
+        code, out, _ = self.call("--policy-name", "p1")
+        self.assertEqual(code, 0)
+        self.assertEqual({l["policy"] for l in json.loads(out)}, {"p1"})
+        code, out, err = self.call("--policy-name", "nope")
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("present: p1, p2", err)
+
+    def test_an_s3_failure_is_a_technical_failure(self):
+        def boom(name):
+            raise EndpointConnectionError(endpoint_url="fake")
+
+        self.fake.get_paginator = boom
+        code, out, err = self.call()
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("error:", err)

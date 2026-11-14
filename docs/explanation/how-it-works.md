@@ -93,16 +93,36 @@ The journal keeps both verdicts and the link: the source's line, the held image'
 wrote (`placed`): at `--apply-plan` for a copy or a rebuild placed directly, after `knock promote`
 for a held image.
 
-To reopen a source, append one line to the policy's results file, dated when you write it:
+To reopen a source, someone writes one line, dated when they write it:
 
 ```json
 {"ts": "2026-10-10T16:13:29Z", "ref": "<source ref>", "digest": "<source digest>", "state": "inconclusive", "ruleset": "none", "reason": "uske/reopened"}
 ```
 
-The next screening judges it again. The date must be in exactly that format and not older than
-the source's last line, or `uske record` refuses or drops it. The file lives on a volume: writing
-to it takes a throwaway pod. A line written while a screening runs can make a child's line on the
-same digest stale: the merge drops that line and says so on stderr.
+The next screening judges it again. In the cluster, that line does not go straight into the
+journal: it sits in `<policy>.journal.jsonl`, next to the policy in the policies repository, and
+enters it through an approved merge request (D-29), like the policy itself. The next screening's
+first step, `import`, pours it into the journal, dated when it imports it; the written date stays
+in `ts_origin`. Re-dating keeps the journal forward-only: a line older than the last one for its
+digest would be refused. [Close or reopen an image by hand](../how-to/operate.md#close-or-reopen-an-image-by-hand)
+gives the steps.
+
+The journal itself is a series of immutable segments under an S3 prefix, in a versioned bucket:
+each write adds one segment, nothing is rewritten, and an overwrite or a deletion by anyone other
+than `uske` shows in the bucket's version history. Each child writes its own policy's journal
+directly, so a decision is in the journal before the placement it allows. A line that another run
+wrote on a digest after this screening started, or one written straight to the bucket, wins over
+this screening's verdicts on that digest. The child checks it when it records its verdicts, before
+any placement of that digest: it does not place the image, and fails, naming the line that won,
+rather than overrule it silently. A placement line is never refused: it records what `knock`
+already did.
+
+A closure merged in the policies repository while a screening runs is not one of those lines. The
+screening judges from the commit it checked out, and the closure enters the journal only at the
+next screening's `import`, under that screening's `run`. Until then, the running screening may
+place the image. Outside the cluster, `uske screen` has no import: a line appended by hand to the
+journal file wins over the lines of a `uske screen` run (which passes its run and its start) written
+after it. A step run by hand without `--run` does not apply that rule.
 
 ## Decisions
 

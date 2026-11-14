@@ -10,6 +10,7 @@ import json
 from datetime import date, datetime
 from pathlib import Path
 
+from uske import journal
 from uske.outcomes import Outcome, current_state
 
 TS = "%Y-%m-%dT%H:%M:%SZ"
@@ -43,63 +44,75 @@ def _no_constant(name: str):
     raise ValueError(f"{name} is not valid JSON")
 
 
+def _parse(name: str, number: int, text: str) -> dict:
+    """One journal line, strictly; `name:number` is where an error points."""
+    where = f"{name}:{number}"
+    try:
+        line = json.loads(text, parse_constant=_no_constant)
+    except json.JSONDecodeError as exc:
+        raise JournalError(f"{where}: {exc.msg}") from exc
+    except ValueError as exc:
+        raise JournalError(f"{where}: {exc}") from exc
+    if not isinstance(line, dict):
+        raise JournalError(f"{where}: not a JSON object")
+    missing = [k for k in REQUIRED if k not in line]
+    if missing:
+        raise JournalError(f"{where}: missing {', '.join(missing)}")
+    for key in WRITTEN:  # what is rendered as text must be text (eng review, D16)
+        if key in line and not isinstance(line[key], str):
+            raise JournalError(f"{where}: {key} must be a string")
+    try:
+        # the round trip rejects what strptime forgives, such as "2026-1-1T0:0:0Z"
+        if datetime.strptime(line["ts"], TS).strftime(TS) != line["ts"]:
+            raise ValueError(line["ts"])
+    except ValueError as exc:
+        raise JournalError(f"{where}: ts must be {TS}, got {line['ts']!r}") from exc
+    if "policy" in line:
+        raise JournalError(f"{where}: the key 'policy' is reserved")
+    return current_state(line)
+
+
 def read_journal(path: Path) -> list[dict]:
     """Parse one journal strictly; any unreadable file or line raises JournalError."""
     try:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         raise JournalError(f"{path}: {exc}") from exc
-    lines = []
     # split on "\n" only: splitlines() would also cut on U+2028 and friends
-    for number, raw in enumerate(text.split("\n"), 1):
-        raw = raw.removesuffix("\r")
-        if not raw.strip():
-            continue
-        where = f"{path}:{number}"
-        try:
-            line = json.loads(raw, parse_constant=_no_constant)
-        except json.JSONDecodeError as exc:
-            raise JournalError(f"{where}: {exc.msg}") from exc
-        except ValueError as exc:
-            raise JournalError(f"{where}: {exc}") from exc
-        if not isinstance(line, dict):
-            raise JournalError(f"{where}: not a JSON object")
-        missing = [k for k in REQUIRED if k not in line]
-        if missing:
-            raise JournalError(f"{where}: missing {', '.join(missing)}")
-        for key in WRITTEN:  # what is rendered as text must be text (eng review, D16)
-            if key in line and not isinstance(line[key], str):
-                raise JournalError(f"{where}: {key} must be a string")
-        try:
-            # the round trip rejects what strptime forgives, such as "2026-1-1T0:0:0Z"
-            if datetime.strptime(line["ts"], TS).strftime(TS) != line["ts"]:
-                raise ValueError(line["ts"])
-        except ValueError as exc:
-            raise JournalError(f"{where}: ts must be {TS}, got {line['ts']!r}") from exc
-        if "policy" in line:
-            raise JournalError(f"{where}: the key 'policy' is reserved")
-        lines.append(current_state(line))
-    return lines
+    return [
+        _parse(str(path), n, raw.removesuffix("\r"))
+        for n, raw in enumerate(text.split("\n"), 1)
+        if raw.strip()
+    ]
 
 
-def load(results_dir: Path, policy: str | None = None) -> tuple[list[dict], list[str]]:
+def load(
+    results_dir: Path | str, policy: str | None = None
+) -> tuple[list[dict], list[str]]:
     """Every line of the journals, tagged with its policy, in file order; and what was read."""
-    names = sorted(p.stem for p in results_dir.glob("*.jsonl") if p.is_file())
+    store = journal.open_store(results_dir)
+    root = str(results_dir).rstrip("/")
+    s3 = root.startswith("s3://")
+    names = store.names()
     if not names:
         raise JournalError(
-            f"{results_dir}: no journal (*.jsonl) here;"
-            " --results is the directory where the uske-results volume is mounted"
+            f"{root}: no journal here;"
+            " --results is the directory or S3 prefix where the journals live"
         )
     if policy is not None and policy not in names:
         raise JournalError(
             f"no journal for policy {policy!r}; present: {', '.join(names)}"
         )
-    files = [results_dir / f"{n}.jsonl" for n in ([policy] if policy else names)]
     lines, read = [], []
-    for path in files:
-        found = read_journal(path)
-        read.append(f"{path}: {len(found)} lines")
-        lines.extend({"policy": path.stem, **line} for line in found)
+    for name in [policy] if policy else names:
+        where = f"{root}/{name}" if s3 else f"{root}/{name}.jsonl"
+        try:
+            raw = store.raw(name)
+        except (OSError, UnicodeDecodeError) as exc:
+            raise JournalError(f"{where}: {exc}") from exc
+        found = [_parse(f"{where}/{n}" if s3 else where, i, t) for n, i, t in raw]
+        read.append(f"{where}: {len(found)} lines")
+        lines.extend({"policy": name, **line} for line in found)
     return annotate(lines), read
 
 

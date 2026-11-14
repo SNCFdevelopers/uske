@@ -82,8 +82,8 @@ def attempts(lines: list[dict], source: str) -> int:
     return count
 
 
-def append(path: Path, new_lines: list[dict]) -> tuple[int, list[str]]:
-    """Append in a single write; returns (written, stale). A line that repeats a digest's last state is
+def keep(existing: list[dict], new_lines: list[dict]) -> tuple[list[dict], list[str]]:
+    """The new lines to write, and `stale`. A line that repeats a digest's last state is
     dropped (D-27), unless it records a placed digest not yet recorded for that digest; so is a
     line older than that digest's newest line: the journal only moves forward, so replaying a
     step never reopens a decision. `stale` describes the lines dropped for age."""
@@ -93,7 +93,7 @@ def append(path: Path, new_lines: list[dict]) -> tuple[int, list[str]]:
     placed: dict[
         str, set[str]
     ] = {}  # digest -> the placed digests already recorded for it
-    for line in read(path):
+    for line in existing:
         ts = max(line.get("ts") or "", last.get(line["digest"], ("", ""))[0])
         last[line["digest"]] = (ts, line["state"])
         if line.get("placed"):
@@ -113,6 +113,39 @@ def append(path: Path, new_lines: list[dict]) -> tuple[int, list[str]]:
             last[line["digest"]] = (line["ts"], line["state"])
             if new_placement:
                 placed.setdefault(line["digest"], set()).add(line["placed"])
+    return kept, stale
+
+
+def overridden(
+    existing: list[dict], new_lines: list[dict], run: str, since: str
+) -> tuple[list[dict], list[str]]:
+    """New lines minus those on a digest that another run, or a hand, wrote on after `since` (spec journal-storage)."""
+    # ponytail: several winners on one digest, the message names the last in file order, not the
+    # newest by ts; the refusal is right either way. Keep the max ts if a message ever misleads.
+    winners = {
+        line["digest"]: line
+        for line in existing
+        if (line.get("ts") or "") > since and line.get("run") != run
+    }
+    # a placement line records a fact (knock already placed the image): it is never refused
+    lost = [
+        line
+        for line in new_lines
+        if line["digest"] in winners and not line.get("placed")
+    ]
+    kept = [line for line in new_lines if not any(line is x for x in lost)]
+    refused = [
+        f"{line['digest']}: {w['state']}{' (' + w['reason'] + ')' if w.get('reason') else ''} of {w['ts']} "
+        f"wins over this run's {line['state']}"
+        for line in lost
+        if (w := winners[line["digest"]])
+    ]
+    return kept, refused
+
+
+def append(path: Path, new_lines: list[dict], rule=keep) -> tuple[int, list[str]]:
+    """Append in a single write; returns (written, stale), see `keep` (the default `rule`)."""
+    kept, stale = rule(read(path), new_lines)
     if kept:
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a") as out:

@@ -24,7 +24,7 @@ from uske import (
     decisions,
     dtsync,
     gate,
-    merge,
+    journal,
     outcomes,
     playbooks,
     policies,
@@ -34,6 +34,14 @@ from uske import (
 
 class Failure(Exception):
     """A technical failure: exit 1."""
+
+
+class Refused(Failure):
+    """Lines lost to a later line: the others are written (`written`), the step still fails."""
+
+    def __init__(self, message: str, written: int):
+        super().__init__(message)
+        self.written = written
 
 
 def _json(value) -> None:
@@ -76,6 +84,92 @@ def cmd_list(args) -> None:
     _json([{"name": p.name, "path": str(p.path)} for p in found])
 
 
+def _migrate(args) -> None:
+    """Copy a whole journal, reports included, from one store to the other: lines verbatim."""
+    if args.policies:
+        raise Failure("--from-results and --policies exclude each other")
+    source, store = (
+        journal.open_store(args.from_results),
+        journal.open_store(args.results),
+    )
+
+    def strip(line: dict) -> dict:
+        if isinstance(line.get("report"), str):
+            line["report"] = line["report"].removeprefix("/results/")
+        return line
+
+    def key(
+        line: dict,
+    ) -> str:  # both sides alike: a volume line cites /results/reports/…
+        return json.dumps(outcomes.current_state(strip(dict(line))), sort_keys=True)
+
+    todo = []  # everything is read before anything is written
+    for name in source.names():
+        try:
+            lines = [json.loads(t) for _, _, t in source.raw(name)]
+        except json.JSONDecodeError as exc:
+            raise Failure(f"{name}: {exc}") from exc
+        lines = [strip(x) for x in lines]
+        # a set: a duplicate line collapses. Each policy's write is atomic (one segment or one
+        # append), so a resumed migration never sees half a policy.
+        have = {key(x) for x in store.read(name)}
+        todo.append((name, [x for x in lines if key(x) not in have]))
+    report = []
+    for name, fresh in todo:
+        count = (
+            store.append(name, fresh, rule=lambda _, new: (new, []))[0] if fresh else 0
+        )
+        report.append({"policy": name, "imported": count})
+    present = set(store.report_keys())
+    missing = [rel for rel in source.report_keys() if rel not in present]
+    for rel in missing:
+        store.put_report(rel, source.get_report(rel))
+    copied = len(missing)
+    _json([*report, {"reports": copied}])
+
+
+def cmd_import(args) -> None:
+    """Pour the hand-written lines next to each policy into its journal, one segment per policy."""
+    if args.from_results:
+        return _migrate(args)
+    if not (args.policies and args.run_id):
+        raise Failure("import needs --policies and --run, or --from-results")
+    found, errors = policies.load_dir(args.policies)
+    for error in errors:
+        print(f"skipped: {error}", file=sys.stderr)
+    todo = []
+    for p in found:  # every file is read before anything is written
+        written = Path(p.path).with_suffix(".journal.jsonl")
+        if written.exists():
+            try:
+                todo.append((p.name, decisions.read_journal(written)))
+            except decisions.JournalError as exc:
+                raise Failure(str(exc)) from exc
+    store = journal.open_store(args.results)
+    report = []
+    for name, lines in todo:
+        # a file line is already there under its own ts (a migrated journal) or as ts_origin
+        known = {
+            (x["digest"], x["state"], x.get("reason"), x.get(k))
+            for x in store.read(name)
+            for k in ("ts", "ts_origin")
+        }
+        fresh = [
+            {**x, "ts_origin": x["ts"], "ts": _now(), "run": args.run_id}
+            for x in lines
+            if (x["digest"], x["state"], x.get("reason"), x["ts"]) not in known
+        ]
+        # every fresh line is written once, even a repeated state: its ts_origin is what
+        # makes the import idempotent. ts is now, so nothing here is older than the journal.
+        # ponytail: no lock between the read and the append; import runs before the fan-out
+        # children, which hold the per-policy lock. Add a lock if import ever runs alongside.
+        count = (
+            store.append(name, fresh, rule=lambda _, new: (new, []))[0] if fresh else 0
+        )
+        report.append({"policy": name, "imported": count})
+    _json(report)
+
+
 def target(candidate: dict) -> dict:
     """What the workflow needs per digest: `regis` evaluates by digest, never by tag (D-24)."""
     repository = candidate["ref"]
@@ -91,7 +185,7 @@ def target(candidate: dict) -> dict:
 
 def cmd_pending(args) -> None:
     policy = _policy(args.policy)
-    lines = results.read(results.path_for(args.results, policy.name))
+    lines = journal.open_store(args.results).read(policy.name)
     if args.staged:
         found = gate.staged_candidates(read_staged(args.staged), policy)
     else:
@@ -230,10 +324,22 @@ def record_lines(
     applied: str | Path | None,
     promoted: str | Path | None,
     run: str,
+    since: str = "",
+    reports: str | Path | None = None,
 ) -> tuple[int, list[str]]:
-    """Append this screening's lines to the journal: how many were written, and the stale ones."""
+    """Append this screening's lines to the journal: how many were written, and the stale ones.
+
+    `since` is the run's start, `%Y-%m-%dT%H:%M:%SZ`; a line another run or a hand wrote
+    after it wins on its digest and is refused. Every file under `reports`, laid out as
+    `<policy>/<digest>/<name>.<ext>`, goes first to `reports/` and that same path, unless
+    already there (D5): a retried step rewrites nothing.
+    """
     if not (lines or applied or promoted):
         raise Failure("record needs --lines, --applied or --promoted")
+    if run and not since:
+        raise Failure(
+            "record --run needs --since: the run's start, set once by the parent"
+        )
     files: list[Path] = []
     if lines:
         source = Path(lines)
@@ -246,13 +352,14 @@ def record_lines(
     for f in files:
         value = read_json(str(f))
         found.extend(value if isinstance(value, list) else [value])
-    journal_path = results.path_for(str(results_dir), policy.name)
+    store = journal.open_store(results_dir)
+    existing = store.read(policy.name)
     if applied and Path(applied).exists():
         found.extend(
             gate.from_applied(
                 read_json(str(applied)),
                 policy,
-                results.read(journal_path),
+                existing,
                 ts=_now(),
                 run=run or None,
             )
@@ -262,7 +369,7 @@ def record_lines(
             gate.from_promoted(
                 read_staged(str(promoted)),
                 policy,
-                results.read(journal_path),
+                existing,
                 ts=_now(),
                 run=run or None,
             )
@@ -274,10 +381,35 @@ def record_lines(
             raise Failure(
                 f"{line.get('digest')}: ts must be %Y-%m-%dT%H:%M:%SZ, got {line.get('ts')!r}"
             ) from exc
-    return results.append(journal_path, found)
+    refused: list[str] = []
+    if run:
+        found, refused = results.overridden(existing, found, run, since)
+    root = Path(reports) if reports else None
+    for f in sorted(root.rglob("*")) if root else []:
+        key = str("reports" / f.relative_to(root))
+        if f.is_file() and not f.is_symlink() and not store.report_exists(key):
+            store.put_report(key, f.read_bytes())
+    written, stale = store.append(policy.name, found)
+    if refused:
+        # the caller never sees `stale` once this raises: print it here, for record and screen alike
+        for message in stale + [f"{policy.name}: {m}" for m in refused]:
+            print(message, file=sys.stderr)
+        raise Refused(
+            f"{len(refused)} line(s) lost to a later line; nothing more is placed",
+            written,
+        )
+    return written, stale
 
 
 def cmd_record(args) -> None:
+    since = args.since
+    if since:
+        try:
+            since = datetime.strptime(since, "%Y%m%dT%H%M%SZ").strftime(
+                "%Y-%m-%dT%H:%M:%SZ"
+            )
+        except ValueError as exc:
+            raise Failure(f"--since must be %Y%m%dT%H%M%SZ, got {since!r}") from exc
     written, stale = record_lines(
         _policy(args.policy),
         args.results,
@@ -285,6 +417,8 @@ def cmd_record(args) -> None:
         args.applied,
         args.promoted,
         args.run_id,
+        since,
+        args.reports,
     )
     for message in stale:
         print(message, file=sys.stderr)
@@ -295,7 +429,7 @@ def approve_staged(
     policy: policies.Policy, results_dir: str | Path, staged: str | Path
 ) -> tuple[dict, dict]:
     """The held rebuilds this screening approves, and their count."""
-    lines = results.read(results.path_for(str(results_dir), policy.name))
+    lines = journal.open_store(results_dir).read(policy.name)
     approved = gate.approve_staged(read_staged(str(staged)), policy, lines)
     return approved, {"approved": len(approved["entries"])}
 
@@ -310,7 +444,7 @@ def approve_plan(
     lines_out: str | Path | None = None,
 ) -> tuple[dict, dict]:
     """The plan minus its refused operations, and its count; the transit lines go to `lines_out`."""
-    lines = results.read(results.path_for(str(results_dir), policy.name))
+    lines = journal.open_store(results_dir).read(policy.name)
     approved, discarded, written = gate.approve(
         read_json(str(plan)),
         policy,
@@ -368,12 +502,14 @@ def cmd_screen(args) -> None:
     work = Path(args.work) if args.work else Path(tempfile.mkdtemp(prefix="uske-"))
     print(f"work: {work}", file=sys.stderr)  # kept: a failed screening is read there
     epoch = args.epoch or datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    # the screening's start: a line written after it wins over this run's
+    since = _now()
     failed = []
     for policy in found:
         summary = screen.screen_policy(
             policy,
             work,
-            Path(args.results),
+            args.results,
             Path(args.playbooks),
             args.transit,
             epoch,
@@ -381,6 +517,7 @@ def cmd_screen(args) -> None:
             tools,
             os.environ.get("USKE_AFTER_RECORD") or None,
             args.judge_only,
+            since,
         )
         if args.judge_only:
             for line in summary["lines"]:
@@ -391,83 +528,6 @@ def cmd_screen(args) -> None:
             failed.append(policy.name)
     if failed:
         raise Failure(f"screening failed for: {', '.join(failed)}")
-
-
-def cmd_export(args) -> None:
-    policy = _policy(args.policy)
-    try:
-        count, warnings = merge.export(
-            policy.name,
-            Path(args.results),
-            args.snapshot_lines,
-            Path(args.out),
-            args.run_id,
-        )
-    except (merge.ArchiveError, OSError, ValueError) as exc:
-        raise Failure(str(exc)) from exc
-    for warning in warnings:
-        print(warning, file=sys.stderr)
-    _json({"exported": count, "out": args.out})
-
-
-def cmd_snapshot(args) -> None:
-    try:
-        listed = json.loads(Path(args.listed).read_text("utf-8"))
-        fanned = merge.snapshot(listed, Path(args.results), Path(args.out), args.run_id)
-        expected = Path(args.expected)
-        expected.parent.mkdir(parents=True, exist_ok=True)
-        expected.write_text(json.dumps([p["name"] for p in fanned]) + "\n")
-    except (merge.ArchiveError, OSError, ValueError, KeyError, TypeError) as exc:
-        raise Failure(str(exc)) from exc
-    _json(fanned)
-
-
-def cmd_merge(args) -> None:
-    try:
-        found = merge.archives(Path(args.source))
-        if args.pending:
-            merge.check_run(args.pending)
-    except merge.ArchiveError as exc:
-        raise Failure(str(exc)) from exc
-    merged, failed, conflicted = {}, [], []
-    # one bad archive never keeps the other policies out of the journal; within a policy, the
-    # archives after it wait, or their lines would make its own stale on the replay. A conflict is
-    # no such failure: the archive's other lines merged, so the next archive of its policy goes on.
-    for policy, files in found:
-        for n, archive in enumerate(files):
-            name = f"{policy}/{archive.name}"
-            try:
-                written, stale, conflicts = merge.merge_one(
-                    policy, archive, Path(args.results)
-                )
-            except merge.ArchiveError as exc:
-                print(f"error: {name}: {exc}", file=sys.stderr)
-                failed += [f"{policy}/{a.name}" for a in files[n:]]
-                break
-            for message in stale + conflicts:
-                print(f"{policy}: {message}", file=sys.stderr)
-            if conflicts and policy not in conflicted:
-                conflicted.append(policy)
-            merged[policy] = merged.get(policy, 0) + written
-    _json(merged)
-    problems = []
-    if failed:
-        problems.append(f"not merged: {', '.join(failed)}")
-    if conflicted:
-        mark = f"{Path(args.results) / merge.PENDING}/{args.pending or '<run>'}"
-        problems.append(
-            f"conflict in {', '.join(conflicted)}: a line written to the journal since the "
-            "snapshot wins over the child's lines on its digest, which were not merged. Check "
-            "each digest named above (the child may have placed it), then remove the mark "
-            f"{mark} by hand: `argo retry` would refuse the same lines again"
-        )
-    if problems:
-        raise Failure("; ".join(problems))
-    if args.pending:
-        try:
-            merge.merged(Path(args.results), args.pending)
-        except OSError as exc:
-            raise Failure(str(exc)) from exc
 
 
 SCREEN_EPILOG = """\
@@ -609,7 +669,7 @@ def _day(text: str) -> date:
 
 def cmd_decisions(args) -> None:
     try:
-        lines, read = decisions.load(Path(args.results), args.policy_name)
+        lines, read = decisions.load(args.results, args.policy_name)
     except decisions.JournalError as exc:
         raise Failure(str(exc)) from exc
     for entry in read:
@@ -643,6 +703,26 @@ def parser() -> argparse.ArgumentParser:
         help="checked before anything is listed: a failure here judges nothing",
     )
     s.set_defaults(run=cmd_list)
+
+    s = sub.add_parser(
+        "import", help="pour the hand-written journal lines into the journal"
+    )
+    s.add_argument(
+        "--policies", help="where the hand-written lines are (not with --from-results)"
+    )
+    s.add_argument("--results", required=True)
+    s.add_argument(
+        "--run",
+        dest="run_id",
+        help="the screening that imports (unused by --from-results)",
+    )
+    s.add_argument(
+        "--from-results",
+        help="a store (directory or s3://) to copy whole into --results, lines verbatim "
+        "(the old volume's /results/ prefix dropped from `report`) and reports included; "
+        "the way back for a rollback",
+    )
+    s.set_defaults(run=cmd_import)
 
     s = sub.add_parser("prepare", help="the policy handed to knock, with admit: true")
     s.add_argument("--policy", required=True)
@@ -722,6 +802,17 @@ def parser() -> argparse.ArgumentParser:
         "per source, naming the promoted digest",
     )
     s.add_argument("--run", dest="run_id", default="", help="the screening that writes")
+    s.add_argument(
+        "--since",
+        default="",
+        help="the run's start, as the epoch the parent sets (%%Y%%m%%dT%%H%%M%%SZ)",
+    )
+    s.add_argument(
+        "--reports",
+        default="",
+        help="a directory of <policy>/<digest>/<name>.<ext> reports, put under reports/ "
+        "before the lines, unless already there: a line never cites a missing report",
+    )
     s.set_defaults(run=cmd_record)
 
     s = sub.add_parser(
@@ -797,66 +888,6 @@ def parser() -> argparse.ArgumentParser:
     s.set_defaults(run=cmd_screen)
 
     s = sub.add_parser(
-        "export",
-        help="a child's lines past the snapshot, with the reports they cite, as one archive",
-    )
-    s.add_argument("--policy", required=True)
-    s.add_argument("--results", required=True, help="the child's copy of the journals")
-    s.add_argument(
-        "--snapshot-lines",
-        type=int,
-        required=True,
-        help="how many lines the journal had in the parent's snapshot",
-    )
-    s.add_argument("--out", required=True, help="the archive to write, <policy>.tgz")
-    s.add_argument(
-        "--run",
-        dest="run_id",
-        required=True,
-        help="the screening: the merge does not count its own lines in the journal as conflicts",
-    )
-    s.set_defaults(run=cmd_export)
-
-    s = sub.add_parser(
-        "snapshot",
-        help="the parent's snapshot: copy the journals, mark the run pending, count each policy's lines",
-    )
-    s.add_argument("--listed", required=True, help="`uske list`'s output, as a file")
-    s.add_argument("--results", required=True, help="where the journals are")
-    s.add_argument("--out", required=True, help="the directory to copy the journals to")
-    s.add_argument(
-        "--expected", required=True, help="where to write the listed policies' names"
-    )
-    s.add_argument(
-        "--run",
-        dest="run_id",
-        required=True,
-        help="the screening: its mark stays in <results>/.pending-merge until `merge --pending` "
-        "clears it, and another run's mark fails the snapshot",
-    )
-    s.set_defaults(run=cmd_snapshot)
-
-    s = sub.add_parser(
-        "merge",
-        help="append the children's archives to the journals; replaying it appends nothing. "
-        "A child's line on a digest the journal gained a line on since the snapshot is refused, "
-        "and the merge fails",
-    )
-    s.add_argument("--results", required=True, help="where the journals are")
-    s.add_argument(
-        "--from",
-        dest="source",
-        required=True,
-        help="a directory of <policy>/<archive>.tgz, written by `uske export`, merged by name",
-    )
-    s.add_argument(
-        "--pending",
-        default="",
-        help="the screening whose snapshot mark to clear once every archive has merged",
-    )
-    s.set_defaults(run=cmd_merge)
-
-    s = sub.add_parser(
         "dt-plan",
         help="the placed fleet vs Dependency-Track: what to send, what to retire",
     )
@@ -918,7 +949,9 @@ def parser() -> argparse.ArgumentParser:
         "image", nargs="?", help="a full reference, a digest, or <repository>@sha256:…"
     )
     s.add_argument(
-        "--results", required=True, help="where the uske-results volume is mounted"
+        "--results",
+        required=True,
+        help="the directory or S3 prefix where the journals live",
     )
     s.add_argument(
         "--policy-name", help="a policy's metadata.name: read its journal only"
@@ -937,7 +970,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
         args.run(args)
-    except Failure as exc:
+    except (Failure, journal.JournalError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     return 0

@@ -20,7 +20,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from uske import cli, policies, screen
+from uske import cli, journal, policies, screen
 
 HERE = Path(__file__).parent
 FAKES = HERE / "fakes"
@@ -217,7 +217,15 @@ class Parity(Fakes):
             "--applied-out", str(applied),
         )  # fmt: skip
         # record-applied
-        step(*record, "--applied", str(applied), "--run", run)
+        step(
+            *record,
+            "--applied",
+            str(applied),
+            "--run",
+            run,
+            "--since",
+            "20200101T000000Z",
+        )
         if not count["ordered"]:
             return
         # second-gate: pending, evaluate, record, approve, promote, record-promoted
@@ -239,7 +247,15 @@ class Parity(Fakes):
         )  # fmt: skip
         if promoted["approved"]:
             tool("knock", "promote", str(directory), "--staged", str(staged_approved))
-            step(*record, "--promoted", str(staged_approved), "--run", run)
+            step(
+                *record,
+                "--promoted",
+                str(staged_approved),
+                "--run",
+                run,
+                "--since",
+                "20200101T000000Z",
+            )
 
     def test_parity_screen_writes_the_lines_of_the_steps(self):
         # a copy, a source to repair whose repair is sound, a quarantine; then an unknown track
@@ -528,6 +544,34 @@ class Policies(Fakes):
         )
         self.assertIn("error: screening failed for: fixture-redistribution", err)
 
+    def test_a_journal_error_fails_its_policy_only(self):
+        append = journal.DirStore.append
+
+        def broken(store, policy, lines):
+            if policy == "fixture-redistribution":
+                raise journal.JournalError("s3://uske: unreachable")
+            return append(store, policy, lines)
+
+        with mock.patch.object(journal.DirStore, "append", broken):
+            code, out, err = self.screen("--policies", str(FIXTURES))
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            [(o["policy"], o["outcome"]) for o in out],
+            [
+                ("fixture-redistribution", "failed"),
+                ("fixture-standard", "ok"),
+                ("fixture-unknown", "ok"),
+            ],
+        )
+        self.assertIn("error: fixture-redistribution: s3://uske: unreachable", err)
+        self.assertFalse(
+            [
+                c
+                for c in self.calls()
+                if "--apply-plan" in c and "fixture-redistribution" in c
+            ]
+        )
+
     def test_a_failed_plan_fails_its_policy_only(self):
         os.environ["FAKE_FAIL"] = "plan:fixture-standard"
         code, out, _ = self.screen("--policies", str(FIXTURES))
@@ -708,6 +752,48 @@ class Journal(Fakes):
         self.assertFalse([c for c in self.calls() if "--apply-plan" in c])
         self.assertIn("error: fixture-redistribution:", err)
         self.assertIn("fixture-redistribution.jsonl", err)
+
+
+class LateLine(Fakes):
+    def test_a_line_written_by_hand_after_the_start_stops_the_policy(self):
+        """*Une ligne écrite par un autre run depuis son début l'emporte*: the others are
+        written and the hook sees them, then no placement."""
+        plans = self.tmp / "plans"
+        plans.mkdir()
+        plan = json.loads(
+            (HERE / "fixtures/fakes/plans/fixture-redistribution.json").read_text()
+        )
+        plan["operations"].append({**plan["operations"][0], "sourceDigest": D5})
+        (plans / "fixture-redistribution.json").write_text(json.dumps(plan))
+        os.environ["FAKE_PLANS"] = str(plans)
+        self.results.mkdir()
+        hand = {
+            "ts": "2026-11-14T05:10:00Z",
+            "ref": "r:1",
+            "digest": D4,
+            "state": "inconclusive",
+            "reason": "by hand",
+        }  # open, so the digest is still owed a verdict
+        (self.results / "fixture-redistribution.jsonl").write_text(
+            json.dumps(hand) + "\n"
+        )
+        hook = self.tmp / "hook"
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            summary = screen.screen_policy(
+                policies.load(REDISTRIBUTION), self.work, self.results, PLAYBOOKS,
+                "transit", EPOCH, "41", screen.Tools.from_env(os.environ),
+                f'echo "$USKE_STEP" >> "{hook}"', False, "2026-11-14T05:00:00Z",
+            )  # fmt: skip
+        self.assertEqual(summary["outcome"], "failed")
+        self.assertIn(
+            f"fixture-redistribution: {D4}: inconclusive (by hand)", err.getvalue()
+        )
+        self.assertFalse([c for c in self.calls() if "--apply-plan" in c])
+        self.assertEqual(
+            [d["digest"] for d in self.journal("fixture-redistribution")], [D4, D5]
+        )
+        self.assertEqual(hook.read_text().split(), ["record"])
 
 
 class Hook(Fakes):

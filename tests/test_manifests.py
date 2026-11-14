@@ -83,28 +83,123 @@ class Manifests(unittest.TestCase):
         cls.base = render("base")
         cls.kind = render("kind")
 
-    def test_only_the_merge_writes_the_journal(self) -> None:
-        """*Le rendu des manifestes*: only the parent's snapshot and merge mount uske-results."""
-        parent = mounts(self.base["uske-screening"]["spec"], JOURNAL)
-        child = mounts(self.base["uske-policy"]["spec"], JOURNAL)
-        self.assertEqual(set(child), {"merge"})
-        self.assertEqual(set(parent), {"merge", "snapshot"})
-        # the snapshot writes its mark there (.pending-merge/<run>), the merge clears it
-        self.assertFalse(
-            any(
-                m.get("readOnly")
-                for m in parent["snapshot"] + parent["merge"] + child["merge"]
-            )
+    def test_no_template_mounts_the_journal(self) -> None:
+        """*Le rendu des manifestes*: the journal lives under the S3 prefix, on no volume."""
+        for overlay in (self.base, self.kind):
+            for name in ("uske-screening", "uske-policy"):
+                with self.subTest(template=name):
+                    self.assertEqual(mounts(overlay[name]["spec"], JOURNAL), {})
+        child = self.base["uske-policy"]["spec"]
+        self.assertNotIn("volumeClaimTemplates", child)
+        claims = [
+            (template["name"], volume["name"])
+            for template in [{"name": "<workflow>", **child}] + child["templates"]
+            for volume in template.get("volumes", [])
+            if "persistentVolumeClaim" in volume
+        ]
+        self.assertEqual(claims, [])
+        parent = self.base["uske-screening"]["spec"]
+        self.assertEqual(
+            [c["metadata"]["name"] for c in parent["volumeClaimTemplates"]], ["work"]
         )
-        templates = {
+        self.assertEqual(
+            [
+                v["name"]
+                for t in [parent] + parent["templates"]
+                for v in t.get("volumes", [])
+                if "persistentVolumeClaim" in v
+            ],
+            [],
+        )
+
+    def test_the_journal_is_imported_then_written_by_each_child(self) -> None:
+        """*Un import en échec*, *Le stockage refuse l'écriture*: no snapshot, no merge."""
+        parent = {
             t["name"]: t for t in self.base["uske-screening"]["spec"]["templates"]
         }
-        self.assertIn("snapshot", templates["snapshot"]["container"]["args"])
-        self.assertIn("--pending {{workflow.name}}", shell(templates["merge"]))
-        child_merge = {
-            t["name"]: t for t in self.base["uske-policy"]["spec"]["templates"]
+        steps = [
+            step["name"] for group in parent["screening"]["steps"] for step in group
+        ]
+        self.assertLess(steps.index("import"), steps.index("policy"))
+        (imported,) = [
+            step
+            for group in parent["screening"]["steps"]
+            for step in group
+            if step["name"] == "import"
+        ]
+        self.assertIn(
+            "import --policies /work/repo/{{workflow.parameters.policies}} "
+            "--results {{workflow.parameters.results}} --run {{workflow.name}}",
+            shell(parent[imported["template"]]),
+        )
+        child = self.base["uske-policy"]["spec"]["templates"]
+        args = [
+            str(param.get("value", ""))
+            for t in child
+            for group in t.get("steps", [])
+            for step in group
+            for param in step.get("arguments", {}).get("parameters", [])
+            if param["name"] == "args"
+        ]
+        records = [a for a in args if a.startswith("record ")]
+        self.assertEqual(len(records), 5)
+        for arg in records:
+            with self.subTest(args=arg):
+                self.assertIn("--since {{workflow.parameters.epoch}}", arg)
+                self.assertIn('--run "{{workflow.parameters.run}}"', arg)
+                self.assertIn("--results {{workflow.parameters.results}}", arg)
+        for arg in args:
+            self.assertNotIn("/work/results", arg)
+        for wt in self.base.values():
+            for template in wt["spec"]["templates"]:
+                text = yaml.safe_dump(template)
+                with self.subTest(
+                    template=f"{wt['metadata']['name']}/{template['name']}"
+                ):
+                    for word in ("snapshot", "merge", "uske export"):
+                        self.assertNotIn(word, text)
+
+    def test_every_journal_reader_has_its_credentials(self) -> None:
+        """review finding 2: keys from the Secret, the address from the ConfigMap."""
+        for wt in self.base.values():
+            templates = {t["name"]: t for t in wt["spec"]["templates"]}
+            readers = {n for n, t in templates.items() if "--results" in shell(t)}
+            readers |= {
+                step["template"]
+                for t in templates.values()
+                for group in t.get("steps", [])
+                for step in group
+                for param in step.get("arguments", {}).get("parameters", [])
+                if param["name"] == "args" and "--results" in str(param.get("value"))
+            }
+            for name in readers:
+                with self.subTest(template=f"{wt['metadata']['name']}/{name}"):
+                    env = {
+                        e["name"]: e.get("valueFrom", {})
+                        for e in templates[name]["container"].get("env", [])
+                    }
+                    self.assertEqual(
+                        env["AWS_ACCESS_KEY_ID"]["secretKeyRef"]["name"], "uske-journal"
+                    )
+                    self.assertEqual(
+                        env["AWS_ENDPOINT_URL"]["configMapKeyRef"]["name"],
+                        "uske-journal",
+                    )
+        parent = {
+            t["name"]: t for t in self.base["uske-screening"]["spec"]["templates"]
         }
-        self.assertNotIn("--pending", shell(child_merge["merge"]))
+        self.assertIn("--results", shell(parent["import"]))
+        child = {t["name"]: t for t in self.base["uske-policy"]["spec"]["templates"]}
+        self.assertIn("--reports /tmp/judged/reports", shell(child["record-judged"]))
+        self.assertTrue(
+            {"uske", "uske-read", "record", "record-judged"}
+            <= {
+                n
+                for n, t in child.items()
+                if "AWS_ACCESS_KEY_ID"
+                in {e["name"] for e in t.get("container", {}).get("env", [])}
+            }
+        )
 
     def test_no_token_on_disk(self) -> None:
         """review C1: no remote URL carries the token; the child's .git always goes."""
@@ -136,7 +231,7 @@ class Manifests(unittest.TestCase):
         self.assertIn("http.extraHeader", shell(parent["checkout"]))
 
     def test_a_policy_name_always_follows_a_fixed_directory(self) -> None:
-        """review I3, M5: per-child archives; no policy named `out` or `done` meets another key."""
+        """review I3, M5: no policy named `done` or `policies` meets another key."""
         name = "{{workflow.parameters.name}}"
         found = keys(self.base["uske-policy"]) + keys(self.base["uske-screening"])
         # the one key outside `runs/`: the database the refresh distributes, read by regis-analyze
@@ -163,13 +258,7 @@ class Manifests(unittest.TestCase):
                 self.assertTrue(key.startswith("runs/{{workflow."), key)
                 if name in key:
                     before = key.split(name)[0].rstrip("/").rsplit("/", 1)[-1]
-                    self.assertIn(before, {"out", "done", "policies"})
-        lines = [
-            k for k in found if k.startswith("runs/{{workflow.parameters.run}}/out/")
-        ]
-        self.assertTrue(lines)
-        for key in lines:
-            self.assertTrue(key.endswith(("/", "Z-{{workflow.name}}.tgz")), key)
+                    self.assertIn(before, {"done", "policies"})
 
     def test_artifact_gc(self) -> None:
         """review I6: a child's work goes with it, what the parent reads is kept."""
@@ -181,7 +270,7 @@ class Manifests(unittest.TestCase):
             for artifact in template.get("outputs", {}).get("artifacts", []):
                 if artifact.get("artifactGC"):
                     kept[artifact["name"]] = artifact["artifactGC"]["strategy"]
-        self.assertEqual(kept, {"lines": "Never", "done": "Never"})
+        self.assertEqual(kept, {"done": "Never"})
         templates = {
             t["name"]: t for t in self.base["uske-policy"]["spec"]["templates"]
         }
@@ -226,27 +315,6 @@ class Manifests(unittest.TestCase):
                 "verbs": ["update"],
             },
             rules,
-        )
-
-    def test_no_child_template_holds_a_persistent_volume(self) -> None:
-        """*Le rendu des manifestes*: a child's steps pass their work by artifacts."""
-        spec = self.base["uske-policy"]["spec"]
-        self.assertNotIn("volumeClaimTemplates", spec)
-        claims = [
-            (template["name"], volume["name"])
-            for template in [{"name": "<workflow>", **spec}] + spec["templates"]
-            for volume in template.get("volumes", [])
-            if "persistentVolumeClaim" in volume
-        ]
-        self.assertEqual(claims, [("merge", "results")])
-        self.assertEqual(
-            {
-                v["persistentVolumeClaim"]["claimName"]
-                for t in spec["templates"]
-                for v in t.get("volumes", [])
-                if "persistentVolumeClaim" in v
-            },
-            {JOURNAL},
         )
 
     def test_both_ceilings_are_one(self) -> None:

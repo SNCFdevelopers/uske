@@ -10,14 +10,17 @@ import contextlib
 import io
 import json
 import re
+import shutil
 import tempfile
 import unittest
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest import mock
 
 import yaml
 
-from uske import cli, outcomes, results
+from tests.fakes.s3 import FakeS3
+from uske import cli, journal, outcomes, results
 
 HERE = Path(__file__).parent
 FIXTURES = HERE / "fixtures" / "policies"
@@ -257,7 +260,8 @@ class Classify(Workdir):
         # The line written by an earlier screening must keep pointing at its own report: named
         # by the screening's `run`, the parent's name that every child carries.
         template = (HERE.parent / "deploy/base/workflowtemplate.yaml").read_text()
-        links = re.findall(r"/results/reports/\S+?\.html", template)
+        # the key under the journals' prefix, as the line cites it (D3)
+        links = re.findall(r"--report-link (reports/\S+?\.html)", template)
         self.assertTrue(links)
         for link in links:
             self.assertTrue(link.endswith("/{{workflow.parameters.run}}.html"), link)
@@ -391,6 +395,35 @@ class Record(Workdir):
             str(linedir),
         )
         self.assertEqual(out, {"written": 2})
+
+    def test_reports_go_before_the_lines_and_once(self):
+        """`--reports`: each file at reports/<its path>; a retry writes and fails nothing."""
+        report_dir = self.tmp / "judged"
+        (report_dir / "fixture-standard" / D1).mkdir(parents=True)
+        (report_dir / "fixture-standard" / D1 / "R.html").write_text("<p>1</p>")
+        line = {**self.classify(LIGHT, "r:1", D1, None), "run": "R"}
+        argv = (
+            "record", "--policy", str(FIXTURES / "standard.yaml"),
+            "--results", str(self.results), "--run", "R", "--since", "20201114T050000Z",
+            "--lines", self.write("l.json", [line]), "--reports", str(report_dir),
+        )  # fmt: skip
+        self.assertEqual(run(*argv), (0, {"written": 1}))
+        cited = self.results / "reports" / "fixture-standard" / D1 / "R.html"
+        self.assertEqual(cited.read_text(), "<p>1</p>")
+        self.assertEqual(run(*argv), (0, {"written": 0}))
+        self.assertEqual(cited.read_text(), "<p>1</p>")
+
+    def test_a_symlinked_report_is_never_put(self):
+        report_dir = self.tmp / "judged" / "fixture-standard" / D1
+        report_dir.mkdir(parents=True)
+        (report_dir / "R.html").symlink_to(self.write("secret.txt", "x"))
+        line = self.classify(LIGHT, "r:1", D1, None)
+        run(
+            "record", "--policy", str(FIXTURES / "standard.yaml"),
+            "--results", str(self.results), "--lines", self.write("l.json", [line]),
+            "--reports", str(self.tmp / "judged"),
+        )  # fmt: skip
+        self.assertFalse((self.results / "reports").exists())
 
     def test_refusal_line_has_the_journal_keys(self):
         journal = [json.loads(l) for l in JOURNAL.read_text().splitlines() if l.strip()]
@@ -1559,3 +1592,372 @@ class TransformationJudged(Workdir):
         value["entries"][0]["transformVersion"] = "v1"
         todo = self.pending_held(value)
         self.assertEqual([c.get("transformVersion") for c in todo], ["v1", ""])
+
+
+def run_err(*argv: str) -> tuple[int, str]:
+    err = io.StringIO()
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+        code = cli.main(list(argv))
+    return code, err.getvalue()
+
+
+class ObjectStore(Workdir):
+    """`--results s3://…`: the subcommands read and write segments, not a file."""
+
+    URL = "s3://uske/results"
+    POLICY_FILE = str(FIXTURES / "redistribution.yaml")
+
+    def setUp(self):
+        super().setUp()
+        self.fake = FakeS3()
+        real = journal.S3Store
+        patcher = mock.patch.object(
+            journal, "S3Store", lambda url: real(url, client=self.fake)
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def segments(self) -> list[str]:
+        return sorted(k for k in self.fake.objects if k.endswith(".jsonl"))
+
+    def test_record_pending_and_approve_share_the_segments(self):
+        p = plan("fixture-redistribution", [("1.0", D1)])
+        plan_file = self.write("plan.json", p)
+        base = ("--policy", self.POLICY_FILE, "--results", self.URL)
+        _, todo = run("pending", *base, "--plan", plan_file)
+        self.assertEqual([c["digest"] for c in todo], [D1])
+        verdict = self.classify(LIGHT, "r:1", D1, report("Placement direct"))
+        self.assertEqual(
+            run("record", *base, "--lines", self.write("l.json", [verdict]))[1],
+            {"written": 1},
+        )
+        self.assertEqual(len(self.segments()), 1)
+        self.assertEqual(run("pending", *base, "--plan", plan_file)[1], [])
+        out = self.tmp / "approved.json"
+        _, approved = run("approve", *base, "--plan", plan_file, "--out", str(out))
+        self.assertEqual(approved["approved"], 1)
+
+    def test_the_report_lands_before_the_segment_that_cites_it(self):
+        report_dir = self.tmp / "judged"
+        (report_dir / "fixture-redistribution" / D1).mkdir(parents=True)
+        (report_dir / "fixture-redistribution" / D1 / "R.html").write_text("<p>1</p>")
+        line = {**self.classify(LIGHT, "r:1", D1, None), "run": "R"}
+        base = (
+            "record", "--policy", self.POLICY_FILE, "--results", self.URL,
+            "--run", "R", "--since", "20201114T050000Z",
+            "--lines", self.write("l.json", [line]),
+        )  # fmt: skip
+        self.assertEqual(run(*base, "--reports", str(report_dir)), (0, {"written": 1}))
+        key = f"results/reports/fixture-redistribution/{D1}/R.html"
+        self.assertEqual(list(self.fake.objects), [key] + self.segments())
+        self.assertEqual(self.fake.objects[key], b"<p>1</p>")
+        line["state"] = "quarantine"  # a new verdict, the same report already there
+        self.write("l.json", [line])
+        self.assertEqual(run(*base, "--reports", str(report_dir)), (0, {"written": 1}))
+        self.assertEqual(len(self.fake.objects), 3)
+        self.assertEqual(run(*base), (0, {"written": 0}))  # no --reports: lines only
+        self.assertEqual(len(self.fake.objects), 3)
+
+    def test_a_step_without_a_start_writes_nothing(self):
+        verdict = self.classify(LIGHT, "r:1", D1, report("Placement direct"))
+        code, err = run_err(
+            "record", "--policy", self.POLICY_FILE, "--results", self.URL,
+            "--run", "R", "--lines", self.write("l.json", [verdict]),
+        )  # fmt: skip
+        self.assertEqual(code, 1)
+        self.assertIn("record --run needs --since", err)
+        self.assertEqual(self.segments(), [])
+
+    def test_a_quarantine_written_during_the_judgment_wins(self):
+        hand = {
+            "ts": "2026-11-14T05:10:00Z",
+            "ref": "r:1",
+            "digest": D1,
+            "state": "quarantine",
+            "reason": "by hand",
+        }
+        key = (
+            "results/fixture-redistribution/20261114T051000000000Z-none-00000000.jsonl"
+        )
+        self.fake.objects[key] = (json.dumps(hand) + "\n").encode()
+        sound = {**hand, "ts": "2026-11-14T05:20:00Z", "state": "sound", "run": "R"}
+        lines = [sound, {**sound, "digest": D2}]
+        code, err = run_err(
+            "record", "--policy", self.POLICY_FILE, "--results", self.URL,
+            "--run", "R", "--since", "20261114T050000Z",
+            "--lines", self.write("l.json", lines),
+        )  # fmt: skip
+        self.assertEqual(code, 1)
+        stored = journal.open_store(self.URL).read("fixture-redistribution")
+        self.assertEqual({x["digest"] for x in stored}, {D1, D2})  # the hand's, the new
+        self.assertIn(f"fixture-redistribution: {D1}: quarantine (by hand)", err)
+        self.assertNotIn(f"{D2}:", err)
+
+    def test_a_start_that_is_not_a_date_writes_nothing(self):
+        verdict = self.classify(LIGHT, "r:1", D1, report("Placement direct"))
+        code, err = run_err(
+            "record", "--policy", self.POLICY_FILE, "--results", self.URL,
+            "--run", "R", "--since", "not-a-date",
+            "--lines", self.write("l.json", [verdict]),
+        )  # fmt: skip
+        self.assertEqual(code, 1)
+        self.assertIn("--since must be %Y%m%dT%H%M%SZ, got 'not-a-date'", err)
+        self.assertEqual(self.segments(), [])
+
+    def test_two_steps_of_the_same_run_never_conflict(self):
+        base = (
+            "--policy", self.POLICY_FILE, "--results", self.URL,
+            "--run", "R", "--since", "20201114T050000Z",
+        )  # fmt: skip
+        verdict = {
+            **self.classify(LIGHT, "r:1", D1, report("Placement direct")),
+            "run": "R",
+        }
+        placed = {**verdict, "state": "placement"}  # the same digest, the same run
+        self.assertEqual(
+            run_err("record", *base, "--lines", self.write("a.json", [verdict])),
+            (0, ""),
+        )
+        self.assertEqual(
+            run_err("record", *base, "--lines", self.write("b.json", [placed])),
+            (0, ""),
+        )
+        self.assertEqual(len(self.segments()), 2)
+
+
+class Import(Workdir):
+    """`uske import`: hand-written journal lines enter the journal as one segment per policy."""
+
+    NOW = "2026-10-10T10:00:00Z"
+    NAME = "a-4711-redis-7"
+
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.object(cli, "_now", return_value=self.NOW)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.results = str(self.tmp / "results")
+
+    def do_import(self, policies: Path = ROOT / "policies", results: str | None = None):
+        return run(
+            "import", "--policies", str(policies),
+            "--results", results or self.results, "--run", "R",
+        )  # fmt: skip
+
+    def test_a_closure_approved_during_a_screening_enters_the_journal(self):
+        origin = [json.loads(t) for t in JOURNAL.read_text().splitlines()]
+        closure = origin[1]
+        # the screening judged the digest again after the closure was written
+        screening = {
+            **closure, "state": "quarantine", "ts": "2026-09-22T09:10:00Z", "run": "S",
+        }  # fmt: skip
+        screening.pop("arbitration")
+        journal.open_store(self.results).append(self.NAME, [screening])
+        code, out = self.do_import()
+        self.assertEqual(code, 0)
+        self.assertEqual(out, [{"policy": self.NAME, "imported": 5}])
+        lines = journal.open_store(self.results).read(self.NAME)
+        last = [x for x in lines if x["digest"] == closure["digest"]][-1]
+        self.assertEqual(last["state"], "abandoned")
+        self.assertEqual(last["ts"], self.NOW)
+        self.assertEqual(last["ts_origin"], closure["ts"])
+        self.assertEqual(last["run"], "R")
+        self.assertEqual(last["arbitration"]["by"], "cao-data")
+        # replaying never re-dates an older line over it
+        self.assertEqual(self.do_import()[1], [{"policy": self.NAME, "imported": 0}])
+        lines = journal.open_store(self.results).read(self.NAME)
+        self.assertEqual(
+            [x for x in lines if x["digest"] == closure["digest"]][-1]["state"],
+            "abandoned",
+        )
+
+    def test_a_repeated_state_is_recorded_once_and_never_replayed(self):
+        origin = [json.loads(t) for t in JOURNAL.read_text().splitlines()]
+        first = origin[0]  # quarantine 09-14
+        earlier = {**first, "ts": "2026-09-01T00:00:00Z"}
+        journal.open_store(self.results).append(self.NAME, [earlier])
+        self.assertEqual(self.do_import()[1][0]["imported"], 5)
+        placed = {**first, "state": "direct-placement", "ts": "2026-11-01T00:00:00Z"}
+        journal.open_store(self.results).append(self.NAME, [placed])
+        self.assertEqual(self.do_import()[1][0]["imported"], 0)
+        lines = journal.open_store(self.results).read(self.NAME)
+        mine = [x for x in lines if x["digest"] == first["digest"]]
+        self.assertEqual(mine[-1]["state"], "direct-placement")
+
+    def test_importing_twice_adds_nothing(self):
+        self.do_import()
+        before = Path(self.results, f"{self.NAME}.jsonl").read_text()
+        self.assertEqual(self.do_import()[1], [{"policy": self.NAME, "imported": 0}])
+        self.assertEqual(Path(self.results, f"{self.NAME}.jsonl").read_text(), before)
+
+    def test_lines_already_in_the_journal_under_their_own_ts_are_not_imported(self):
+        origin = [json.loads(t) for t in JOURNAL.read_text().splitlines()]
+        later = {**origin[0], "state": "placed", "ts": "2026-10-01T00:00:00Z"}
+        later.pop("report")
+        migrated = sorted([*origin, later], key=lambda x: x["ts"])
+        journal.open_store(self.results).append(self.NAME, migrated)
+        self.assertEqual(self.do_import()[1], [{"policy": self.NAME, "imported": 0}])
+        lines = journal.open_store(self.results).read(self.NAME)
+        self.assertEqual(len(lines), 6)
+        mine = [x for x in lines if x["digest"] == origin[0]["digest"]]
+        self.assertEqual(mine[-1]["state"], "placed")
+
+    def test_an_invalid_line_writes_nothing_and_names_file_and_line(self):
+        repo = self.tmp / "policies"
+        shutil.copytree(ROOT / "policies", repo)
+        bad = repo / "projets" / "a-4711" / "redis-7.journal.jsonl"
+        good = JOURNAL.read_text().splitlines()
+        for broken, line in (
+            ("{not json", 2),
+            (json.dumps({"digest": D1, "state": "x"}), 2),
+        ):
+            bad.write_text("\n".join([good[0], broken]) + "\n")
+            code, err = run_err(
+                "import",
+                "--policies",
+                str(repo),
+                "--results",
+                self.results,
+                "--run",
+                "R",
+            )
+            self.assertEqual(code, 1)
+            self.assertIn(f"redis-7.journal.jsonl:{line}", err)
+            self.assertFalse(Path(self.results).exists())
+
+    def test_a_state_outside_the_outcomes_is_not_an_error(self):
+        self.assertEqual(self.do_import()[0], 0)  # the fixture carries `abandoned`
+
+    def test_a_policy_without_a_journal_file_is_skipped(self):
+        found = self.tmp / "policies"
+        found.mkdir()
+        shutil.copy(ROOT / "policies" / "projets" / "a-4711" / "redis-7.yaml", found)
+        self.assertEqual(self.do_import(found), (0, []))
+
+    def test_on_s3_each_policy_gets_one_segment(self):
+        fake = FakeS3()
+        real = journal.S3Store
+        patcher = mock.patch.object(
+            journal, "S3Store", lambda url: real(url, client=fake)
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        out = self.do_import(results="s3://uske/results")[1]
+        self.assertEqual(out, [{"policy": self.NAME, "imported": 5}])
+        self.assertEqual(len([k for k in fake.objects if k.endswith(".jsonl")]), 1)
+        self.assertEqual(
+            self.do_import(results="s3://uske/results")[1][0]["imported"], 0
+        )
+
+
+class FromResults(Workdir):
+    """`uske import --from-results`: the volume's journal and reports move to S3, and back."""
+
+    URL = "s3://uske/results"
+
+    def setUp(self):
+        super().setUp()
+        self.fake = FakeS3()
+        real = journal.S3Store
+        patcher = mock.patch.object(
+            journal, "S3Store", lambda url: real(url, client=self.fake)
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.volume = self.tmp / "volume"
+        (self.volume / "reports" / "p" / "sha256-a").mkdir(parents=True)
+        (self.volume / "reports" / "p" / "sha256-a" / "r.html").write_text("<html>")
+        (self.volume / "reports" / "p" / "sha256-a" / "r.json").write_text("{}")
+        self.lines = [
+            {"digest": "sha256:a", "state": "quarantine", "ts": "2026-09-01T00:00:00Z",
+             "run": "old-1", "report": "/results/reports/p/sha256-a/r.html"},
+            {"digest": "sha256:a", "state": "direct-placement", "ts": "2026-09-02T00:00:00Z",
+             "run": "old-2", "report": "reports/p/sha256-a/r.json", "extra": "é"},
+            {"digest": "sha256:b", "state": "quarantine", "ts": "2026-09-03T00:00:00Z"},
+        ]  # fmt: skip
+        (self.volume / "p.jsonl").write_text(
+            "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in self.lines)
+        )
+        (self.volume / "q.jsonl").write_text("")
+        (self.volume / "reports" / "link").symlink_to(self.volume / "p.jsonl")
+
+    def migrate(self, source, dest):
+        return run("import", "--from-results", source, "--results", dest)
+
+    def test_the_volume_moves_to_the_prefix_and_a_rerun_writes_nothing(self):
+        code, out = self.migrate(str(self.volume), self.URL)
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            out,
+            [
+                {"policy": "p", "imported": 3},
+                {"policy": "q", "imported": 0},
+                {"reports": 2},
+            ],
+        )
+        segments = [k for k in self.fake.objects if k.endswith(".jsonl")]
+        self.assertEqual(len(segments), 1)
+        got = journal.open_store(self.URL).read("p")
+        want = [dict(x) for x in self.lines]
+        want[0]["report"] = "reports/p/sha256-a/r.html"
+        self.assertEqual(got, want)
+        self.assertEqual(
+            self.fake.objects["results/reports/p/sha256-a/r.html"], b"<html>"
+        )
+        self.assertNotIn("results/reports/link", self.fake.objects)
+        before = dict(self.fake.objects)
+        self.assertEqual(
+            self.migrate(str(self.volume), self.URL)[1],
+            [{"policy": "p", "imported": 0}, {"policy": "q", "imported": 0}, {"reports": 0}],
+        )  # fmt: skip
+        self.assertEqual(self.fake.objects, before)
+
+    def test_the_way_back_gives_one_file_per_policy(self):
+        self.migrate(str(self.volume), self.URL)
+        back = str(self.tmp / "back")
+        code, out = self.migrate(self.URL, back)
+        self.assertEqual(code, 0)
+        self.assertEqual(out, [{"policy": "p", "imported": 3}, {"reports": 2}])
+        self.assertEqual(
+            sorted(p.name for p in Path(back).glob("*.jsonl")), ["p.jsonl"]
+        )
+        self.assertEqual(
+            [x["digest"] for x in results.read(Path(back, "p.jsonl"))],
+            ["sha256:a", "sha256:a", "sha256:b"],
+        )
+        self.assertEqual(Path(back, "reports/p/sha256-a/r.html").read_text(), "<html>")
+        self.assertEqual(self.migrate(self.URL, back)[1][0]["imported"], 0)
+
+    def test_a_line_missing_from_the_destination_is_added_alone(self):
+        there = {**self.lines[0], "report": "reports/p/sha256-a/r.html"}
+        journal.open_store(self.URL).append("p", [there])
+        self.assertEqual(self.migrate(str(self.volume), self.URL)[1][0]["imported"], 2)
+        self.assertEqual(len(journal.open_store(self.URL).read("p")), 3)
+
+    def test_the_way_back_onto_the_same_volume_adds_nothing(self):
+        self.migrate(str(self.volume), self.URL)
+        before = (self.volume / "p.jsonl").read_bytes()
+        out = self.migrate(self.URL, str(self.volume))[1]
+        self.assertEqual(out[0], {"policy": "p", "imported": 0})
+        self.assertEqual((self.volume / "p.jsonl").read_bytes(), before)
+
+    def test_a_malformed_line_is_an_error_not_a_traceback(self):
+        (self.volume / "bad.jsonl").write_text("{nope\n")
+        code, err = run_err(
+            "import", "--from-results", str(self.volume), "--results", self.URL
+        )
+        self.assertEqual(code, 1)
+        self.assertIn("error: bad:", err)
+        self.assertEqual(self.fake.objects, {})
+
+    def test_a_folder_marker_is_not_a_report(self):
+        self.fake.objects["results/reports/p/"] = b""
+        self.assertEqual(journal.open_store(self.URL).report_keys(), [])
+
+    def test_policies_and_from_results_exclude_each_other(self):
+        code, _ = run("import", "--from-results", str(self.volume), "--policies", "x",
+                      "--results", self.URL)  # fmt: skip
+        self.assertEqual(code, 1)
+
+    def test_without_from_results_policies_and_run_are_still_needed(self):
+        self.assertEqual(run("import", "--results", self.URL)[0], 1)

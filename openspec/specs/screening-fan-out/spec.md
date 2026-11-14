@@ -28,7 +28,7 @@ avec les paramètres que le parent lui a passés.
 #### Scenario: Rejouer une politique
 
 - **GIVEN** un enfant en échec
-- **WHEN** la responsable plateforme le resoumet avec les mêmes paramètres, `merge` à `true`
+- **WHEN** la responsable plateforme le resoumet avec les mêmes paramètres
 - **THEN** seule cette politique est rejouée, ses lignes rejoignent son journal, et le journal des
   autres est inchangé
 
@@ -53,140 +53,20 @@ sa branche.
 
 ### Requirement: Aucun volume partagé entre les pods d'un screening
 
-Aucun pod d'un Workflow enfant MUST NOT monter le volume `uske-results` ni un volume que monte un
+Aucun pod d'un Workflow enfant MUST NOT monter un volume persistant ni un volume que monte un
 autre pod. Ce qui passe d'une étape de l'enfant à la suivante SHALL passer par les artefacts Argo,
-dans le dépôt d'artefacts que l'overlay déclare. Seules deux étapes du parent montent
-`uske-results` : l'instantané, qui n'y écrit que sa marque de fusion en souffrance, et la fusion,
-la seule à écrire le journal ; toutes deux sous le verrou `uske-journal`. Le stockage peut donc
-rester `ReadWriteOnce` quels que soient les plafonds.
+dans le dépôt d'artefacts que l'overlay déclare. Le parent ne SHALL monter que son volume de travail
+éphémère (`volumeClaimTemplates`), pour l'extraction du dépôt, la liste des politiques et l'import.
+Aucun template MUST NOT monter `uske-results` : le journal et les rapports SHALL vivre sous le
+préfixe S3 que l'overlay déclare.
 
 #### Scenario: Le rendu des manifestes
 
 - **WHEN** `deploy/base` est rendu par kustomize
-- **THEN** seuls les templates d'instantané et de fusion montent `uske-results`, et aucun template
-  de `uske-policy` ne déclare de volume persistant, hors sa fusion
+- **THEN** aucun template ne monte `uske-results`, aucun template de `uske-policy` ne déclare de
+  volume persistant, et le seul volume persistant du parent est celui de son
+  `volumeClaimTemplates`
 - **AND** aucun template n'écrit le jeton du dépôt dans une URL
-
-### Requirement: Un enfant juge sur un instantané du journal de sa politique
-
-Avant de créer les enfants, le parent SHALL publier en artefact un instantané des journaux
-(`*.jsonl` de `uske-results`, sans les rapports). Chaque enfant SHALL travailler sur une copie du
-journal de sa seule politique, tirée de cet instantané : il y ajoute ses lignes à mesure, et ses
-étapes lisent cette copie comme elles lisent le journal aujourd'hui (`pending`, `approve`,
-`record`). Les lignes qu'un enfant ajoute SHALL former un artefact à part, les seules lignes
-nouvelles, avec les rapports qu'elles citent.
-
-#### Scenario: Une décision de la première porte pèse sur l'approbation
-
-- **GIVEN** une source due, jugée saine dans l'enfant
-- **WHEN** l'étape `approve` de l'enfant lit sa copie du journal
-- **THEN** elle voit le verdict que `record` vient d'y ajouter, et rend l'opération au placeur
-
-### Requirement: Une décision est durable avant le placement qu'elle permet
-
-Le placeur MUST NOT recevoir `--apply-plan` ni `promote` avant que l'artefact qui porte les lignes
-de verdict approuvant cette opération soit écrit dans le dépôt d'artefacts. Un dépôt d'artefacts
-injoignable MUST faire échouer l'enfant avant tout placement.
-
-#### Scenario: Le dépôt d'artefacts refuse l'écriture
-
-- **GIVEN** un enfant dont l'étape `record` ne peut pas téléverser son artefact de lignes
-- **WHEN** l'enfant se poursuit
-- **THEN** l'étape `place` ne démarre pas, et l'enfant finit en échec
-
-### Requirement: Une fusion verse les lignes au journal, une politique à la fois
-
-Le parent SHALL finir, après tous ses enfants, en échec ou non, par une étape de fusion : pour
-chaque enfant qui a produit un artefact de lignes, elle ajoute ces lignes au journal de sa
-politique sur `uske-results`, les enfants d'une même politique dans l'ordre de leur création, par
-la même règle d'ajout que `uske record` — en ajout seul, une
-ligne qui répète le dernier état d'une empreinte ou qui précède sa dernière ligne n'est pas écrite —,
-et copie les rapports à côté. Elle SHALL tenir le verrou `uske-journal`, que prend aussi la fusion
-d'un enfant relancé seul : deux fusions n'écrivent jamais en même temps. La fusion MUST être
-rejouable : la rejouer sur les mêmes artefacts n'ajoute aucune ligne. Un enfant relancé seul SHALL
-fusionner les lignes de sa politique quand son paramètre `merge` vaut `true` ; le parent le passe
-à `false`. Chaque enfant SHALL rendre ses lignes dans un artefact qui lui est propre : un enfant
-recréé ou resoumis MUST NOT écraser les lignes d'un autre enfant.
-
-Une ligne ajoutée au journal d'une politique après l'instantané, et qu'aucun enfant de ce
-screening n'a écrite (sans `run`, ou d'un autre `run`), SHALL l'emporter : la fusion MUST NOT
-écrire les lignes de l'enfant sur la même empreinte, SHALL nommer sur sa sortie d'erreur chacune
-d'elles avec la politique, l'empreinte, l'état, la raison et la date de la ligne qui l'emporte,
-SHALL verser les autres lignes, puis MUST échouer en gardant la marque de fusion en souffrance.
-L'enfant a pu placer l'image : la fusion rend le conflit visible, elle ne le défait pas. Chaque
-archive SHALL dire le nombre de lignes de l'instantané et le `run` du screening ; une archive qui
-ne les dit pas MUST être refusée.
-
-#### Scenario: Deux politiques, une fusion
-
-- **GIVEN** un screening de deux politiques, dont chaque enfant a ajouté deux lignes
-- **WHEN** la fusion tourne
-- **THEN** chaque journal gagne ses deux lignes, dans l'ordre où l'enfant les a écrites
-
-#### Scenario: Rejouer la fusion
-
-- **GIVEN** une fusion qui a déjà versé les lignes d'un screening
-- **WHEN** l'étape de fusion est rejouée par `argo retry`
-- **THEN** aucune ligne n'est ajoutée
-
-#### Scenario: Un verdict écrit à la main pendant le screening l'emporte
-
-- **GIVEN** une ligne `quarantine` écrite à la main sur l'empreinte D au journal d'une politique
-  après l'instantané, et un enfant qui a écrit des lignes sur D et sur une autre empreinte
-- **WHEN** la fusion tourne
-- **THEN** les lignes de l'enfant sur D ne sont pas écrites, celles sur l'autre empreinte le sont,
-  la fusion nomme D et échoue, et le dernier état de D au journal est la ligne écrite à la main
-
-#### Scenario: Les lignes du même screening ne sont pas un conflit
-
-- **GIVEN** deux enfants de la politique P dans un même screening, dont le premier a déjà été
-  fusionné
-- **WHEN** la fusion verse l'archive du second
-- **THEN** les lignes du premier, qui portent le `run` du screening, ne bloquent aucune ligne du
-  second
-
-#### Scenario: Une archive sans instantané est refusée
-
-- **GIVEN** une archive qui ne dit ni le nombre de lignes de l'instantané ni le `run`
-- **WHEN** la fusion tourne
-- **THEN** l'archive est refusée en le disant, et les autres politiques sont fusionnées
-
-#### Scenario: Un enfant recréé ne fait pas perdre les lignes du premier
-
-- **GIVEN** un enfant de la politique P qui a placé une image puis échoué, et un second enfant de P
-  créé par `argo retry` sur le parent
-- **WHEN** la fusion tourne
-- **THEN** les lignes du premier puis celles du second rejoignent le journal de P
-
-#### Scenario: Un enfant en échec a placé une partie
-
-- **GIVEN** un enfant dont l'application a échoué après avoir placé une copie
-- **WHEN** la fusion tourne
-- **THEN** la ligne de placement de cette copie rejoint le journal
-
-### Requirement: Un journal n'a qu'un écrivain à la fois
-
-Deux Workflows MUST NOT travailler en même temps sur une même politique : le verrou par politique
-de l'enfant SHALL s'appliquer à travers tous les screenings du namespace, et le `CronWorkflow`
-SHALL interdire deux screenings simultanés. Seule la fusion écrit au journal, sous le verrou
-`uske-journal`. L'instantané d'un screening SHALL marquer sa fusion en souffrance à côté des
-journaux, et la fusion réussie SHALL effacer cette marque. Un instantané qui trouve la marque d'un
-autre screening MUST échouer, en nommant ce screening et la commande qui rejoue sa fusion : le
-screening suivant ne juge jamais sur un journal dont la fusion a échoué.
-
-#### Scenario: Une fusion en souffrance bloque le screening suivant
-
-- **GIVEN** un screening S1 dont la fusion a échoué
-- **WHEN** le `CronWorkflow` lance le screening S2
-- **THEN** l'instantané de S2 échoue avant de créer un enfant, et sa sortie nomme S1 et
-  `argo retry S1`
-- **AND** une fois la fusion de S1 rejouée avec succès, le screening suivant part
-
-#### Scenario: Une politique rejouée à la main pendant un screening
-
-- **GIVEN** un enfant de la politique P en cours dans un screening
-- **WHEN** la responsable plateforme resoumet un enfant de P
-- **THEN** le second attend la fin du premier avant sa première étape
 
 ### Requirement: Deux plafonds, posés par l'overlay
 
@@ -201,17 +81,66 @@ deux réglages distincts, posés par l'overlay. La base MUST les poser à 1 et �
 
 ### Requirement: Une panne reste dans sa politique, et se voit
 
-L'échec d'un enfant MUST NOT empêcher le parent de créer ni d'attendre les autres enfants, ni de
-fusionner les lignes qu'ils ont produites. Le parent SHALL finir en échec si au moins un enfant a
-fini en échec ou en erreur, ou si la fusion a échoué, et SHALL nommer ces politiques dans sa sortie.
-Un enfant SHALL garder la conduite d'aujourd'hui : un verdict non concluant est une issue métier,
-une application qui échoue laisse juger et promouvoir ce qui a été retenu, puis fait échouer
-l'enfant.
+L'échec d'un enfant MUST NOT empêcher le parent de créer ni d'attendre les autres enfants. Le parent
+SHALL finir en échec si au moins un enfant a fini en échec ou en erreur, et SHALL nommer ces
+politiques dans sa sortie. Un enfant SHALL garder la conduite d'aujourd'hui : un verdict non
+concluant est une issue métier, une application qui échoue laisse juger et promouvoir ce qui a été
+retenu, puis fait échouer l'enfant.
 
 #### Scenario: Une politique sur trois échoue
 
 - **GIVEN** trois politiques, dont l'application de la deuxième échoue
 - **WHEN** le screening tourne
-- **THEN** la première et la troisième sont conduites jusqu'à leur placement, et leurs lignes
-  fusionnées
+- **THEN** la première et la troisième sont conduites jusqu'à leur placement, et leurs lignes sont
+  au journal
 - **AND** le parent finit en échec et sa sortie nomme la deuxième politique
+
+### Requirement: Un enfant lit et écrit le journal de sa politique sous le préfixe S3
+
+Chaque enfant SHALL lire et écrire le journal de sa seule politique sous le préfixe S3 que l'overlay
+déclare, par l'écriture en segments de `journal-storage`, et y copier les rapports qu'il cite.
+Ses étapes (`pending`, `record`, `approve`) SHALL lire ce journal tel qu'il est au moment de la
+lecture. Aucune archive de lignes n'est produite.
+
+#### Scenario: Une décision de la première porte pèse sur l'approbation
+
+- **GIVEN** une source due, jugée saine dans l'enfant
+- **WHEN** l'étape `approve` de l'enfant lit le journal de sa politique
+- **THEN** elle voit le verdict que `record` vient d'y écrire, et rend l'opération au placeur
+
+### Requirement: Le parent importe les lignes écrites à la main avant de créer les enfants
+
+La première étape du parent, après avoir fixé le commit, SHALL lancer `uske import` sur le dépôt
+extrait à ce commit. Un import qui échoue MUST faire échouer le parent avant qu'il crée un enfant :
+aucun enfant ne juge sans les clôtures approuvées.
+
+#### Scenario: Un import en échec
+
+- **GIVEN** un stockage injoignable au moment de l'import
+- **WHEN** le `CronWorkflow` lance un screening
+- **THEN** le parent échoue avant de créer un enfant, et sa sortie nomme l'import
+
+### Requirement: Une décision est au journal avant le placement qu'elle permet
+
+Le placeur MUST NOT recevoir `--apply-plan` ni `promote` avant que les lignes de verdict qui
+approuvent cette opération soient écrites au journal, sous le préfixe S3. Un stockage injoignable,
+ou une écriture refusée, MUST faire échouer l'enfant avant tout placement.
+
+#### Scenario: Le stockage refuse l'écriture
+
+- **GIVEN** un enfant dont l'étape `record` ne peut pas écrire le journal de sa politique
+- **WHEN** l'enfant se poursuit
+- **THEN** l'étape `place` ne démarre pas, et l'enfant finit en échec
+
+### Requirement: Un seul Workflow par politique à la fois
+
+Deux Workflows MUST NOT travailler en même temps sur une même politique : le verrou par politique
+de l'enfant SHALL s'appliquer à travers tous les screenings du namespace, et le `CronWorkflow`
+SHALL interdire deux screenings simultanés. Ces verrous sont la seule garantie qu'un journal n'a
+qu'un écrivain : l'écriture en segments de `journal-storage` ne refuse pas un second écrivain.
+
+#### Scenario: Une politique rejouée à la main pendant un screening
+
+- **GIVEN** un enfant de la politique P en cours dans un screening
+- **WHEN** la responsable plateforme resoumet un enfant de P
+- **THEN** le second attend la fin du premier avant sa première étape

@@ -1,7 +1,7 @@
 # One screening is a parent, `uske-screening`, and one child Workflow per policy, `uske-policy`
 # (change `screen-and-policy-fan-out`, D7 to D12). The parent fixes the commit, the epoch and the
-# `run` written on every line, snapshots the journals, creates the children and waits for them,
-# then merges their lines into the journals in one pod.
+# `run` written on every line, imports the lines written by hand into the journals, then creates
+# the children and waits for them.
 #
 # In a child, knock plans, regis judges the plan's digests, and knock applies only the approved
 # operations (D-30, knock's gate). A source refused on rules its playbook tags `curable` is
@@ -9,18 +9,17 @@
 # where it is judged by its own digest and promoted only if it is sound (change
 # `split-knock-policy-transform-remediate`). A transform-only rebuild is placed directly.
 #
-# The children share no volume: a child's work travels from step to step as the artifact `work`,
-# in the namespace's artifact repository, and it judges on a copy of its policy's journal. Only
-# the parent's snapshot and merge mount `uske-results`: the merge appends the lines, the snapshot
-# only leaves its mark, `.pending-merge/<run>`, which the merge clears. So the storage stays
-# ReadWriteOnce. Two ceilings, set by the overlay: the parent's `parallelism` (policies at a time)
-# and the child's (steps at a time, so judgements).
+# The journal and the reports it cites live under an S3 prefix, the parameter `results`: each
+# child reads and writes its own policy's journal there, one segment per write, and no pod mounts
+# a volume for it. A child's work travels from step to step as the artifact `work`, in the
+# namespace's artifact repository. One writer per journal: the child's per-policy mutex, and the
+# CronWorkflow's Forbid. Two ceilings, set by the overlay: the parent's `parallelism` (policies at
+# a time) and the child's (steps at a time, so judgements).
 #
 # Keys in the artifact repository, under `runs/<run>/`: a policy's name always comes after a fixed
-# directory, so no name collides with another key: `snapshot.tgz`, `listed.json` and
-# `expected.json` (the parent's), `out/<policy>/<created>-<child>.tgz` (each child's new lines,
-# read whole by the merge), `done/<policy>` (each succeeded child, read whole by the summary), and
-# `policies/<policy>/<child>/…` (what a child passes between its own steps).
+# directory, so no name collides with another key: `listed.json` (the parent's), `done/<policy>`
+# (each succeeded child, read whole by the summary), and `policies/<policy>/<child>/…` (what a
+# child passes between its own steps).
 #
 # No token ever reaches a disk: git gets it as a header for one command, never in a remote URL.
 # Change `socle-amorce-orchestrateur`, design decisions 3 and 6 to 10.
@@ -33,8 +32,8 @@ spec:
   entrypoint: screening
   parallelism: 1  # ceiling: policies at a time
   artifactRepositoryRef: {configMap: artifact-repositories, key: default-v1}
-  # The snapshot, the list and the expected names go with the parent. The children's lines and
-  # done marks are kept (`strategy: Never`): a bucket lifecycle rule on `runs/` removes them.
+  # The list goes with the parent. The children's done marks are kept (`strategy: Never`): a
+  # bucket lifecycle rule on `runs/` removes them.
   artifactGC:
     strategy: OnWorkflowDeletion
     serviceAccountName: uske
@@ -47,11 +46,16 @@ spec:
         value: playbooks
       - name: transit  # a name of KNOCK_REGISTRIES: where remediated images are held until judged
         value: transit
+      # The journals' S3 prefix, in a versioned bucket; credentials: uske-journal. The default
+      # names the kind bench's bucket: a production overlay sets its own bucket and prefix.
+      - name: results
+        value: s3://uske/results
       # The remediation orders' epoch: the screening's start, UTC. Written into the repair's RUN,
-      # so a later screening never reuses an earlier upgrade layer.
+      # so a later screening never reuses an earlier upgrade layer. Also each `record`'s --since:
+      # a line written to the journal after it, by hand or another run, wins on its digest.
       - name: epoch
         value: "{{workflow.creationTimestamp.Y}}{{workflow.creationTimestamp.m}}{{workflow.creationTimestamp.d}}T{{workflow.creationTimestamp.H}}{{workflow.creationTimestamp.M}}{{workflow.creationTimestamp.S}}Z"
-  # The parent's checkout and list only, one after the other; no child mounts it.
+  # The parent's checkout, import and list only, one after the other; no child mounts it.
   volumeClaimTemplates:
     - metadata:
         name: work
@@ -67,19 +71,16 @@ spec:
       steps:
         - - name: checkout
             template: checkout
+        - - name: import  # fails the screening before any child: none judges without the closures
+            template: import
         - - name: list
             template: list
-        - - name: snapshot  # fails while another screening's merge is pending
-            template: snapshot
-            arguments:
-              artifacts:
-                - {name: listed, from: "{{steps.list.outputs.artifacts.listed}}"}
         # withParam needs the list as a parameter; the parent's node status at 10,000 policies
         # is for the spike to measure. No other step gets a list as a parameter: past ~1,300
         # policies, it would outgrow what an environment variable holds.
         - - name: policy
             template: policy
-            withParam: "{{steps.snapshot.outputs.result}}"
+            withParam: "{{steps.list.outputs.result}}"
             continueOn:  # the other policies go on; summary names this one
               failed: true
               error: true
@@ -87,27 +88,13 @@ spec:
               parameters:
                 - {name: name, value: "{{item.name}}"}
                 - {name: path, value: "{{item.path}}"}
-                - {name: snapshot-lines, value: "{{item.lines}}"}
                 - {name: commit, value: "{{steps.checkout.outputs.parameters.commit}}"}
-        - - name: merge  # after every child, failed ones included: what they placed is recorded
-            template: merge
-            continueOn:
-              failed: true
-              error: true
         - - name: summary
             template: summary
             when: "{{steps.policy.status}} != Skipped"
             arguments:
-              parameters:
-                - {name: merge, value: "{{steps.merge.status}}"}
               artifacts:
-                - {name: expected, from: "{{steps.snapshot.outputs.artifacts.expected}}"}
-          - name: merge-failed  # no policy, so no summary: the merge must still be seen
-            template: fail
-            when: "{{steps.policy.status}} == Skipped && {{steps.merge.status}} != Succeeded"
-            arguments:
-              parameters:
-                - {name: message, value: the merge into the journals failed}
+                - {name: listed, from: "{{steps.list.outputs.artifacts.listed}}"}
 
     - name: checkout
       # Container steps only: a retry on a steps template would replay the whole screening.
@@ -140,12 +127,34 @@ spec:
           - name: commit
             valueFrom: {path: /tmp/commit}
 
-    - name: list  # to a file: the list grows with the policies, past what a parameter holds
+    # The hand-written `<policy>.journal.jsonl` lines, poured into the journals at this commit.
+    # Idempotent: a retried or replayed import writes nothing twice.
+    - name: import
       retryStrategy: *retry
       container:
         image: uske
         command: [sh, -c]
-        args: ["python -m uske list --policies /work/repo/{{workflow.parameters.policies}} --playbooks /work/repo/{{workflow.parameters.playbooks}} > /tmp/listed.json"]
+        args: ["python -m uske import --policies /work/repo/{{workflow.parameters.policies}} --results {{workflow.parameters.results}} --run {{workflow.name}}"]
+        workingDir: /app
+        env: &journal-env  # the journal's prefix: keys from a Secret, the address is no secret
+          - name: AWS_ACCESS_KEY_ID
+            valueFrom: {secretKeyRef: {name: uske-journal, key: accesskey}}
+          - name: AWS_SECRET_ACCESS_KEY
+            valueFrom: {secretKeyRef: {name: uske-journal, key: secretkey}}
+          - name: AWS_ENDPOINT_URL
+            valueFrom: {configMapKeyRef: {name: uske-journal, key: AWS_ENDPOINT_URL}}
+          - name: AWS_DEFAULT_REGION
+            valueFrom: {configMapKeyRef: {name: uske-journal, key: AWS_DEFAULT_REGION}}
+        volumeMounts:
+          - {name: work, mountPath: /work}
+
+    # To a file for the summary, and to stdout for withParam: the result is the step's output.
+    - name: list
+      retryStrategy: *retry
+      container:
+        image: uske
+        command: [sh, -c]
+        args: ["python -m uske list --policies /work/repo/{{workflow.parameters.policies}} --playbooks /work/repo/{{workflow.parameters.playbooks}} > /tmp/listed.json && cat /tmp/listed.json"]
         workingDir: /app
         volumeMounts:
           - {name: work, mountPath: /work}
@@ -156,50 +165,11 @@ spec:
             archive: {none: {}}
             s3: {key: "runs/{{workflow.name}}/listed.json"}
 
-    # The journals as they stand, for the children to judge on (D9), each policy's line count,
-    # which `uske export` skips, and the names the summary expects. It leaves the mark
-    # `.pending-merge/<run>` beside the journals and fails on another run's: the next screening
-    # never judges on a journal whose merge failed (D12). Under the merge's lock: never a
-    # half-merged journal.
-    - name: snapshot
-      retryStrategy: *retry
-      synchronization:
-        mutexes:
-          - name: uske-journal
-      inputs:
-        artifacts:
-          - {name: listed, path: /tmp/listed.json, mode: 292}  # 0444: uske runs as non-root
-      volumes:
-        - name: results
-          persistentVolumeClaim: {claimName: uske-results}
-      container:
-        image: uske
-        command: [python, -m, uske]
-        args:
-          - snapshot
-          - --listed=/tmp/listed.json
-          - --results=/results
-          - --out=/tmp/snapshot
-          - --expected=/tmp/expected.json
-          - --run={{workflow.name}}
-        workingDir: /app
-        volumeMounts:
-          - {name: results, mountPath: /results}  # written: the mark only
-      outputs:
-        artifacts:
-          - name: snapshot
-            path: /tmp/snapshot
-            s3: {key: "runs/{{workflow.name}}/snapshot.tgz"}
-          - name: expected
-            path: /tmp/expected.json
-            archive: {none: {}}
-            s3: {key: "runs/{{workflow.name}}/expected.json"}
-
     # One child per policy, owned by this screening: deleting it deletes them (D7). The resource
     # step fails with its child.
     - name: policy
       inputs:
-        parameters: [{name: name}, {name: path}, {name: snapshot-lines}, {name: commit}]
+        parameters: [{name: name}, {name: path}, {name: commit}]
       resource:
         action: create
         setOwnerReference: true
@@ -226,46 +196,14 @@ spec:
                 - {name: transit, value: "{{workflow.parameters.transit}}"}
                 - {name: epoch, value: "{{workflow.parameters.epoch}}"}
                 - {name: run, value: "{{workflow.name}}"}
-                - {name: snapshot-lines, value: "{{inputs.parameters.snapshot-lines}}"}
-                - {name: merge, value: "false"}
+                - {name: results, value: "{{workflow.parameters.results}}"}
 
-    # The only writer of the journals: every child's `lines` archives, a policy's in the order its
-    # children were created, appended by the rule of `uske record`; then the snapshot's mark goes.
-    # Replayed by `argo retry`, it appends nothing (D12). A line written to the journal since the
-    # snapshot, by hand, wins: the child's lines on its digest are refused, and the merge fails
-    # and keeps the mark (D12).
-    - name: merge
-      retryStrategy: *retry
-      synchronization:
-        mutexes:
-          - name: uske-journal
-      inputs:
-        artifacts:
-          - name: lines  # <policy>/<created>-<child>.tgz per child that wrote; none at all is fine
-            path: /tmp/out
-            mode: 511  # 0777: uske runs as non-root
-            recurseMode: true
-            optional: true
-            archive: {none: {}}
-            s3: {key: "runs/{{workflow.name}}/out/"}
-      volumes:
-        - name: results
-          persistentVolumeClaim: {claimName: uske-results}
-      container:
-        image: uske
-        command: [sh, -c]
-        args: ["python -m uske merge --results /results --from /tmp/out --pending {{workflow.name}}"]
-        workingDir: /app
-        volumeMounts:
-          - {name: results, mountPath: /results}
-
-    # Fails naming the failed policies, or a failed merge. A policy is done when its child left
+    # Fails naming the failed policies. A policy is done when its child left
     # `runs/<run>/done/<policy>`: a child that failed, erred or was never created left nothing.
     - name: summary
       inputs:
-        parameters: [{name: merge}]
         artifacts:
-          - {name: expected, path: /tmp/expected.json, mode: 292}  # the snapshot's list of names
+          - {name: listed, path: /tmp/listed.json, mode: 292}  # 0444: uske runs as non-root
           - name: done
             path: /tmp/done
             mode: 511  # 0777: uske runs as non-root
@@ -276,35 +214,21 @@ spec:
       script:
         image: uske
         command: [python]
-        env:
-          - {name: MERGE, value: "{{inputs.parameters.merge}}"}
         source: |
-          import json, os, sys
+          import json, sys
           from pathlib import Path
 
           marks = Path("/tmp/done")
           done = {p.name for p in marks.iterdir() if p.is_file()} if marks.is_dir() else set()
-          expected = json.loads(Path("/tmp/expected.json").read_text("utf-8"))
+          expected = [p["name"] for p in json.loads(Path("/tmp/listed.json").read_text("utf-8"))]
           failed = [name for name in expected if name not in done]
-          merge = os.environ["MERGE"]
-          print(json.dumps({"policies": len(expected), "failed": failed, "merge": merge}))
+          print(json.dumps({"policies": len(expected), "failed": failed}))
           if failed:
               print(f"failed policies: {', '.join(failed)}", file=sys.stderr)
-          if merge != "Succeeded":
-              print(f"merge: {merge}", file=sys.stderr)
-          sys.exit(1 if failed or merge != "Succeeded" else 0)
-
-    - name: fail  # no retry
-      inputs:
-        parameters:
-          - name: message
-      container:
-        image: uske
-        command: [sh, -c]
-        args: ["echo '{{inputs.parameters.message}}' >&2; exit 1"]
+          sys.exit(1 if failed else 0)
 ---
-# One policy, judged and placed. Created by `uske-screening` with `merge: "false"`; resubmitted
-# alone with `merge: "true"`, it merges its own lines at the end.
+# One policy, judged and placed. Created by `uske-screening`; resubmitted alone with the same
+# parameters, it writes its lines to its policy's journal like any child.
 apiVersion: argoproj.io/v1alpha1
 kind: WorkflowTemplate
 metadata:
@@ -315,11 +239,12 @@ spec:
   parallelism: 1  # ceiling: steps at a time in a child, so judgements at a time
   artifactRepositoryRef: {configMap: artifact-repositories, key: default-v1}
   # A child's work goes with it, a day after it ends (ttlStrategy). What the parent still reads,
-  # its `lines` archives and its done mark, is kept (`strategy: Never` on those outputs).
+  # its done mark, is kept (`strategy: Never` on that output).
   artifactGC:
     strategy: OnWorkflowDeletion
     serviceAccountName: uske
-  # One writer per policy, across every screening of the namespace.
+  # One writer per policy's journal, across every screening of the namespace: the segments
+  # never refuse a second writer, this lock does.
   synchronization:
     mutexes:
       - name: "policy-{{workflow.parameters.name}}"
@@ -339,22 +264,16 @@ spec:
         value: transit
       - name: epoch
       - name: run  # the parent's name: every line of a screening carries it (SDR-0018)
-      - name: snapshot-lines  # the journal's line count in the parent's snapshot
-        value: "0"
-      - name: merge
-        value: "true"
+      - name: results  # the journals' S3 prefix, the parent's
 
   templates:
     - name: main
       steps:
         - - name: policy
             template: policy
-            continueOn:  # what was decided and placed is merged all the same
+            continueOn:  # the failure is this policy's, named below
               failed: true
               error: true
-        - - name: merge
-            template: merge
-            when: "{{workflow.parameters.merge}} == true"
         - - name: failed
             template: fail
             when: "{{steps.policy.status}} != Succeeded"
@@ -366,9 +285,9 @@ spec:
             when: "{{steps.policy.status}} == Succeeded"
 
     # Every step takes the artifact `work` from the last step that changed it and hands its own on;
-    # `pending` and `resolve` only read it, and hand nothing on. The steps
-    # that write lines also return `lines`, uploaded before the next step starts: a decision is
-    # durable before the placement it allows, and a failed upload fails the step (D9).
+    # `pending` and `resolve` only read it, and hand nothing on. The steps that write lines write
+    # them to the journal under `results` before the next step starts: a decision is in the
+    # journal before the placement it allows, and a refused write fails the step.
     - name: policy
       steps:
         - - name: checkout
@@ -400,7 +319,7 @@ spec:
                 - name: args
                   value: >-
                     pending --policy {{workflow.parameters.path}}
-                    --plan /work/plans/{{workflow.parameters.name}}.json --results /work/results
+                    --plan /work/plans/{{workflow.parameters.name}}.json --results {{workflow.parameters.results}}
               artifacts:
                 - {name: work, from: "{{steps.plan.outputs.artifacts.work}}"}
           - name: resolve
@@ -442,7 +361,8 @@ spec:
               parameters:
                 - name: args
                   value: >-
-                    record --policy {{workflow.parameters.path}} --results /work/results
+                    record --policy {{workflow.parameters.path}} --results {{workflow.parameters.results}}
+                    --since {{workflow.parameters.epoch}} --run "{{workflow.parameters.run}}"
                     --lines /tmp/judged/lines
               artifacts:
                 - {name: work, from: "{{steps.plan.outputs.artifacts.work}}"}
@@ -452,7 +372,7 @@ spec:
               parameters:
                 - name: args
                   value: >-
-                    approve --policy {{workflow.parameters.path}} --results /work/results
+                    approve --policy {{workflow.parameters.path}} --results {{workflow.parameters.results}}
                     --plan /work/plans/{{workflow.parameters.name}}.json
                     --out /work/plans/{{workflow.parameters.name}}.approved.json
                     --transit "{{workflow.parameters.transit}}"
@@ -467,7 +387,8 @@ spec:
               parameters:
                 - name: args
                   value: >-
-                    record --policy {{workflow.parameters.path}} --results /work/results
+                    record --policy {{workflow.parameters.path}} --results {{workflow.parameters.results}}
+                    --since {{workflow.parameters.epoch}} --run "{{workflow.parameters.run}}"
                     --lines /work/approve-lines/{{workflow.parameters.name}}.json
               artifacts:
                 - {name: work, from: "{{steps.approve.outputs.artifacts.work}}"}
@@ -515,7 +436,8 @@ spec:
               parameters:
                 - name: args
                   value: >-
-                    record --policy {{workflow.parameters.path}} --results /work/results
+                    record --policy {{workflow.parameters.path}} --results {{workflow.parameters.results}}
+                    --since {{workflow.parameters.epoch}}
                     --applied /work/applied/{{workflow.parameters.name}}.json
                     --run "{{workflow.parameters.run}}"
               artifacts:
@@ -579,7 +501,7 @@ spec:
                     classify --playbook {{inputs.parameters.playbook}}
                     --ref {{inputs.parameters.ref}} --digest {{inputs.parameters.digest}}
                     --report /tmp/report/report.json
-                    --report-link /results/reports/{{workflow.parameters.name}}/{{inputs.parameters.digest}}/{{workflow.parameters.run}}.html
+                    --report-link reports/{{workflow.parameters.name}}/{{inputs.parameters.digest}}/{{workflow.parameters.run}}.html
                     --regis-exit {{steps.regis.exitCode}}
                     --source-ref "{{inputs.parameters.source-ref}}"
                     --source-digest "{{inputs.parameters.source-digest}}"
@@ -607,7 +529,7 @@ spec:
                 - name: args
                   value: >-
                     pending --policy {{workflow.parameters.path}}
-                    --staged /work/staged/{{workflow.parameters.name}}.json --results /work/results
+                    --staged /work/staged/{{workflow.parameters.name}}.json --results {{workflow.parameters.results}}
               artifacts:
                 - {name: work, from: "{{inputs.artifacts.work}}"}
         - - name: evaluate
@@ -633,7 +555,8 @@ spec:
               parameters:
                 - name: args
                   value: >-
-                    record --policy {{workflow.parameters.path}} --results /work/results
+                    record --policy {{workflow.parameters.path}} --results {{workflow.parameters.results}}
+                    --since {{workflow.parameters.epoch}} --run "{{workflow.parameters.run}}"
                     --lines /tmp/judged/lines
                 - {name: lines, value: staged-lines}
               artifacts:
@@ -644,7 +567,7 @@ spec:
               parameters:
                 - name: args
                   value: >-
-                    approve --policy {{workflow.parameters.path}} --results /work/results
+                    approve --policy {{workflow.parameters.path}} --results {{workflow.parameters.results}}
                     --staged /work/staged/{{workflow.parameters.name}}.json
                     --out /work/staged/{{workflow.parameters.name}}.approved.json
               artifacts:
@@ -667,7 +590,8 @@ spec:
               parameters:
                 - name: args
                   value: >-
-                    record --policy {{workflow.parameters.path}} --results /work/results
+                    record --policy {{workflow.parameters.path}} --results {{workflow.parameters.results}}
+                    --since {{workflow.parameters.epoch}}
                     --promoted /work/staged/{{workflow.parameters.name}}.approved.json
                     --run "{{workflow.parameters.run}}"
               artifacts:
@@ -681,14 +605,6 @@ spec:
         backoff:
           duration: 10s
           factor: "2"
-      inputs:
-        artifacts:
-          - name: snapshot  # absent on a first screening: an empty journal
-            path: /tmp/snapshot
-            mode: 511  # 0777: uske runs as non-root
-            recurseMode: true
-            optional: true
-            s3: {key: "runs/{{workflow.parameters.run}}/snapshot.tgz"}
       volumes:
         - {name: work, emptyDir: {}}  # this pod's only: the work leaves as an artifact
       container:
@@ -704,11 +620,7 @@ spec:
             git remote add origin "https://{{workflow.parameters.repository}}" &&
             git -c http.extraHeader="Authorization: Basic $(printf 'oauth2:%s' "$TOKEN" | base64 | tr -d '\n')"
             fetch -q --depth 1 origin "{{workflow.parameters.commit}}" &&
-            git checkout -q FETCH_HEAD &&
-            mkdir -p /work/results &&
-            if [ -f "/tmp/snapshot/{{workflow.parameters.name}}.jsonl" ]; then
-              cp "/tmp/snapshot/{{workflow.parameters.name}}.jsonl" /work/results/;
-            fi
+            git checkout -q FETCH_HEAD
         env:
           - name: TOKEN
             valueFrom:
@@ -732,13 +644,20 @@ spec:
         command: [sh, -c]
         args: ["python -m uske {{inputs.parameters.args}}"]
         workingDir: /app
+        env: &journal-env  # the journal's prefix: keys from a Secret, the address is no secret
+          - name: AWS_ACCESS_KEY_ID
+            valueFrom: {secretKeyRef: {name: uske-journal, key: accesskey}}
+          - name: AWS_SECRET_ACCESS_KEY
+            valueFrom: {secretKeyRef: {name: uske-journal, key: secretkey}}
+          - name: AWS_ENDPOINT_URL
+            valueFrom: {configMapKeyRef: {name: uske-journal, key: AWS_ENDPOINT_URL}}
+          - name: AWS_DEFAULT_REGION
+            valueFrom: {configMapKeyRef: {name: uske-journal, key: AWS_DEFAULT_REGION}}
       outputs:
         artifacts:
           - *work-out
 
-    # A step that appends to the journal's copy, then exports every line past the snapshot with
-    # the reports they cite. The key is this child's, so its last export holds all its lines, and a
-    # re-created or resubmitted child adds its own archive, after this one by creation time (D9).
+    # A step that appends to the policy's journal: one segment, written before the step ends.
     - name: record
       retryStrategy: *child-retry
       inputs:
@@ -749,22 +668,12 @@ spec:
       container:
         image: uske
         command: [sh, -c]
-        args:
-          - >-
-            python -m uske {{inputs.parameters.args}} &&
-            python -m uske export --policy {{workflow.parameters.path}} --results /work/results
-            --snapshot-lines {{workflow.parameters.snapshot-lines}} --run "{{workflow.parameters.run}}"
-            --out /tmp/lines.tgz >&2
+        args: ["python -m uske {{inputs.parameters.args}}"]
         workingDir: /app
+        env: *journal-env
       outputs:
         artifacts:
           - *work-out
-          - &lines-out
-            name: lines
-            path: /tmp/lines.tgz
-            archive: {none: {}}  # already an archive, read as such by `uske merge`
-            artifactGC: {strategy: Never}  # the parent's merge reads it after this child is gone
-            s3: {key: "runs/{{workflow.parameters.run}}/out/{{workflow.parameters.name}}/{{workflow.creationTimestamp.Y}}{{workflow.creationTimestamp.m}}{{workflow.creationTimestamp.d}}T{{workflow.creationTimestamp.H}}{{workflow.creationTimestamp.M}}{{workflow.creationTimestamp.S}}Z-{{workflow.name}}.tgz"}
 
     # `record` after a fan-out: its lines and reports, read back by prefix as directories. The
     # child's own name in the key keeps a resubmitted child from reading the first one's lines.
@@ -793,21 +702,14 @@ spec:
       container:
         image: uske
         command: [sh, -c]
-        # The reports first: a line never points at a report the export cannot find.
-        args:
-          - >-
-            if [ -d /tmp/judged/reports ]; then
-              mkdir -p /work/results/reports && cp -R /tmp/judged/reports/. /work/results/reports/;
-            fi &&
-            python -m uske {{inputs.parameters.args}} &&
-            python -m uske export --policy {{workflow.parameters.path}} --results /work/results
-            --snapshot-lines {{workflow.parameters.snapshot-lines}} --run "{{workflow.parameters.run}}"
-            --out /tmp/lines.tgz >&2
+        # The reports go first, under `reports/` beside the journals: a line never cites a
+        # report the prefix lacks. One already there (a retried step) is never rewritten.
+        args: ["python -m uske {{inputs.parameters.args}} --reports /tmp/judged/reports"]
         workingDir: /app
+        env: *journal-env
       outputs:
         artifacts:
           - *work-out
-          - *lines-out
 
     - name: classify
       retryStrategy: *child-retry
@@ -826,12 +728,12 @@ spec:
         image: uske
         command: [sh, -c]
         args:
-          # The report outlives the screening: it goes where the line says it lives once merged
-          # (change `rapport-durable-dans-le-journal`), copied before the line is written.
+          # The report outlives the screening: record-judged puts it at the key the line cites,
+          # under `results`, before the line (change `rapport-durable-dans-le-journal`).
           - >-
             set -o pipefail &&
             out=/work/{{inputs.parameters.lines}}/{{workflow.parameters.name}}/{{inputs.parameters.key}}.json &&
-            copy=/work/results/reports/{{workflow.parameters.name}}/{{inputs.parameters.digest}}/{{workflow.parameters.run}}.html &&
+            copy=/work/reports/{{workflow.parameters.name}}/{{inputs.parameters.digest}}/{{workflow.parameters.run}}.html &&
             mkdir -p "$(dirname "$out")" &&
             if [ -f "{{inputs.parameters.html}}" ]; then
               mkdir -p "$(dirname "$copy")" && cp "{{inputs.parameters.html}}" "$copy";
@@ -845,7 +747,7 @@ spec:
             archive: {none: {}}
             s3: {key: "runs/{{workflow.parameters.run}}/policies/{{workflow.parameters.name}}/{{workflow.name}}/{{inputs.parameters.lines}}/{{inputs.parameters.key}}.json"}
           - name: report
-            path: /work/results/reports/{{workflow.parameters.name}}/{{inputs.parameters.digest}}/{{workflow.parameters.run}}.html
+            path: /work/reports/{{workflow.parameters.name}}/{{inputs.parameters.digest}}/{{workflow.parameters.run}}.html
             optional: true
             archive: {none: {}}
             s3: {key: "runs/{{workflow.parameters.run}}/policies/{{workflow.parameters.name}}/{{workflow.name}}/reports/{{workflow.parameters.name}}/{{inputs.parameters.digest}}/{{workflow.parameters.run}}.html"}
@@ -955,33 +857,6 @@ spec:
             path: /work
             s3: {key: "runs/{{workflow.parameters.run}}/policies/{{workflow.parameters.name}}/{{workflow.name}}/placed.tgz"}
 
-    # A child resubmitted alone merges its policy's lines, every child's of the screening, under
-    # the parent merge's lock (D12). The parent's mark is the parent's to clear.
-    - name: merge
-      retryStrategy: *child-retry
-      synchronization:
-        mutexes:
-          - name: uske-journal
-      inputs:
-        artifacts:
-          - name: lines
-            path: "/tmp/out/{{workflow.parameters.name}}"
-            mode: 511  # 0777: uske runs as non-root
-            recurseMode: true
-            optional: true
-            archive: {none: {}}
-            s3: {key: "runs/{{workflow.parameters.run}}/out/{{workflow.parameters.name}}/"}
-      volumes:
-        - name: results
-          persistentVolumeClaim: {claimName: uske-results}
-      container:
-        image: uske
-        command: [sh, -c]
-        args: ["python -m uske merge --results /results --from /tmp/out"]
-        workingDir: /app
-        volumeMounts:
-          - {name: results, mountPath: /results}
-
     - name: fail  # no retry
       inputs:
         parameters:
@@ -1004,6 +879,7 @@ spec:
         command: [sh, -c]
         args: ["python -m uske {{inputs.parameters.args}}"]
         workingDir: /app
+        env: *journal-env
 
     - name: done  # the parent's summary counts this mark; its absence names a failed policy
       retryStrategy: *child-retry
