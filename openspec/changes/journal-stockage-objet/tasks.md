@@ -617,8 +617,8 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
 
 ## 14. Clôture
 
-- [ ] 14.1 `openspec validate journal-stockage-objet --type change --strict`. Attendu :
+- [x] 14.1 `openspec validate journal-stockage-objet --type change --strict`. Attendu :
   `Change 'journal-stockage-objet' is valid`.
-- [ ] 14.2 Signaler au mainteneur que l'amendement à D-22 reste à faire dans `reference`
+- [x] 14.2 Signaler au mainteneur que l'amendement à D-22 reste à faire dans `reference`
   (`arc42/09-decisions.md`), par un change du dossier, avec le change jumeau
   `oci/openspec/changes/journal-stockage-objet`.
