@@ -164,12 +164,12 @@ flowchart LR
 | ID | Partner | What comes into `uske` | What goes out of `uske` |
 |----|---------|------------------------|-------------------------|
 | IF-01 | **Scheduler** | The trigger of a screening | An outcome: success (refusals and inconclusive results included) or technical failure, to replay |
-| IF-02 | **Policy and playbook repository** | The active policies and their track; the playbooks | nothing — read, never written |
+| IF-02 | **Policy and playbook repository** | The active policies and their track; the playbooks; the journal lines written by hand, next to each policy (`<policy>.journal.jsonl`) | nothing — read, never written |
 | IF-03 | **Placer** (`knock`) | Its plan; what it held in transit; what it placed | The plan minus the withheld operations (refused or inconclusive); the list to promote |
 | IF-04 | **Judge** (`regis`) | A verdict and its report, per digest | A digest and the playbook that the track calls for |
 | IF-05 | **Registry** | What is in it | nothing — read, never written; `uske` neither places anything in it nor removes anything from it |
 | IF-06 | **Vulnerability tracker** | What it already tracks | The inventories signed by the placer; the removal of what has left the registry |
-| IF-07 | **Platform owner** | The replay of a screening; a reopening line appended to the journal | The timeline of an image's decisions |
+| IF-07 | **Platform owner** | The replay of a screening; a reopening line, through the policy repository | The timeline of an image's decisions |
 | IF-08 | **Application team, auditor** | An image, or a state and a period | The decisions, the playbook and the reason for each one — read-only |
 | IF-09 | **Usage oracle** — the command that the in-house retention already runs | The last time an image was used, or nothing | Only the images suspected of bypass, one by one |
 
@@ -200,13 +200,13 @@ exit codes (`SDR-0021`). `uske` speaks HTTP only to the two APIs it knows by nam
 | ID | Channel | Format | Authentication |
 |----|---------|--------|----------------|
 | IF-01 | Argo Workflows: a `CronWorkflow` chains the `uske` subcommands ([`deploy/base`](../../deploy/base)) | Command-line arguments, JSON on standard output; exit code 0 (business outcome) or 1 (technical failure, which Argo replays) | The `CronWorkflow` service account |
-| IF-02 | `git`: the repository is checked out at each screening, in the `checkout` step | YAML (policies, playbooks) | The repository's own; named by the overlay's `repository` parameter |
+| IF-02 | `git`: the repository is checked out at each screening, in the `checkout` step | YAML (policies, playbooks); JSON Lines (the hand-written lines, which the `import` step pours into the journal) | The repository's own; named by the overlay's `repository` parameter |
 | IF-03 | Separate Argo steps, `knock` image: `reconcile --plan-out`, `--apply-plan`, `--stage-to`, `promote`; files on `/work` | JSON (plan, audit) | `knock`'s registry credentials (`KNOCK_REGISTRIES`) |
 | IF-04 | Separate Argo step, `regis` image: `regis analyze`; its exit code is passed to `uske classify` (`--regis-exit`) | JSON (report), on `/work` | `regis`'s registry credentials, on the destination host |
 | IF-05 | HTTP, Harbor API `/api/v2.0` (`uske census`) | JSON | Basic: `HARBOR_URL`, `HARBOR_USER`, `HARBOR_PASSWORD` |
 | IF-06 | HTTP, Dependency-Track API `/api` (`uske dt-plan`, `dt-publish`, `dt-retire`) | JSON; CycloneDX inventories | API key: `DT_URL`, `DT_API_KEY` |
-| IF-07 | `kubectl`: a throwaway pod that mounts the `uske-results` volume (README, *Why was an image not placed?*) | A JSON line appended to the journal; Markdown output from `uske decisions` | The person's Kubernetes permissions on the namespace |
-| IF-08 | The same pod, with the volume mounted read-only | Markdown (Mermaid timeline and table) | Same |
+| IF-07 | A merge request on the policy repository, for a hand-written line; `uske decisions` in a throwaway pod or on a workstation, with the journal's S3 credentials (`docs/how-to/operate.md`, *Why was an image not placed?*) | A JSON line in `<policy>.journal.jsonl`; Markdown output from `uske decisions` | The repository's review for a line; for a read, the Secret `uske-journal` and the person's Kubernetes permissions on the namespace |
+| IF-08 | The same `uske decisions` command | Markdown (Mermaid timeline and table) | Same, read only |
 | IF-09 | Child process of `uske census`: the command named by `KNOCK_USAGE_ORACLE_CMD` | JSON on standard input; `{"last_seen": …}` on output, exit code 0 to answer | The command's own |
 
 # Solution Strategy
@@ -228,7 +228,7 @@ nothing; it is `inconclusive` — not refused, judged again at the next screenin
 | Language | Python ≥ 3.12 | One of the three that the method recommends; the one used by `regis` and `knock`, so one toolchain for all three repositories | [`SDR-0004`](../adr/SDR-0004-languages.md) |
 | Chaining | Argo Workflows: one `CronWorkflow`, a parent Workflow that creates one child Workflow per policy, one subcommand per step; outside the cluster, the `uske screen` verb | Replay, retries and the trace of each step come from the tool, not from `uske`; a policy replays alone; a workstation or a CI judges without copying the steps | the scheduler: **no ADR** — `DEBT-07`; the fan-out and the verb: [`SDR-0021`](../adr/SDR-0021-screen-et-repartition.md) |
 | Integration | `regis` and `knock` at their own workflow steps, through files; in `uske screen` only, started by `uske` by their command line, which a prefix can move (`USKE_REGIS_CMD`, `USKE_KNOCK_CMD`); Harbor and Dependency-Track over HTTP, with the standard library | Share neither code nor image with the chained tools; a single runtime dependency (`pyyaml`) | *Architecture Constraints*; `SDR-0021` |
-| Persistence | One JSON Lines file per policy, append-only, on a volume that only the merge writes | A file can be read, copied and contested without a server; append-only can be checked in its history | [`SDR-0016`](../adr/SDR-0016-journal-et-transit.md), [`SDR-0018`](../adr/SDR-0018-journal-run.md); the storage itself: **no ADR** — `DEBT-08` |
+| Persistence | In the cluster, immutable JSON Lines segments under a prefix of a versioned S3 bucket, one segment per write, written by each child for its own policy; the hand-written lines enter through the policy repository. Off the cluster, one JSON Lines file per policy | A segment is never rewritten, and the bucket's version history shows any overwrite or deletion; the journal is still read, copied and contested without a server of its own | [`SDR-0016`](../adr/SDR-0016-journal-et-transit.md), [`SDR-0018`](../adr/SDR-0018-journal-run.md); the storage in the cluster: `SDR-0025`; off the cluster: [`SDR-0023`](../adr/SDR-0023-workflow-github.md) |
 | Code structure | Hexagonal: the domain without input/output | An agent changes and tests a rule without a running environment | [`SDR-0003`](../adr/SDR-0003-architecture.md) — not met, `DEBT-01` |
 | Validation | `pydantic` at the boundaries, JSON Schema for files | A missing field becomes a named error, not a silent default | [`SDR-0005`](../adr/SDR-0005-validation.md) — not met, `DEBT-02` |
 
@@ -264,20 +264,18 @@ flowchart TD
   WC["Child Workflow<br><code>uske-policy</code>"]
   Sc["Screen<br><code>screen.py</code>"]
   S["Subcommands<br><code>cli.py</code>"]
-  M["Merge<br><code>merge.py</code>"]
   P["Gate<br><code>gate.py</code>"]:::pure
   I["Outcomes<br><code>outcomes.py</code>"]:::pure
   Pol["Policies<br><code>policies.py</code>, <code>playbooks.py</code>"]
-  J["Journal<br><code>results.py</code>, <code>decisions.py</code>"]
+  J["Journal<br><code>results.py</code>, <code>journal.py</code>, <code>decisions.py</code>"]
   R["Census<br><code>census.py</code>"]
   Sy["Tracker sync<br><code>dtsync.py</code>"]
   WP -->|"one per policy"| WC
   WP -->|"command line"| S
   WC -->|"command line"| S
-  S --> P & I & Pol & J & R & Sy & M
+  S --> P & I & Pol & J & R & Sy
   S -.->|"deferred import"| Sc
   Sc --> S & P & Pol & J
-  M --> Pol & J
   P --> I & Pol & J
   J --> I
   Sy --> Pol
@@ -289,28 +287,27 @@ leave the Workflows.
 
 | Block | Responsibility | Source | Depends on | Interfaces | Input/output |
 |-------|----------------|--------|------------|------------|--------------|
-| **Parent Workflow** | Fix what a screening shares — the repository commit, the epoch, the `run` —, list the policies, publish a snapshot of the journals, create one child Workflow per policy and wait for it, then run the merge and name the failed policies | `deploy/base/workflowtemplate.yaml`, `uske-screening` | Child Workflow; the `list` and `merge` subcommands, through their command line | IF-01, IF-02 | yes — the only one that mounts the journal, for its snapshot and its merge |
-| **Child Workflow** | Chain the steps of one policy: run `knock`, `regis` and the `uske` subcommands, each in its own image, and pass them its work as artifacts, on a copy of its policy's journal; upload its new lines as an artifact before any placement | `deploy/base/workflowtemplate.yaml`, `uske-policy` | the subcommands, through their command line | IF-01, IF-02, IF-03, IF-04 | yes — that is its purpose |
+| **Parent Workflow** | Fix what a screening shares — the repository commit, the epoch, the `run` —, import the hand-written lines into the journals, list the policies, create one child Workflow per policy and wait for it, then name the failed policies | `deploy/base/workflowtemplate.yaml`, `uske-screening` | Child Workflow; the `import` and `list` subcommands, through their command line | IF-01, IF-02 | yes |
+| **Child Workflow** | Chain the steps of one policy: run `knock`, `regis` and the `uske` subcommands, each in its own image, and pass them its work as artifacts; write its policy's journal under the S3 prefix before each placement | `deploy/base/workflowtemplate.yaml`, `uske-policy` | the subcommands, through their command line | IF-01, IF-02, IF-03, IF-04 | yes — that is its purpose |
 | **Screen** | Run a whole screening outside the cluster, in the child's order: start `regis` and `knock` by their command line, read their files and exit codes, write the journal before each placement, run the `USKE_AFTER_RECORD` hook | `uske/screen.py` | Subcommands (their decision functions), Gate, Policies, Journal | IF-03, IF-04 | yes |
 | **Subcommands** | One subcommand per step: read the files and the environment, call the block that decides, write JSON, and turn the outcome into an exit code (0 business, 1 technical) | `uske/cli.py` | all the blocks below; Screen, for the `screen` verb only | IF-01, IF-07, IF-08 | yes |
-| **Merge** | Write the archive of a child's new lines (`export`); append these archives to the journal by the usual rule, and copy their reports without overwriting (`merge`); refuse a name or an archive member that would leave its directory | `uske/merge.py` | Policies, Journal | — | yes |
 | **Outcomes** | Reduce a judge report to one of the four outcomes, failing closed | `uske/outcomes.py` | — | IF-04, through the report that the subcommands pass to it | **no** |
 | **Gate** | Return the plan minus the withheld operations, refused or inconclusive; count the attempts of a rebuild and close a refused source | `uske/gate.py` | Outcomes, Policies, Journal (the latest states, already read) | IF-03, through the plan that the subcommands pass to it | **no** |
 | **Policies** | Read the policies; find a track's playbook by its file name, and refuse a playbooks directory `uske` could not classify | `uske/policies.py`, `uske/playbooks.py` | — | IF-02 | read-only |
-| **Journal** | Write one line per decision, append-only and forward-only; read the journal back for a person | `uske/results.py`, `uske/decisions.py` | Outcomes | IF-07, IF-08 | yes |
+| **Journal** | Write one line per decision, append-only and forward-only, to a directory or to immutable segments under an S3 prefix; refuse a line that another run wrote over since this one started; read the journal back for a person | `uske/results.py`, `uske/journal.py`, `uske/decisions.py` | Outcomes | IF-07, IF-08 | yes |
 | **Census** | Count the bypass: what is in the registry, minus what went through the gate, then ask for the usage of the suspects only | `uske/census.py` | — | IF-05, IF-09 | yes |
 | **Tracker sync** | Send the signed inventories to the vulnerability tracker, after verifying their signature; remove what has left the registry | `uske/dtsync.py` | Policies | IF-06 | yes |
 
 **One circular dependency, deferred.** *Screen* reuses the decision functions of the
 *Subcommands*, and the `screen` subcommand imports it in its body, when called: that is what
 guarantees that a local screening decides as the steps do. No other: *Outcomes*, *Policies* and
-*Census* import nothing from `uske`; the *Journal* depends only on *Outcomes*, the *Merge* on two
-blocks that do not depend on it, and the *Gate* on three. *Outcomes* is a separate block for this
+*Census* import nothing from `uske`; the *Journal* depends only on *Outcomes*, and the *Gate* on
+three. *Outcomes* is a separate block for this
 reason: placed with the *Gate*, it created a cycle — the *Gate* reads the *Journal*, and the
 *Journal* writes outcomes.
 
 **The Journal belongs to `uske`, and it is the only block that keeps state** from one screening to
-the next; in the cluster, only the *Merge* writes it. Everything else is recomputed: *Outcomes* and the *Gate* from a report and a plan, the
+the next; in the cluster, each child writes its own policy's journal. Everything else is recomputed: *Outcomes* and the *Gate* from a report and a plan, the
 Census and the Tracker sync from the registry itself.
 
 **What the table says about `DEBT-01`.** The *Input/output* column traces the boundary that the
@@ -367,19 +364,19 @@ sequenceDiagram
 
 
 1. The scheduler starts a screening (IF-01); the *Parent Workflow* checks out the policy
-   repository (`checkout`, IF-02), then `list` extracts the active policies from it, and the
-   snapshot copies their journals to the artifact repository.
-2. For each policy, a *Child Workflow* (one lock per policy) on a copy of its journal: `prepare`,
+   repository (`checkout`, IF-02), `import` pours the hand-written lines into the *Journal*, then
+   `list` extracts the active policies from the repository.
+2. For each policy, a *Child Workflow* (one lock per policy): `prepare`,
    then the placer writes its plan without placing anything (`plan`, IF-03).
 3. `pending` removes from the plan what the *Journal* has already decided; `resolve` asks the
    *Policies* for the playbook that the track calls for.
 4. For each digest still due, the judge analyses it (`regis`, IF-04); *Outcomes* reduces its report
    to an outcome, and `classify` writes the line for it on `/work`.
-5. `record` appends these lines to the *Journal*; `approve` asks the *Gate* for the plan minus the
-   withheld operations, refused or inconclusive; the child uploads its new lines, then the
-   placer applies only that (`place`, IF-03).
-6. `record-applied` records what was placed. Once every child has ended, the parent's `merge`
-   appends their lines to the *Journal* on the volume. The screening ends in success.
+5. `record` appends these lines to the *Journal*, one new segment, unless a line another run
+   wrote since the screening started wins on the same digest: then the step fails, and nothing is
+   placed. `approve` asks the *Gate* for the plan minus the withheld operations, refused or
+   inconclusive, then the placer applies only that (`place`, IF-03).
+6. `record-applied` records what was placed. The screening ends in success.
 
 ## R-2 — A source to remediate, and the second gate
 
@@ -457,13 +454,12 @@ The scenario that demonstrates the **Operability** goal.
 The scenario that demonstrates the **Contestability** goal.
 
 1. A team or an auditor asks for the decision on an image (IF-08).
-2. The platform owner runs `uske decisions` in a throwaway pod that mounts the journal volume
-   read-only (README, *Why was an image not placed?*).
+2. The platform owner runs `uske decisions` with the journal's S3 credentials, in a throwaway pod
+   or on a workstation (`docs/how-to/operate.md`, *Why was an image not placed?*).
 3. The *Journal* reads back all the lines for the image, in file order, and returns a timeline and
    a table: date, state, playbook, reason, screening, report.
-4. A short reference gets the full references as suggestions; the volume is `ReadWriteOnce`: while
-   a screening's snapshot or merge runs on another node, the read waits. Lines decided since the
-   last merge are not there yet (RISK-05).
+4. A short reference gets the full references as suggestions. A decision is there as soon as its
+   `record` step has ended, before the placement it allows.
 
 # Deployment View
 
@@ -488,20 +484,19 @@ flowchart LR
     gd["Workflow <code>grype-db</code><br>regis image"]
     wt["Parent Workflow<br><code>uske-screening</code>"]
     wc["Child Workflows<br><code>uske-policy</code>, one per policy"]
-    pp["Parent pods<br>checkout, list, snapshot, merge, summary"]
+    pp["Parent pods<br>checkout, import, list, summary"]
     pods["Child step pods<br>uske, regis, knock, git images"]
     work[("<code>work</code> 1 Gi RWO<br>the parent's checkout and list")]
-    res[("<code>uske-results</code> 5 Gi RWO<br>journal, reports")]
-    sec["Secrets<br><code>uske-repository</code>, <code>uske-harbor</code>,<br><code>uske-knock</code>, <code>uske-dt</code>"]
+    sec["Secrets<br><code>uske-repository</code>, <code>uske-harbor</code>,<br><code>uske-knock</code>, <code>uske-dt</code>, <code>uske-journal</code>"]
     c1 --> wt --> pp
     wt -->|"creates, Role <code>uske-children</code>"| wc --> pods
     c2 --> pods
     c3 --> gd
     pp --- work
-    pp ---|"snapshot (read), merge"| res
     sec -.->|"environment"| pods
   end
   pp & pods <-->|"artifacts"| art[("Artifact repository<br>S3")]
+  pp & pods <-->|"journal segments, reports"| res[("Journal<br>prefix of a versioned S3 bucket")]
   gd -->|"<code>grype-db/current.tar.zst</code>, <code>current.json</code>"| art
   gd -->|"HTTPS"| anchore["Anchore<br>grype database"]
   pods -->|"HTTPS"| git[("Policy repository")]
@@ -512,20 +507,20 @@ flowchart LR
 | Element | What it carries | Setting that matters |
 |---------|-----------------|----------------------|
 | `CronWorkflow` `uske` | One screening every 5 minutes | `concurrencyPolicy: Forbid`: never two screenings at once |
-| `WorkflowTemplate` `uske-screening` (parent) | The commit, the epoch and the `run` of a screening; the snapshot of the journals; one child Workflow per policy, created by a `resource` template that owns it; the merge; the summary | `parallelism: 1`, the ceiling of policies at a time, which the overlay sets with a kustomize patch; a failed child does not stop the others |
-| `WorkflowTemplate` `uske-policy` (child) | The steps of R-1 to R-4, for one policy; resubmitted alone with `merge=true`, it merges its own lines | `parallelism: 1`, the ceiling of judgements at a time, set the same way; one lock per policy, across all the screenings of the namespace; two retries per container step; deleted a day after it ends (`ttlStrategy`), pods deleted on success (`podGC`) |
+| `WorkflowTemplate` `uske-screening` (parent) | The commit, the epoch and the `run` of a screening; the import of the hand-written lines; one child Workflow per policy, created by a `resource` template that owns it; the summary | `parallelism: 1`, the ceiling of policies at a time, which the overlay sets with a kustomize patch; a failed child does not stop the others |
+| `WorkflowTemplate` `uske-policy` (child) | The steps of R-1 to R-4, for one policy, which write its journal directly | `parallelism: 1`, the ceiling of judgements at a time, set the same way; one lock per policy, across all the screenings of the namespace; two retries per container step; deleted a day after it ends (`ttlStrategy`), pods deleted on success (`podGC`) |
 | `WorkflowTemplate` and `CronWorkflow` `grype-db` | The `grype` vulnerability database, refreshed in the `regis` image: compare Anchore's latest build with the pointer, and only if newer import it, pack it and upload it | Every 6 hours, `concurrencyPolicy: Forbid`; a run with nothing new ends in about 15 seconds; a failed run uploads nothing; suspended on the bench |
 | `CronWorkflow` for `dt-sync` | The tracker sync (IF-06) | Every 15 minutes |
-| Volume `work`, 1 Gi, `ReadWriteOnce` | The checked-out repository and the list of policies, for the parent only | Created and destroyed with each screening; no child mounts it |
-| Artifact repository | The database `grype-db/current.tar.zst` (about 530 MB) and its pointer `grype-db/current.json`, outside `runs/` and kept by artifact GC; read by each `regis-analyze` step, which refuses a database built more than 48 hours ago. A child's work from step to step (`work`), the snapshot of the journals, each child's new lines as an archive of its own (`runs/<run>/out/<policy>/<created>-<child>.tgz`), and its success mark (`runs/<run>/done/<policy>`) | Provided by the overlay: configmap `artifact-repositories`, key `default-v1`; unreachable, nothing is placed. A child's work goes with it (`artifactGC`); the lines and the marks stay: a lifecycle rule on the bucket's `runs/` expires them |
-| Volume `uske-results`, 5 Gi, `ReadWriteOnce` | The journal, one file per policy, and one report per decision | Outlives the screenings; mounted by the snapshot, which writes only its mark `.pending-merge/<run>` there, and by the merge, the only one to write the journal and which clears the mark, both under the `uske-journal` lock; one namespace per volume, since the locks are namespace resources |
+| Volume `work`, 1 Gi, `ReadWriteOnce` | The checked-out repository and the list of policies, for the parent only; the only volume | Created and destroyed with each screening; no child mounts it |
+| Artifact repository | The database `grype-db/current.tar.zst` (about 530 MB) and its pointer `grype-db/current.json`, outside `runs/` and kept by artifact GC; read by each `regis-analyze` step, which refuses a database built more than 48 hours ago. A child's work from step to step (`work`), and its success mark (`runs/<run>/done/<policy>`) | Provided by the overlay: configmap `artifact-repositories`, key `default-v1`; unreachable, nothing is placed. A child's work goes with it (`artifactGC`); the marks stay: a lifecycle rule on the bucket's `runs/` expires them |
+| Journal prefix, the `results` parameter (`s3://<bucket>/<prefix>`) | The journal, one series of immutable segments per policy (`<prefix>/<policy>/<UTC timestamp>-<run>-<random>.jsonl`), and the reports the lines cite (`<prefix>/reports/<policy>/<digest>/`) | Outlives the screenings. Each write adds a segment under `If-None-Match: *`; nothing is rewritten or deleted. Versioning must be `Enabled`, or `uske` refuses to write. One writer per journal: the child's lock and `Forbid`; one namespace per prefix, since the locks are namespace resources |
 | Service account `uske` | The screening pods | Two permissions: report step outputs and artifact GC tasks to Argo (`uske-executor`); create, read and watch `Workflow`s, and update their finalizers, which `blockOwnerDeletion` requires on OpenShift (`uske-children`) |
-| Secrets | `uske-repository` (repository token), `uske-harbor` (registry credentials), `uske-knock` (the placer's credentials and signing key), `uske-dt` (Dependency-Track) | Read through the environment of only the containers that need them; none is a workflow parameter |
+| Secrets | `uske-repository` (repository token), `uske-harbor` (registry credentials), `uske-knock` (the placer's credentials and signing key), `uske-dt` (Dependency-Track), `uske-journal` (the journal's S3 keys, with the ConfigMap `uske-journal` for its endpoint and region) | Read through the environment of only the containers that need them; none is a workflow parameter |
 
 **Block mapping.** The *Parent Workflow* is `uske-screening` and its two `CronWorkflow`s; the
 *Child Workflow* is `uske-policy`. The *Subcommands*, *Outcomes*, the *Gate*, the *Policies*, the
-*Journal*, the *Merge* and the *Tracker sync* run in the `uske` image, one pod per step; the
-*Journal* writes to `uske-results` only in the merge pod. *Screen* runs in no workflow: it is the
+*Journal* and the *Tracker sync* run in the `uske` image, one pod per step; the *Journal* writes
+to the S3 prefix from the parent's `import` and each child's `record` and `approve` steps. *Screen* runs in no workflow: it is the
 verb of the workstation and the CI. The *Census* is in the same image but **is scheduled by no workflow**: it is run by hand. `regis` and `knock` run in their
 own images, pinned by digest in the overlay. The `grype-db` Workflow also runs in the `regis` image,
 so the database is built by the same `grype` version as its readers; no volume is shared.
@@ -535,10 +530,8 @@ reached through the URLs that the overlay gives; encryption is their concern. Th
 cloned over HTTPS.
 
 **What serves Operability here**: step retries, the ban on two simultaneous screenings, fresh work
-for each child — a replay never finds the state of another one —, and a merge that replays without
-doubling anything: `argo retry` on the parent, which also re-creates its failed children, or a
-child resubmitted alone with `merge=true`. While a merge is pending, the next screening fails and
-names the run to replay.
+for each child — a replay never finds the state of another one —, and a journal that a replay
+writes to without doubling anything: a retried `record` or `import` writes no line twice.
 
 ## Infrastructure Level 1 — GitHub Actions runner
 
@@ -583,7 +576,7 @@ flowchart LR
 
 **Block mapping.** *Screen* runs in the `screen` job, and through it the *Subcommands*, *Outcomes*,
 the *Gate*, the *Policies* and the *Journal*, in one process installed from the tag of the called
-workflow. There is no *Parent Workflow*, *Child Workflow* or *Merge*: the caller's job is the unit,
+workflow. There is no *Parent Workflow* or *Child Workflow*: the caller's job is the unit,
 one per policy, and the journal is pushed from the job itself. The *Tracker sync* and the *Census*
 do not run here.
 
@@ -654,12 +647,12 @@ file (`playbooks.py`), and what the playbook decides is read from it, its tier `
 - **Secrets** arrive through the environment, from Kubernetes `Secret`s, and are never workflow
   parameters: they do not show in the Argo interface.
 - **Least privilege**: the service account can only report step outputs and artifact GC tasks,
-  and create and watch the child Workflows (*Deployment View*). The journal is read through a
-  volume mounted read-only.
+  and create and watch the child Workflows (*Deployment View*). The journal's S3 keys reach only
+  the steps that read or write it.
 - **Nothing is taken on trust**: the *Tracker sync* verifies the placer's CycloneDX attestation,
   with its public key, before sending an inventory.
 - **What `uske` does not protect**: the transit, which the registry must close to consumers
-  (RISK-04), and the journal against a direct write to its volume (RISK-01).
+  (RISK-04), and the journal against whoever administers its bucket (RISK-01).
 
 # Architecture Decisions
 
@@ -754,7 +747,7 @@ Thinness, in the name of Safety. The ranking of the goals settles it — that is
 | QS-01 | The judge fails, or returns a report that is empty, unreadable or has no known tier | degraded | The outcome is `inconclusive`; no operation is returned to the placer for this digest | **0** operations returned, across the six cases of the test | yes — `test_fail_closed` |
 | QS-02 | A remediated image is refused at the second gate | normal | The source is closed and is no longer remediated | **0** remediation orders for this source in the following screenings | yes — `test_a_refused_rebuild_closes_its_source` |
 | QS-03 | A team contests a refusal that is three weeks old | normal | Date, state, playbook and reason found with `uske decisions` | **1 minute** at most, from question to answer | **not measured** — no real journal is three weeks old (RISK-02) |
-| QS-04 | Two successive copies of a journal file are compared | normal | The older one is a prefix of the newer one | **0** modified or deleted lines | partly — `test_append_only_and_repeat_suppressed` covers `uske`; nothing protects the volume itself (RISK-01) |
+| QS-04 | Two successive copies of a journal file are compared | normal | The older one is a prefix of the newer one | **0** modified or deleted lines | partly — `test_append_only_and_repeat_suppressed` covers `uske`; in the cluster, the bucket's version history shows an overwrite or a deletion, but a bucket administrator can delete versions (RISK-01) |
 | QS-05 | A first gate is replayed after a source was closed | degraded | The source stays closed | **0** lines that reopen it | yes — `test_replaying_the_first_gate_does_not_reopen_a_closed_source` |
 | QS-06 | The placer fails while applying the approved plan | degraded | What was placed is recorded; the rest is approved again at the next screening, without judging it again | **0** lines lost, **0** calls to the judge for an operation already approved; **one** person restarts | yes — `test_failed_placement_is_approved_again_without_regis` |
 | QS-07 | The judge or the placer is removed from the repository | normal | `uske` has nothing left to decide | **0** judging rules in `uske/`; the only business table is `playbooks.py` | yes, by review — no test checks it |
@@ -768,14 +761,14 @@ Thinness, in the name of Safety. The ranking of the goals settles it — that is
 
 | ID | Priority | Risk | Probability × impact | What reduces it |
 |----|----------|------|----------------------|-----------------|
-| RISK-01 | **high** | The journal lives on a volume, without history: a direct write to the volume rewrites a line, and nothing sees it. The Contestability goal promises "no modified line" with no way to prove it outside `uske`. | possible × severe | In the cluster, nothing yet: a dated copy of the journal outside the volume would make QS-04 verifiable; the storage is still to be decided (`DEBT-08`). On the GitHub Actions runner, the journal is a branch of the policy repository, and its history makes "no modified line" checkable — at one repository's scale, and only as far as the branch is not force-pushed (change `github-action`) |
+| RISK-01 | medium | In the cluster, the journal is a series of immutable segments in a versioned bucket (`SDR-0025`): an overwrite or a deletion by anyone other than `uske` leaves a version, and QS-04 can be checked outside `uske`. What remains: whoever administers the bucket can delete versions, and nothing sees it. On the kind bench, the journal's keys are the artifact repository's, since RustFS grants no right by prefix: whoever holds the artifact keys can write the journal. | low × severe | `uske` refuses to write to a bucket whose versioning is not `Enabled`. Object Lock on the journal's bucket would close the risk. In production, give the journal keys of its own, restricted to its prefix. On the GitHub Actions runner, the journal is a branch of the policy repository, and its history makes "no modified line" checkable — at one repository's scale, and only as far as the branch is not force-pushed (change `github-action`) |
 | RISK-04 | **high** | A transit that consumers can pull from exposes a rebuilt image **before** it is judged. `knock` only refuses a transit that is also a destination. | possible × severe | The registry closes the transit to consumers (README, *Rebuilds and repairs*); `uske` does not check it |
 | RISK-08 | medium | On the GitHub Actions runner, without the `registry-token` secret, the registry credential is `GITHUB_TOKEN`, which can also write to the calling repository; it reaches `regis` and `knock` through their `config.json`, so a compromised tool in either container could write to the repository. | low × severe | Accepted for the demonstration (Tristan, 2026-10-17); the guide asks for a packages-only token beyond it, and the journal's git token never reaches a container |
 | RISK-09 | medium | On the GitHub Actions runner, keyless promotion accepts a signature from **any** repository that calls `extra-screen.yml`: the certificate names the called workflow, not the caller. Abusing it also needs write access to the caller's transit. | low × severe | Accepted (Tristan, 2026-10-17). A change in `knock` that checks the certificate's workflow repository closes it; until then, a `cosign-key` signs instead |
 | RISK-11 | medium | The workflow's key-signing mode (`cosign-key`) has only been checked by tests of the workflow's text, never by a run: the keyless mode is the one the GitHub bench proves. | possible × medium | *Closed* 2026-10-17 (change `screen-workflow-followups`): a bench run with `signer: key` and a throwaway key (run 39026824035) rebuilt, judged and promoted an image; the promotion verified the key signature, and the signature, the transform attestation and the SBOM on the destination carry a public key, no certificate and no Rekor entry |
 | RISK-02 | medium | `uske` is not deployed anywhere: QS-03 has never been measured, and the 5-minute rhythm has not been tested against a real registry. | certain × medium | The first production overlay, then a measurement of QS-03 on a real refusal |
 | RISK-03 | medium | With a `knock` older than 0.13.0, nothing is remediated, and nothing says why. | low × medium | The overlay pins `knock` by digest; the bench runs 0.18.0 |
-| RISK-05 | low | The journal volume is `ReadWriteOnce`: a reading pod waits for the end of the snapshot or the merge of a screening that runs on another node — the only pods that mount it. Between a placement and the merge, the journal on the volume lags behind what was placed. | likely × low | Wait; the decision is already durable in the artifact repository before its placement, and a failed merge fails the parent and replays (`argo retry`). The snapshot leaves the mark `.pending-merge/<run>`, which only a successful merge clears: while it stays, the next screening fails at its snapshot, naming the run, and never judges on a lagging journal (`Forbid` alone is not enough: a failed parent is finished, and the `CronWorkflow` starts the next one). The storage no longer needs to be shared: no child mounts the volume, whatever the ceilings. A line written by hand during that lag escapes the child, which may place the image that the line quarantines: the merge then refuses the child's lines on that digest, names them, fails and keeps the mark — the conflict is visible (fail-visible), the placement is not undone |
+| RISK-05 | low | The journal volume is `ReadWriteOnce`: a reading pod waits for the end of the snapshot or the merge of a screening that runs on another node — the only pods that mount it. Between a placement and the merge, the journal on the volume lags behind what was placed. | likely × low | *Closed* (change `journal-stockage-objet`, `SDR-0025`): no volume holds the journal, and nothing lags behind a placement: each child writes its journal before the placement it allows, and a line written by hand or by another run since the screening started wins over the child's, which stops before any placement (*Runtime View* R-1) |
 | RISK-06 | low | On the bench, `buildkitd` listens in cleartext on the cluster network. | certain × low, on the bench only | Outside the bench: mTLS or a `NetworkPolicy` |
 | RISK-13 | medium | On the GitHub Actions runner, re-running the `screen` job deletes the reports artifact of its earlier attempt, whatever its name (probe of 2026-10-17). Journal lines pushed by that attempt keep citing reports that are gone; they still carry state, playbook and reason. | possible × medium | Do not re-run a job that judged: start a new run. Reports kept outside the run artifact would close it (follow-up of change `screen-workflow-followups`) |
 | RISK-12 | low | On the GitHub Actions runner, `uv tool install git+…` does not read `uv.lock`: the workflow resolves `uske`'s dependencies at install time. There is one, PyYAML (`>=6.0.2`), with no dependencies of its own. | low × medium | Accepted (change `screen-workflow-followups`, 2026-10-17): pinning it would mean exporting `uv.lock` on the caller's runner for a single package. Revisit when `uske` gains a second dependency |
@@ -797,13 +790,13 @@ The others come from a review.
 | DEBT-05 | Nothing produces a release: deliveries cannot be deduced from any commit | — the pipeline | [`SDR-0011`](../adr/SDR-0011-delivery.md) | *Closed* 2026-10-16. The release tool installed — it depends on DEBT-03 |
 | DEBT-06 | Nobody runs the ADR schema: a decision left empty or undecided gets through without anything saying so | — the pipeline | review of 2026-09-20 | The check added to the `lint` target of the `Makefile`, or declared manual in an ADR that supersedes [`SDR-0017`](../adr/SDR-0017-socle-commun.md) |
 | DEBT-07 | Argo Workflows chains the steps, and nothing says why: it is what makes a replay possible, and leaving it would rewrite all of `deploy/` | *Parent Workflow*, *Child Workflow* | review of 2026-10-17, while writing *Solution Strategy* | An ADR that decides the scheduler, rejected options included |
-| DEBT-08 | The journal is one JSON Lines file per policy on a volume, and nothing says why: `SDR-0016` sets its vocabulary, not its storage; the Contestability goal rests on this storage (RISK-01) | *Journal* | review of 2026-10-17, while writing *Solution Strategy* | An ADR that decides the journal storage, rejected options included. On the GitHub Actions runner, a branch of the policy repository holds it, proven by the bench (change `github-action`); [`SDR-0023`](../adr/SDR-0023-workflow-github.md) decides it for that environment only |
+| DEBT-08 | The journal is one JSON Lines file per policy on a volume, and nothing says why: `SDR-0016` sets its vocabulary, not its storage; the Contestability goal rests on this storage (RISK-01) | *Journal* | review of 2026-10-17, while writing *Solution Strategy* | *Closed* by `SDR-0025`: in the cluster, immutable segments under a prefix of a versioned S3 bucket, rejected options included. (Original criterion: an ADR that decides the journal storage, rejected options included.) On the GitHub Actions runner, a branch of the policy repository holds it, proven by the bench (change `github-action`); [`SDR-0023`](../adr/SDR-0023-workflow-github.md) decides it for that environment only |
 | DEBT-09 | `README.md` is English-first, against the French-by-default rule | — the documentation | [`SDR-0002`](../adr/SDR-0002-localization.md) | *Closed* 2026-10-17 by [`SDR-0020`](../adr/SDR-0020-readme-en-anglais.md) for the README, then [`SDR-0022`](../adr/SDR-0022-documentation-en-anglais.md) for all documentation: it is in English; ADRs, discovery, OpenSpec artefacts and commit messages stay in French. (Original criterion: the README rewritten in French, or the gap accepted in an ADR.) |
 
 **Two patterns recur, and they are the ones to watch.** The first: a check decided without being
 connected — `DEBT-03`, closed, and `DEBT-06`, open; a repository that decides on checks without
 connecting them ends up believing its decisions are met. The second, its inverse: a decision
-connected without being decided — `DEBT-07` and `DEBT-08`. Both mislead in the same way: the
+connected without being decided — `DEBT-07`, open, and `DEBT-08`, closed by `SDR-0025`. Both mislead in the same way: the
 decision log does not say what the repository does.
 
 # Glossary
@@ -831,7 +824,7 @@ decision log does not say what the repository does.
 | second gate | Seconde porte | The judging of an image held in transit, by its own digest. |
 | bypass | Contournement | What is in the registry without having gone through `uske`: the census counts it. |
 | screening | Screening | One run of `uske` on a policy: the placer's plan, the judge's verdicts, then the placement of what is accepted. |
-| journal | Journal | The results file of a policy, append-only: one line per decision. |
+| journal | Journal | The results of a policy, append-only: one line per decision. In the cluster, a series of immutable segments under an S3 prefix; elsewhere, one file. |
 | rebuild | Reconstruction | An image rebuilt by the placer from its source, instead of a copy. |
 | direct placement | Placement direct | The outcome of an image accepted as is: the placer copies it. |
 | transformation required | Transformation requise | The outcome of an image that could enter only after a rebuild. It is the judge's verdict, not an action: `uske` acts on it with a remediation only when every failed critical rule is repairable for the track; otherwise the image is not placed. |

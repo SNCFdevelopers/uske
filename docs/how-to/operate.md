@@ -9,10 +9,10 @@ not placed. Moved from the README.
 uv run uske --help
 ```
 
-One subcommand per workflow step, JSON on stdout: `list`, `prepare`, `pending`, `resolve`,
-`classify`, `record`, `approve`, then `export` and `merge` (a child's new lines, then the journal;
-see [The workflow](#the-workflow)), then `dt-plan`, `dt-publish`, `dt-retire` and `census`. The step
-subcommands never run `regis` or `knock`: the workflow runs each in its own image.
+One subcommand per workflow step, JSON on stdout: `import` (the hand-written lines; see
+[The workflow](#the-workflow)), `list`, `prepare`, `pending`, `resolve`, `classify`, `record`,
+`approve`, then `dt-plan`, `dt-publish`, `dt-retire` and `census`. The step subcommands never run
+`regis` or `knock`: the workflow runs each in its own image.
 
 Two more are not workflow steps. `screen` runs a whole screening in one command, outside the
 cluster, and is the only one that runs `regis` and `knock` (see [Screen locally](#screen-locally)).
@@ -121,9 +121,11 @@ repository.
 ## The workflow
 
 The `CronWorkflow` starts the parent, `uske-screening`. It checks out the repository once and
-fixes its commit, the epoch and the `run` written on every line, snapshots the journals, then
-creates one child Workflow per policy, `uske-policy`, labelled `uske.io/policy=<name>` and owned
-by the parent: deleting the parent deletes its children. A failed child does not stop the
+fixes its commit, the epoch and the `run` written on every line. Its `import` step then pours the
+hand-written lines into the journals (see
+[Close or reopen an image by hand](#close-or-reopen-an-image-by-hand)); if it fails, no child is
+created. The parent then creates one child Workflow per policy, `uske-policy`, labelled
+`uske.io/policy=<name>` and owned by the parent: deleting the parent deletes its children. A failed child does not stop the
 others; the parent fails if one did, and names it.
 
 Two ceilings, both 1 in the base and on the kind bench: the parent's `parallelism` (policies at a
@@ -140,71 +142,87 @@ patches:
       - {op: replace, path: /spec/parallelism, value: 4}
 ```
 
-No volume is shared. A child passes its work from step to step as Argo artifacts, on a copy of its
-policy's journal taken from the parent's snapshot, and uploads its new lines before any
-placement. The overlay must provide the artifact repository: the configmap
-`artifact-repositories`, key `default-v1` (any S3; the bench runs RustFS,
-[`deploy/kind/artifacts.yaml`](../../deploy/kind/artifacts.yaml)). If it cannot be reached, nothing is
-placed.
+No volume is shared. A child passes its work from step to step as Argo artifacts, and reads and
+writes its own policy's journal under the S3 prefix that the `results` parameter names. The
+default, `s3://uske/results`, is the bench's bucket: set your own in the overlay. Each step that
+writes lines writes them there before the next step starts, so a decision is in the journal before
+the placement it allows.
 
-After every child, failed ones included, the parent's `merge` step runs `uske merge`: the only
-pod that appends to `uske-results`, under the `uske-journal` lock. Each child uploads its new lines
-as an archive of its own, `runs/<run>/out/<policy>/<created>-<child>.tgz`; the merge appends every
-archive of a policy, in the order its children were created, by the journal's usual rule, so
-replaying it appends nothing. Until it has run, the journal on the volume lags behind what was
-placed; the decisions are in the artifact repository.
+The overlay must provide:
 
-The snapshot leaves a mark, `.pending-merge/<run>`, beside the journals, and the merge clears it
-once every archive is in, with no error and no conflict. A screening whose snapshot finds another run's mark **fails** at once,
-naming that run: its children may have placed images whose lines are not in the journal yet, and
-judging on that journal would judge them again. Every five minutes the next screening fails the
-same way, until the merge succeeds.
+- the artifact repository: the configmap `artifact-repositories`, key `default-v1` (any S3; the
+  bench runs RustFS, [`deploy/kind/artifacts.yaml`](../../deploy/kind/artifacts.yaml)). If it
+  cannot be reached, nothing is placed;
+- the journal's bucket, with versioning **Enabled**. `uske` refuses to write to a bucket without
+  it;
+- the journal's credentials: the Secret `uske-journal` (keys `accesskey` and `secretkey`) and the
+  ConfigMap `uske-journal` (`AWS_ENDPOINT_URL` and `AWS_DEFAULT_REGION`). On the bench, `up.sh`
+  creates both, with the artifact repository's keys, and enables versioning on its bucket.
 
-- **A failed merge** fails the parent and keeps its mark: `argo -n uske retry <parent>` replays
-  it, and the next screening starts. `argo retry` on the parent also replays its failed children:
-  each one is re-created under a new name, uploads an archive of its own, and the merge takes
-  both, the first one's lines included.
-- **A parent that is gone** (deleted, or stopped before its merge) leaves its mark. Its children's
-  archives are still under `runs/<run>/out/`; to give their lines up, remove the mark from a pod
-  that mounts the volume: `rm /results/.pending-merge/<run>`.
-- **A conflict**: someone wrote a line to a policy's journal after the snapshot (an arbitrated
-  `quarantine`, a `uske/reopened`), on a digest the child also wrote lines on. That line wins:
-  the merge does not write the child's lines on that digest, names each one on stderr
-  (`<policy>: conflict: <digest>: …`, with the state, reason and date of the line that won),
-  merges every other line, then fails and **keeps the mark**. The check makes the conflict
-  visible; it does not undo it: the child may have placed the image before the merge. For each
-  digest named, look at the registry and act on the hand-written decision (remove the placed
-  tag if it should not be there). Then remove the mark by hand, `rm
-  /results/.pending-merge/<run>`, from a pod that mounts the volume. Do not `argo retry` the
-  parent to clear it: the hand-written line is still after the snapshot, so a replay refuses the
-  same lines and fails again. The next screening judges on the journal as it now stands.
-  An archive without `meta.json` (written by an older `uske export`) is refused like an unreadable
-  one.
-- **One policy alone**: resubmit its child with `merge=true`, and it merges its policy's lines at
-  the end, under the same lock: `argo -n uske resubmit <child> -p merge=true`. It does not clear
-  the parent's mark. Do it while the parent's snapshot is still in the artifact repository;
-  children are deleted a day after they finish.
+A policy's journal is a series of immutable segments,
+`<prefix>/<policy>/<UTC timestamp>-<run>-<random>.jsonl`, read in key order. Each write adds one
+segment; nothing is rewritten or deleted. The reports a line cites go under
+`<prefix>/reports/<policy>/<digest>/`, before the line.
 
-The mark is not a `*.jsonl`: `decisions`, the snapshot and the merge never read it as a journal.
+One writer per journal: the child's lock, `policy-<name>`, and the `CronWorkflow`'s
+`concurrencyPolicy: Forbid`. The lock is a namespace resource: run **one namespace per journal
+prefix**, or two writers could meet on a journal.
 
 #### The artifact repository fills up
 
 A child's `work`, its judgements and reports go with it (`artifactGC: OnWorkflowDeletion`), a day
-after it finishes; the parent's snapshot and list go with the parent, when the `CronWorkflow`'s
-history limit deletes it. What the parent's merge and summary read after a child is gone, its
-`out/` archives and its `done/` mark, is never collected by Argo. Add a lifecycle rule on the
-bucket that expires `runs/` after a few days, longer than you would take to `argo retry` a failed
-merge:
+after it finishes; the parent's list goes with the parent, when the `CronWorkflow`'s history limit
+deletes it. What the parent's summary reads after a child is gone, its `done/` mark, is never
+collected by Argo. Add a lifecycle rule on the bucket that expires `runs/` after a few days:
 
 ```bash
 mc ilm rule add --prefix runs/ --expire-days 7 <alias>/<bucket>   # MinIO client; AWS S3 has the same rule
 ```
 
+Scope the rule to `runs/`. If the journal shares the bucket, as on the bench, no rule may expire
+its prefix or its noncurrent versions: they are the journal's history.
+
 Artifact GC needs the controller's finalizer on each Workflow and the `uske` account's right to
 report its GC tasks (Role `uske-executor`).
 
-The `policy-<name>` and `uske-journal` locks are namespace resources: run **one namespace per
-`uske-results` volume**, or two writers could meet on a journal.
+### Close or reopen an image by hand
+
+A closure (`placed-by-exception`, `abandoned`, an arbitrated `quarantine`) or a reopening
+(`uske/reopened`) enters the journal through the policies repository, never by a direct write to
+the bucket:
+
+1. In the policies repository, open the file named after the policy file with the extension
+   `.journal.jsonl`: `redis.journal.jsonl` next to `redis.yaml`. Create it if it is missing.
+2. Append one line, dated when you write it, in exactly this format:
+
+   ```json
+   {"ts": "2026-10-10T16:13:29Z", "ref": "<source ref>", "digest": "<source digest>", "state": "inconclusive", "ruleset": "none", "reason": "uske/reopened"}
+   ```
+
+3. Open a merge request, and merge it once it is approved.
+4. Wait for the next screening. Its `import` step copies each new line into the journal, dated
+   when it imports it (`ts`), with your date kept in `ts_origin` and the screening's name in
+   `run`. A line already imported is not imported again. An unreadable file fails the screening
+   before any child.
+
+Outside the cluster, nothing imports. `uske screen` reads `<results>/<policy>.jsonl`: append the
+line to that file (for the GitHub workflow, on its journal branch).
+
+### A record step fails: a later line wins
+
+Each `record` step gets `--since`, the screening's start. A line that another run, or a hand,
+wrote on a digest after that start wins over this run's lines on the same digest: the step writes
+none of them and exits 1, and nothing more is placed for that policy in this screening.
+
+1. Read the failed step's log. Each refused line reads
+   `<policy>: <digest>: <state> (<reason>) of <ts> wins over this run's <state>`: the policy, the
+   digest and the line that won.
+2. Check which `record` step failed. The first `record`, on the verdicts, runs before `approve`:
+   nothing was placed for that digest. `record-applied` and `record-promoted` run after a
+   placement: look at the registry and act on the winning line (remove the placed tag if it
+   should not be there).
+3. Do nothing more. The next screening judges on the journal as it now stands, winning line
+   included.
 
 ### Refreshing the vulnerability database
 
@@ -243,31 +261,88 @@ kubectl -n uske create -f deploy/kind/grype-db.yaml
 
 ### Why was an image not placed?
 
-The journal lives on the `uske-results` volume. Read it from a throwaway pod that mounts the
-volume read-only, in the namespace where the `CronWorkflow` runs, with the image it runs:
+The journal lives under the S3 prefix of the `results` parameter. Read it from a throwaway pod in
+the namespace where the `CronWorkflow` runs, with the image it runs and the journal's credentials:
 
 ```bash
-NS=uske IMAGE=ghcr.io/sncfdevelopers/uske:VERSION REF=docker.io/library/redis:7.2.8
+NS=uske IMAGE=ghcr.io/sncfdevelopers/uske:VERSION REF=docker.io/library/redis:7.2.8 RESULTS=s3://uske/results
 kubectl -n "$NS" run uske-decisions --rm -i -q --restart=Never --image="$IMAGE" --overrides='{
   "spec": {
-    "volumes": [{"name": "results", "persistentVolumeClaim": {"claimName": "uske-results", "readOnly": true}}],
     "containers": [{
       "name": "uske-decisions", "image": "'"$IMAGE"'",
-      "args": ["decisions", "'"$REF"'", "--results", "/results", "--format", "md"],
-      "volumeMounts": [{"name": "results", "mountPath": "/results", "readOnly": true}]
+      "args": ["decisions", "'"$REF"'", "--results", "'"$RESULTS"'", "--format", "md"],
+      "env": [
+        {"name": "AWS_ACCESS_KEY_ID", "valueFrom": {"secretKeyRef": {"name": "uske-journal", "key": "accesskey"}}},
+        {"name": "AWS_SECRET_ACCESS_KEY", "valueFrom": {"secretKeyRef": {"name": "uske-journal", "key": "secretkey"}}}
+      ],
+      "envFrom": [{"configMapRef": {"name": "uske-journal"}}]
     }]
   }
 }'
 ```
 
+From a workstation that reaches the bucket, set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
+`AWS_ENDPOINT_URL` and `AWS_DEFAULT_REGION`, then run
+`uv run uske decisions "$REF" --results s3://<bucket>/<prefix> --format md`. Without credentials, the command
+names the variables to set.
+
 Paste the output into the ticket: a Mermaid timeline per image, then the full table, with the
 rule that refused it and who decided an exception. References are matched in full; a short one
 (`redis:7.2.8`) gets the full ones suggested. The lines the command writes on stderr (the
 journals it read, a suggestion) may show up before the Markdown: leave them out of the ticket.
-The volume is `ReadWriteOnce`: if a screening's snapshot or merge is running on another node, wait
-for it to finish. Lines decided since the last merge are not there yet.
+A decision is in the journal as soon as its `record` step ends, before the placement it allows.
 
 Each line's state and reason are explained in [`docs/reference/reasons.md`](../reference/reasons.md).
 
 For the auditor, the same pod with other arguments:
-`decisions --state placed-by-exception,abandoned --since 2026-09-01 --results /results --format md`.
+`decisions --state placed-by-exception,abandoned --since 2026-09-01 --results s3://<bucket>/<prefix> --format md`.
+
+## Migrate the journal from the volume
+
+Earlier versions kept the journal on a `ReadWriteOnce` volume. Copy it to the S3
+prefix once, before the first screening that writes there. The copy keeps every line as it is
+(only `report` loses its `/results/` prefix) and every report. A rerun copies nothing twice.
+
+1. Suspend the screenings:
+
+   ```bash
+   NS=uske
+   argo -n "$NS" cron suspend uske
+   ```
+
+2. Wait until no Workflow runs: `argo -n "$NS" list --running` shows none. A pod that still holds
+   the volume keeps the Job below in `ContainerCreating`.
+3. Copy [`deploy/kind/migrate-journal.yaml`](../../deploy/kind/migrate-journal.yaml). Set your
+   `uske` image (one that has `uske import --from-results`) and drop `imagePullPolicy: Never`,
+   which is for the kind bench. In `args`, set the `--results` destination to your prefix.
+4. Run it and wait for it to complete:
+
+   ```bash
+   kubectl -n "$NS" create -f migrate-journal.yaml
+   kubectl -n "$NS" wait --for=condition=complete job/uske-migrate-journal --timeout=10m
+   kubectl -n "$NS" logs job/uske-migrate-journal
+   ```
+
+   The log is one JSON array: `{"policy": …, "imported": …}` per policy, then `{"reports": …}`.
+   To run it again, delete the Job first.
+5. Check the copy: read a few images you know with `uske decisions --results s3://<bucket>/<prefix>`,
+   as in [Why was an image not placed?](#why-was-an-image-not-placed).
+6. Deploy the new `WorkflowTemplate`. Keep the journal's PersistentVolumeClaim in your
+   manifests until you no longer need a rollback: with a pruning deploy (`kubectl apply --prune`,
+   Argo CD), removing it from the manifests deletes the volume and its data.
+7. Resume the screenings:
+
+   ```bash
+   argo -n "$NS" cron resume uske
+   ```
+
+To roll back:
+
+1. Suspend the screenings and wait until no Workflow runs, as in steps 1 and 2.
+2. Deploy the previous `WorkflowTemplate`.
+3. Run the same Job in the other direction, so the volume gets what was written to the bucket
+   since the migration. Set `args` to
+   `[import, --from-results, s3://<bucket>/<prefix>, --results, /results]`, and mount the volume
+   **read-write**: remove `readOnly: true` from both the `volumeMounts` entry and the
+   `persistentVolumeClaim`. Lines and reports already on the volume are not copied again.
+4. Resume the screenings.
