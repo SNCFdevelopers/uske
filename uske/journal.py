@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import fcntl
 import json
 import re
 import secrets
 from datetime import UTC, datetime
 from pathlib import Path
+
+from botocore.exceptions import BotoCoreError, ClientError, NoCredentialsError
 
 from uske import results
 from uske.outcomes import current_state
@@ -14,6 +17,15 @@ from uske.outcomes import current_state
 
 class JournalError(Exception):
     """The journal cannot be read or written: the step stops before any placement."""
+
+
+_NO_CREDENTIALS = "set AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and AWS_ENDPOINT_URL for an s3:// --results"
+
+
+def _fail(where: str, exc: Exception) -> JournalError:
+    if isinstance(exc, NoCredentialsError):
+        return JournalError(_NO_CREDENTIALS)
+    return JournalError(f"{where}: {exc}")
 
 
 class DirStore:
@@ -38,7 +50,12 @@ class DirStore:
         return results.read(results.path_for(self.root, policy))
 
     def append(self, policy: str, lines: list[dict]) -> tuple[int, list[str]]:
-        return results.append(results.path_for(self.root, policy), lines)
+        path = results.path_for(self.root, policy)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # the lock file is never named *.jsonl: names() and the decisions read those
+        with path.with_name(path.name + ".lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            return results.append(path, lines)
 
     def report_exists(self, relative: str) -> bool:
         return (self.root / relative).exists()
@@ -66,14 +83,17 @@ class S3Store:
         return "/".join(p for p in (self.prefix, *parts) if p)
 
     def _list(self, prefix: str, delimiter: str | None = None) -> list[dict]:
-        pages = self.s3.get_paginator("list_objects_v2").paginate(
-            Bucket=self.bucket,
-            Prefix=prefix,
-            **({"Delimiter": delimiter} if delimiter else {}),
-        )
         out: list[dict] = []
-        for page in pages:
-            out += page.get("Contents", []) + page.get("CommonPrefixes", [])
+        try:
+            pages = self.s3.get_paginator("list_objects_v2").paginate(
+                Bucket=self.bucket,
+                Prefix=prefix,
+                **({"Delimiter": delimiter} if delimiter else {}),
+            )
+            for page in pages:
+                out += page.get("Contents", []) + page.get("CommonPrefixes", [])
+        except (BotoCoreError, ClientError) as exc:
+            raise _fail(f"s3://{self.bucket}/{prefix}", exc) from exc
         return out
 
     def names(self) -> list[str]:
@@ -86,11 +106,11 @@ class S3Store:
     def raw(self, policy: str) -> list[tuple[str, int, str]]:
         out = []
         for obj in sorted(self._list(self._key(policy) + "/"), key=lambda o: o["Key"]):
-            body = (
-                self.s3.get_object(Bucket=self.bucket, Key=obj["Key"])["Body"]
-                .read()
-                .decode("utf-8")
-            )
+            try:
+                got = self.s3.get_object(Bucket=self.bucket, Key=obj["Key"])
+                body = got["Body"].read().decode("utf-8")
+            except (BotoCoreError, ClientError) as exc:
+                raise _fail(f"s3://{self.bucket}/{obj['Key']}", exc) from exc
             name = obj["Key"].rsplit("/", 1)[-1]
             out += [
                 (name, n, t.removesuffix("\r"))
@@ -107,9 +127,9 @@ class S3Store:
             return
         try:
             status = self.s3.get_bucket_versioning(Bucket=self.bucket).get("Status")
-        except Exception as exc:  # refused or unreachable: never write blind
-            raise JournalError(
-                f"{self.bucket}: cannot read the bucket's versioning: {exc}"
+        except (BotoCoreError, ClientError) as exc:  # never write blind
+            raise _fail(
+                f"{self.bucket}: cannot read the bucket's versioning", exc
             ) from exc
         if status != "Enabled":
             raise JournalError(
@@ -120,8 +140,8 @@ class S3Store:
     def _put(self, key: str, body: bytes) -> None:
         try:
             self.s3.put_object(Bucket=self.bucket, Key=key, Body=body, IfNoneMatch="*")
-        except Exception as exc:
-            raise JournalError(f"s3://{self.bucket}/{key}: {exc}") from exc
+        except (BotoCoreError, ClientError) as exc:
+            raise _fail(f"s3://{self.bucket}/{key}", exc) from exc
 
     def append(self, policy: str, lines: list[dict]) -> tuple[int, list[str]]:
         kept, stale = results.keep(self.read(policy), lines)
@@ -129,6 +149,7 @@ class S3Store:
             return 0, stale
         self._check_versioning()
         run = re.sub(r"[^a-z0-9.-]", "-", (kept[0].get("run") or "none").lower())[:63]
+        # ponytail: segments order by each pod's wall clock; steps are seconds apart and keep() guards by ts. A shared sequence would be the upgrade.
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
         key = self._key(policy, f"{stamp}-{run}-{secrets.token_hex(4)}.jsonl")
         self._put(
@@ -140,11 +161,20 @@ class S3Store:
         return len(kept), stale
 
     def report_exists(self, relative: str) -> bool:
+        key = self._key(relative)
         try:
-            self.s3.head_object(Bucket=self.bucket, Key=self._key(relative))
+            self.s3.head_object(Bucket=self.bucket, Key=key)
             return True
-        except Exception:  # noqa: BLE001 - any failure means "not there yet"
-            return False
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") in (
+                "404",
+                "NoSuchKey",
+                "NotFound",
+            ):
+                return False
+            raise _fail(f"s3://{self.bucket}/{key}", exc) from exc
+        except BotoCoreError as exc:
+            raise _fail(f"s3://{self.bucket}/{key}", exc) from exc
 
     def put_report(self, relative: str, source: Path) -> None:
         self._check_versioning()

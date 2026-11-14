@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+
+from botocore.exceptions import ClientError, EndpointConnectionError, NoCredentialsError
 
 from tests.fakes.s3 import FakeS3
 from uske.journal import DirStore, JournalError, S3Store, open_store
@@ -50,18 +53,21 @@ class JournalTest(StoreCase):
 
     def test_two_writes_two_segments(self):
         store, fake = self.s3()
-        store.append("p", [A])
-        (first,) = fake.objects
-        before = fake.objects[first]
-        times = iter([mock.Mock(strftime=lambda f: "20261114T050000000000Z")] * 2)
+        stamps = iter(["20261114T050000000000Z", "20261114T050001000000Z"])
         with mock.patch("uske.journal.datetime") as dt:
-            dt.now.side_effect = lambda tz=None: next(times)
+            dt.now.side_effect = lambda tz=None: mock.Mock(
+                strftime=lambda f: next(stamps)
+            )
+            store.append("p", [A])
+            (first,) = fake.objects
+            before = fake.objects[first]
             store.append("p", [B])
         keys = sorted(fake.objects)
         self.assertEqual(len(keys), 2)
-        self.assertTrue(all(k.startswith("results/p/") for k in keys))
+        for k in keys:
+            self.assertRegex(k, r"^results/p/\d{8}T\d{12}Z-r1-[0-9a-f]{8}\.jsonl$")
         self.assertEqual(fake.objects[first], before)
-        self.assertEqual({x["digest"] for x in store.read("p")}, {"A", "B"})
+        self.assertEqual([x["digest"] for x in store.read("p")], ["A", "B"])
 
     def test_segments_read_in_key_order(self):
         store, fake = self.s3()
@@ -100,7 +106,8 @@ class JournalTest(StoreCase):
 
     def test_versioning_unreadable(self):
         store, fake = self.s3()
-        fake.get_bucket_versioning = mock.Mock(side_effect=RuntimeError("denied"))
+        denied = ClientError({"Error": {"Code": "403"}}, "GetBucketVersioning")
+        fake.get_bucket_versioning = mock.Mock(side_effect=denied)
         with self.assertRaises(JournalError):
             store.append("p", [A])
 
@@ -131,6 +138,55 @@ class JournalTest(StoreCase):
                     (store.root / "reports").mkdir()
                 self.assertEqual(store.names(), ["a", "b", "c"])
 
+    def test_report_exists_other_errors_raise(self):
+        store, fake = self.s3()
+        fake.head_object = mock.Mock(
+            side_effect=ClientError({"Error": {"Code": "403"}}, "HeadObject")
+        )
+        with self.assertRaises(JournalError):
+            store.report_exists("reports/p/d/x.html")
+        fake.head_object = mock.Mock(
+            side_effect=EndpointConnectionError(endpoint_url="fake")
+        )
+        with self.assertRaises(JournalError):
+            store.report_exists("reports/p/d/x.html")
+
+    def test_list_failure(self):
+        store, fake = self.s3()
+        fake.get_paginator = mock.Mock(
+            side_effect=EndpointConnectionError(endpoint_url="fake")
+        )
+        with self.assertRaises(JournalError) as cm:
+            store.read("p")
+        self.assertIn("s3://uske/results/p/", str(cm.exception))
+
+    def test_get_failure(self):
+        store, fake = self.s3()
+        store.append("p", [A])
+        fake.get_object = mock.Mock(
+            side_effect=ClientError({"Error": {"Code": "403"}}, "GetObject")
+        )
+        with self.assertRaises(JournalError):
+            store.read("p")
+
+    def test_no_credentials(self):
+        store, fake = self.s3()
+        fake.get_paginator = mock.Mock(side_effect=NoCredentialsError())
+        with self.assertRaises(JournalError) as cm:
+            store.read("p")
+        self.assertEqual(
+            str(cm.exception),
+            "set AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and AWS_ENDPOINT_URL for an s3:// --results",
+        )
+
+    def test_dir_lock_file_is_not_a_journal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = DirStore(tmp)
+            store.append("p", [A])
+            self.assertTrue((Path(tmp) / "p.jsonl.lock").exists())
+            self.assertEqual(store.names(), ["p"])
+            self.assertEqual(store.append("p", [B]), (1, []))
+
     def test_open_store(self):
         self.assertIsInstance(open_store("some/dir"), DirStore)
         self.assertIsInstance(open_store("s3://b/p"), S3Store)
@@ -140,7 +196,10 @@ class JournalTest(StoreCase):
             self.assertEqual(DirStore(tmp).raw("none"), [])
 
     def test_default_client_is_built_without_network(self):
-        store = S3Store("s3://b/p/")
+        env = {k: v for k, v in os.environ.items() if k != "AWS_PROFILE"}
+        env["AWS_DEFAULT_REGION"] = "us-east-1"
+        with mock.patch.dict(os.environ, env, clear=True):
+            store = S3Store("s3://b/p/")
         self.assertEqual((store.bucket, store.prefix), ("b", "p"))
 
 
