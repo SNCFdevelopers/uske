@@ -1014,7 +1014,9 @@ def parser() -> argparse.ArgumentParser:
         "image", nargs="?", help="a full reference, a digest, or <repository>@sha256:…"
     )
     s.add_argument(
-        "--results", required=True, help="where the uske-results volume is mounted"
+        "--results",
+        required=True,
+        help="the directory or S3 prefix where the journals live",
     )
     s.add_argument(
         "--policy-name", help="a policy's metadata.name: read its journal only"

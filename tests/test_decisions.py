@@ -12,6 +12,8 @@ from datetime import date
 from pathlib import Path
 from unittest import mock
 
+from botocore.exceptions import EndpointConnectionError
+
 from tests.fakes.s3 import FakeS3
 from uske import cli, decisions, journal
 
@@ -509,3 +511,22 @@ class ObjectPrefix(unittest.TestCase):
         self.assertEqual((code, out), (1, ""))
         self.assertIn("error:", err)
         self.assertIn("the directory or S3 prefix where the journals live", err)
+
+    def test_one_policy_by_its_name_and_an_unknown_one(self):
+        self.fake.objects["results/p1/0001.jsonl"] = (line() + "\n").encode()
+        self.fake.objects["results/p2/0001.jsonl"] = (line(digest=S) + "\n").encode()
+        code, out, _ = self.call("--policy-name", "p1")
+        self.assertEqual(code, 0)
+        self.assertEqual({l["policy"] for l in json.loads(out)}, {"p1"})
+        code, out, err = self.call("--policy-name", "nope")
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("present: p1, p2", err)
+
+    def test_an_s3_failure_is_a_technical_failure(self):
+        def boom(name):
+            raise EndpointConnectionError(endpoint_url="fake")
+
+        self.fake.get_paginator = boom
+        code, out, err = self.call()
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("error:", err)
