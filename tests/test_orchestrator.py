@@ -1644,3 +1644,33 @@ class ObjectStore(Workdir):
             f"fixture-redistribution: {D1}: quarantine (by hand)", err.getvalue()
         )
         self.assertNotIn(f"{D2}:", err.getvalue())
+
+    def test_a_start_that_is_not_a_date_writes_nothing(self):
+        verdict = self.classify(LIGHT, "r:1", D1, report("Placement direct"))
+        code, _ = run(
+            "record", "--policy", self.POLICY_FILE, "--results", self.URL,
+            "--run", "R", "--since", "not-a-date",
+            "--lines", self.write("l.json", [verdict]),
+        )  # fmt: skip
+        self.assertEqual(code, 1)
+        self.assertEqual(self.segments(), [])
+
+    def test_two_steps_of_the_same_run_never_conflict(self):
+        base = (
+            "--policy", self.POLICY_FILE, "--results", self.URL,
+            "--run", "R", "--since", "20201114T050000Z",
+        )  # fmt: skip
+        verdict = {
+            **self.classify(LIGHT, "r:1", D1, report("Placement direct")),
+            "run": "R",
+        }
+        placed = {**verdict, "digest": D2, "state": "placement", "run": "R"}
+        self.assertEqual(
+            run("record", *base, "--lines", self.write("a.json", [verdict])),
+            (0, {"written": 1}),
+        )
+        self.assertEqual(
+            run("record", *base, "--lines", self.write("b.json", [placed])),
+            (0, {"written": 1}),
+        )
+        self.assertEqual(len(self.segments()), 2)

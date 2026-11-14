@@ -37,6 +37,14 @@ class Failure(Exception):
     """A technical failure: exit 1."""
 
 
+class Refused(Failure):
+    """Lines lost to a later line: the others are written (`written`), the step still fails."""
+
+    def __init__(self, message: str, written: int):
+        super().__init__(message)
+        self.written = written
+
+
 def _json(value) -> None:
     print(json.dumps(value, ensure_ascii=False))
 
@@ -292,8 +300,9 @@ def record_lines(
     if refused:
         for message in refused:
             print(f"{policy.name}: {message}", file=sys.stderr)
-        raise Failure(
-            f"{len(refused)} line(s) lost to a later line; nothing more is placed"
+        raise Refused(
+            f"{len(refused)} line(s) lost to a later line; nothing more is placed",
+            written,
         )
     return written, stale
 

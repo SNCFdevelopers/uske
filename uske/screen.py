@@ -25,6 +25,7 @@ import yaml
 from uske import gate, journal, playbooks, policies, results
 from uske.cli import (
     Failure,
+    Refused,
     approve_plan,
     approve_staged,
     classify_lines,
@@ -385,13 +386,27 @@ class _Screening:
         applied: Path | None = None,
         promoted: Path | None = None,
     ) -> None:
-        written, stale = record_lines(
-            self.policy, self.results, lines, applied, promoted, self.run, self.since
-        )
+        refused: Refused | None = None
+        try:
+            written, stale = record_lines(
+                self.policy,
+                self.results,
+                lines,
+                applied,
+                promoted,
+                self.run,
+                self.since,
+            )
+        except (
+            Refused
+        ) as exc:  # the others are written: the hook sees them, then the policy stops
+            written, stale, refused = exc.written, [], exc
         for message in stale:
             print(message, file=sys.stderr)
         if written:
             self.hook(step)
+        if refused:
+            raise refused
 
     def hook(self, step: str) -> None:
         """`USKE_AFTER_RECORD`, by the shell. The policy's name reaches it through the

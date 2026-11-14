@@ -728,7 +728,16 @@ class Journal(Fakes):
 
 class LateLine(Fakes):
     def test_a_line_written_by_hand_after_the_start_stops_the_policy(self):
-        """*Une ligne écrite par un autre run depuis son début l'emporte*."""
+        """*Une ligne écrite par un autre run depuis son début l'emporte*: the others are
+        written and the hook sees them, then no placement."""
+        plans = self.tmp / "plans"
+        plans.mkdir()
+        plan = json.loads(
+            (HERE / "fixtures/fakes/plans/fixture-redistribution.json").read_text()
+        )
+        plan["operations"].append({**plan["operations"][0], "sourceDigest": D5})
+        (plans / "fixture-redistribution.json").write_text(json.dumps(plan))
+        os.environ["FAKE_PLANS"] = str(plans)
         self.results.mkdir()
         hand = {
             "ts": "2026-11-14T05:10:00Z",
@@ -740,19 +749,23 @@ class LateLine(Fakes):
         (self.results / "fixture-redistribution.jsonl").write_text(
             json.dumps(hand) + "\n"
         )
+        hook = self.tmp / "hook"
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             summary = screen.screen_policy(
                 policies.load(REDISTRIBUTION), self.work, self.results, PLAYBOOKS,
-                "transit", EPOCH, "41", screen.Tools.from_env(os.environ), None, False,
-                "2026-11-14T05:00:00Z",
+                "transit", EPOCH, "41", screen.Tools.from_env(os.environ),
+                f'echo "$USKE_STEP" >> "{hook}"', False, "2026-11-14T05:00:00Z",
             )  # fmt: skip
         self.assertEqual(summary["outcome"], "failed")
         self.assertIn(
             f"fixture-redistribution: {D4}: inconclusive (by hand)", err.getvalue()
         )
         self.assertFalse([c for c in self.calls() if "--apply-plan" in c])
-        self.assertEqual(len(self.journal("fixture-redistribution")), 1)
+        self.assertEqual(
+            [d["digest"] for d in self.journal("fixture-redistribution")], [D4, D5]
+        )
+        self.assertEqual(hook.read_text().split(), ["record"])
 
 
 class Hook(Fakes):
