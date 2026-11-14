@@ -137,9 +137,9 @@ def overridden(
     return kept, refused
 
 
-def append(path: Path, new_lines: list[dict]) -> tuple[int, list[str]]:
-    """Append in a single write; returns (written, stale), see `keep`."""
-    kept, stale = keep(read(path), new_lines)
+def append(path: Path, new_lines: list[dict], rule=keep) -> tuple[int, list[str]]:
+    """Append in a single write; returns (written, stale), see `keep` (the default `rule`)."""
+    kept, stale = rule(read(path), new_lines)
     if kept:
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a") as out:

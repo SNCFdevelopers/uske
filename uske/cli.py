@@ -112,7 +112,17 @@ def cmd_import(args) -> None:
             for x in lines
             if (x["digest"], x["state"], x.get("reason"), x["ts"]) not in known
         ]
-        count = store.append(name, fresh)[0] if fresh else 0
+        # every fresh line is written once, even a repeated state: its ts_origin is what
+        # makes the import idempotent. ts is now, so nothing here is older than the journal.
+        # ponytail: no lock between the read and the append; import runs before the fan-out
+        # children, which hold the per-policy lock. Add a lock if import ever runs alongside.
+        count, stale = (
+            store.append(name, fresh, rule=lambda _, new: (new, []))
+            if fresh
+            else (0, [])
+        )
+        for message in stale:
+            print(message, file=sys.stderr)
         report.append({"policy": name, "imported": count})
     _json(report)
 

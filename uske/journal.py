@@ -49,13 +49,15 @@ class DirStore:
     def read(self, policy: str) -> list[dict]:
         return results.read(results.path_for(self.root, policy))
 
-    def append(self, policy: str, lines: list[dict]) -> tuple[int, list[str]]:
+    def append(
+        self, policy: str, lines: list[dict], rule=results.keep
+    ) -> tuple[int, list[str]]:
         path = results.path_for(self.root, policy)
         path.parent.mkdir(parents=True, exist_ok=True)
         # the lock file is never named *.jsonl: names() and the decisions read those
         with path.with_name(path.name + ".lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            return results.append(path, lines)
+            return results.append(path, lines, rule)
 
     def report_exists(self, relative: str) -> bool:
         return (self.root / relative).exists()
@@ -143,8 +145,10 @@ class S3Store:
         except (BotoCoreError, ClientError) as exc:
             raise _fail(f"s3://{self.bucket}/{key}", exc) from exc
 
-    def append(self, policy: str, lines: list[dict]) -> tuple[int, list[str]]:
-        kept, stale = results.keep(self.read(policy), lines)
+    def append(
+        self, policy: str, lines: list[dict], rule=results.keep
+    ) -> tuple[int, list[str]]:
+        kept, stale = rule(self.read(policy), lines)
         if not kept:
             return 0, stale
         self._check_versioning()

@@ -1704,7 +1704,7 @@ class Import(Workdir):
         journal.open_store(self.results).append(self.NAME, [screening])
         code, out = self.do_import()
         self.assertEqual(code, 0)
-        self.assertEqual(out, [{"policy": self.NAME, "imported": 4}])
+        self.assertEqual(out, [{"policy": self.NAME, "imported": 5}])
         lines = journal.open_store(self.results).read(self.NAME)
         last = [x for x in lines if x["digest"] == closure["digest"]][-1]
         self.assertEqual(last["state"], "abandoned")
@@ -1712,6 +1712,26 @@ class Import(Workdir):
         self.assertEqual(last["ts_origin"], closure["ts"])
         self.assertEqual(last["run"], "R")
         self.assertEqual(last["arbitration"]["by"], "cao-data")
+        # replaying never re-dates an older line over it
+        self.assertEqual(self.do_import()[1], [{"policy": self.NAME, "imported": 0}])
+        lines = journal.open_store(self.results).read(self.NAME)
+        self.assertEqual(
+            [x for x in lines if x["digest"] == closure["digest"]][-1]["state"],
+            "abandoned",
+        )
+
+    def test_a_repeated_state_is_recorded_once_and_never_replayed(self):
+        origin = [json.loads(t) for t in JOURNAL.read_text().splitlines()]
+        first = origin[0]  # quarantine 09-14
+        earlier = {**first, "ts": "2026-09-01T00:00:00Z"}
+        journal.open_store(self.results).append(self.NAME, [earlier])
+        self.assertEqual(self.do_import()[1][0]["imported"], 5)
+        placed = {**first, "state": "direct-placement", "ts": "2026-11-01T00:00:00Z"}
+        journal.open_store(self.results).append(self.NAME, [placed])
+        self.assertEqual(self.do_import()[1][0]["imported"], 0)
+        lines = journal.open_store(self.results).read(self.NAME)
+        mine = [x for x in lines if x["digest"] == first["digest"]]
+        self.assertEqual(mine[-1]["state"], "direct-placement")
 
     def test_importing_twice_adds_nothing(self):
         self.do_import()
