@@ -690,7 +690,7 @@ def _day(text: str) -> date:
 
 def cmd_decisions(args) -> None:
     try:
-        lines, read = decisions.load(Path(args.results), args.policy_name)
+        lines, read = decisions.load(args.results, args.policy_name)
     except decisions.JournalError as exc:
         raise Failure(str(exc)) from exc
     for entry in read:
