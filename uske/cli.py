@@ -116,13 +116,9 @@ def cmd_import(args) -> None:
         # makes the import idempotent. ts is now, so nothing here is older than the journal.
         # ponytail: no lock between the read and the append; import runs before the fan-out
         # children, which hold the per-policy lock. Add a lock if import ever runs alongside.
-        count, stale = (
-            store.append(name, fresh, rule=lambda _, new: (new, []))
-            if fresh
-            else (0, [])
+        count = (
+            store.append(name, fresh, rule=lambda _, new: (new, []))[0] if fresh else 0
         )
-        for message in stale:
-            print(message, file=sys.stderr)
         report.append({"policy": name, "imported": count})
     _json(report)
 

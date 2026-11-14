@@ -420,29 +420,30 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
 
 ## 5. `uske import` (spec `journal-storage`, review.md finding 4)
 
-- [ ] 5.1 Dans `tests/test_orchestrator.py`, le test *Une clôture approuvée pendant un screening*
+- [x] 5.1 Dans `tests/test_orchestrator.py`, le test *Une clôture approuvée pendant un screening*
   sur la fixture `tests/fixtures/repo` (elle porte
   `policies/projets/a-4711/redis-7.journal.jsonl`) : `uske import --policies <fixture>/policies
   --results <tmp> --run R`, avec `uske.cli._now` figé par `monkeypatch` ; la ligne importée a `ts`
   égal à l'heure figée, `run` égal à `R`, `ts_origin` égal à son `ts` d'origine.
-- [ ] 5.2 Le test *Importer deux fois* : le second import écrit `{"imported": 0}` et n'ajoute rien.
-- [ ] 5.3 Le test d'une ligne invalide (JSON illisible, puis `ts` absent, puis état hors de
-  `outcomes`) : l'import sort avec le code 1, sans rien écrire, et la sortie d'erreur nomme le
-  fichier et le numéro de ligne.
-- [ ] 5.4 Lancer `uv run python -m pytest --no-cov -q tests/test_orchestrator.py -k import`.
+- [x] 5.2 Le test *Importer deux fois* : le second import écrit `{"imported": 0}` et n'ajoute rien.
+- [x] 5.3 Le test d'une ligne invalide (JSON illisible, puis `ts` absent) : l'import sort avec le
+  code 1, sans rien écrire, et la sortie d'erreur nomme le fichier et le numéro de ligne. Un état
+  hors de `outcomes` n'est pas une erreur : les clôtures écrites à la main en portent (`abandoned`
+  dans la fixture `redis-7`), et `decision-lookup` accepte tout état.
+- [x] 5.4 Lancer `uv run python -m pytest --no-cov -q tests/test_orchestrator.py -k import`.
   Attendu : échec `invalid choice: 'import'`.
-- [ ] 5.5 Dans `uske/cli.py`, ajouter le parseur `import` (`--results` et `--run` requis ;
+- [x] 5.5 Dans `uske/cli.py`, ajouter le parseur `import` (`--results` et `--run` requis ;
   `--policies` requis sauf avec `--from-results`, l'option du groupe 9) et `cmd_import`, qui liste les
   politiques comme `cmd_list` (ligne 70).
-- [ ] 5.6 Dans `cmd_import`, pour chaque politique : le chemin `<fichier de politique sans
+- [x] 5.6 Dans `cmd_import`, pour chaque politique : le chemin `<fichier de politique sans
   .yaml>.journal.jsonl` ; s'il existe, le lire par `decisions.read_journal`, qui lève
   `decisions.JournalError` avec le fichier et la ligne ; convertir cette erreur en `Failure`.
-- [ ] 5.7 Toujours dans `cmd_import` : écarter les lignes dont `(digest, state, reason, ts)` est
+- [x] 5.7 Toujours dans `cmd_import` : écarter les lignes dont `(digest, state, reason, ts)` est
   déjà au journal comme `(digest, state, reason, ts_origin)` ; poser `ts_origin = ts`, `ts =
   _now()`, `run = args.run` ; écrire par `store.append` ; afficher `{"policy": <nom>, "imported":
   N}` par politique. Lancer `uv run python -m pytest --no-cov -q tests/test_orchestrator.py -k
   import`. Attendu : tout passe.
-- [ ] 5.8 `make test`, puis commit : `feat(cli): uske import verse au journal les lignes écrites à la main dans le dépôt`.
+- [x] 5.8 `make test`, puis commit : `feat(cli): uske import verse au journal les lignes écrites à la main dans le dépôt`.
 
 ## 6. `uske decisions` sur S3 (spec `decision-lookup`)
 
