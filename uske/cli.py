@@ -93,8 +93,15 @@ def _migrate(args) -> None:
         journal.open_store(args.results),
     )
 
-    def key(line: dict) -> str:
-        return json.dumps(outcomes.current_state(dict(line)), sort_keys=True)
+    def strip(line: dict) -> dict:
+        if isinstance(line.get("report"), str):
+            line["report"] = line["report"].removeprefix("/results/")
+        return line
+
+    def key(
+        line: dict,
+    ) -> str:  # both sides alike: a volume line cites /results/reports/…
+        return json.dumps(outcomes.current_state(strip(dict(line))), sort_keys=True)
 
     todo = []  # everything is read before anything is written
     for name in source.names():
@@ -102,9 +109,7 @@ def _migrate(args) -> None:
             lines = [json.loads(t) for _, _, t in source.raw(name)]
         except json.JSONDecodeError as exc:
             raise Failure(f"{name}: {exc}") from exc
-        for line in lines:
-            if isinstance(line.get("report"), str):
-                line["report"] = line["report"].removeprefix("/results/")
+        lines = [strip(x) for x in lines]
         # a set: a duplicate line collapses. Each policy's write is atomic (one segment or one
         # append), so a resumed migration never sees half a policy.
         have = {key(x) for x in store.read(name)}

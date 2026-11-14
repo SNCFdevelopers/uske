@@ -1934,6 +1934,13 @@ class FromResults(Workdir):
         self.assertEqual(self.migrate(str(self.volume), self.URL)[1][0]["imported"], 2)
         self.assertEqual(len(journal.open_store(self.URL).read("p")), 3)
 
+    def test_the_way_back_onto_the_same_volume_adds_nothing(self):
+        self.migrate(str(self.volume), self.URL)
+        before = (self.volume / "p.jsonl").read_bytes()
+        out = self.migrate(self.URL, str(self.volume))[1]
+        self.assertEqual(out[0], {"policy": "p", "imported": 0})
+        self.assertEqual((self.volume / "p.jsonl").read_bytes(), before)
+
     def test_a_malformed_line_is_an_error_not_a_traceback(self):
         (self.volume / "bad.jsonl").write_text("{nope\n")
         code, err = run_err(
