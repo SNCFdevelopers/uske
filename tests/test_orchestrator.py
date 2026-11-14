@@ -1934,6 +1934,19 @@ class FromResults(Workdir):
         self.assertEqual(self.migrate(str(self.volume), self.URL)[1][0]["imported"], 2)
         self.assertEqual(len(journal.open_store(self.URL).read("p")), 3)
 
+    def test_a_malformed_line_is_an_error_not_a_traceback(self):
+        (self.volume / "bad.jsonl").write_text("{nope\n")
+        code, err = run_err(
+            "import", "--from-results", str(self.volume), "--results", self.URL
+        )
+        self.assertEqual(code, 1)
+        self.assertIn("error: bad:", err)
+        self.assertEqual(self.fake.objects, {})
+
+    def test_a_folder_marker_is_not_a_report(self):
+        self.fake.objects["results/reports/p/"] = b""
+        self.assertEqual(journal.open_store(self.URL).report_keys(), [])
+
     def test_policies_and_from_results_exclude_each_other(self):
         code, _ = run("import", "--from-results", str(self.volume), "--policies", "x",
                       "--results", self.URL)  # fmt: skip

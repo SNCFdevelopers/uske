@@ -1,7 +1,8 @@
 # One-off migration of the journal and the reports from the volume `uske-results` to the S3
 # prefix. Not part of the bench (it is not in kustomization.yaml): a model for a production
-# overlay. Run it with the CronWorkflow suspended and no Workflow running, then wait for the
-# Job to complete; a rerun writes nothing. Rollback, once the volume is mounted writable again:
+# overlay, which sets its own image. Run it with the CronWorkflow suspended and no Workflow
+# holding the volume: the PVC is ReadWriteOnce, else the Job stays in ContainerCreating. Wait
+# for it to complete; a rerun writes nothing. Rollback, with the volume mounted writable:
 # python -m uske import --from-results s3://uske/results --results /results
 apiVersion: batch/v1
 kind: Job
@@ -14,9 +15,10 @@ spec:
       restartPolicy: Never
       containers:
         - name: migrate
-          image: uske
+          image: uske:dev
+          imagePullPolicy: Never  # the kind image; kustomization.yaml (see up.sh) does not rewrite this Job
           command: [python, -m, uske]
-          args: [import, --from-results, /results, --results, s3://uske/results, --run, migrate]
+          args: [import, --from-results, /results, --results, s3://uske/results]
           workingDir: /app
           resources:
             requests: {cpu: 100m, memory: 128Mi}
@@ -25,6 +27,7 @@ spec:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             runAsNonRoot: true
+            seccompProfile: {type: RuntimeDefault}
             capabilities: {drop: [ALL]}
           env:
             - name: AWS_ACCESS_KEY_ID

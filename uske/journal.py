@@ -73,11 +73,11 @@ class DirStore:
     def get_report(self, relative: str) -> bytes:
         return (self.root / relative).read_bytes()
 
-    def put_report(self, relative: str, source: Path) -> None:
+    def put_report(self, relative: str, body: bytes) -> None:
         target = self.root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
-        with source.open("rb") as src, target.open("xb") as dst:
-            dst.write(src.read())
+        with target.open("xb") as dst:
+            dst.write(body)
 
 
 class S3Store:
@@ -193,7 +193,8 @@ class S3Store:
 
     def report_keys(self) -> list[str]:
         cut = len(self._key("")) + (1 if self.prefix else 0)
-        return sorted(o["Key"][cut:] for o in self._list(self._key("reports") + "/"))
+        found = self._list(self._key("reports") + "/")
+        return sorted(o["Key"][cut:] for o in found if not o["Key"].endswith("/"))
 
     def get_report(self, relative: str) -> bytes:
         key = self._key(relative)
@@ -202,9 +203,9 @@ class S3Store:
         except (BotoCoreError, ClientError) as exc:
             raise _fail(f"s3://{self.bucket}/{key}", exc) from exc
 
-    def put_report(self, relative: str, source: Path) -> None:
+    def put_report(self, relative: str, body: bytes) -> None:
         self._check_versioning()
-        self._put(self._key(relative), source.read_bytes())
+        self._put(self._key(relative), body)
 
 
 def open_store(results_arg: str | Path) -> DirStore | S3Store:

@@ -93,15 +93,14 @@ class JournalTest(StoreCase):
     def test_unversioned_bucket(self):
         store, fake = self.s3()
         fake.versioning = "Suspended"
-        with tempfile.NamedTemporaryFile() as src:
-            for call in (
-                lambda: store.append("p", [A]),
-                lambda: store.put_report("reports/p/d/x.html", Path(src.name)),
-            ):
-                with self.assertRaises(JournalError) as cm:
-                    call()
-                self.assertIn("uske", str(cm.exception))
-                self.assertIn("versioning", str(cm.exception))
+        for call in (
+            lambda: store.append("p", [A]),
+            lambda: store.put_report("reports/p/d/x.html", b"<html/>"),
+        ):
+            with self.assertRaises(JournalError) as cm:
+                call()
+            self.assertIn("uske", str(cm.exception))
+            self.assertIn("versioning", str(cm.exception))
         self.assertEqual(fake.objects, {})
 
     def test_versioning_unreadable(self):
@@ -112,19 +111,16 @@ class JournalTest(StoreCase):
             store.append("p", [A])
 
     def test_report_never_rewritten(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            src = Path(tmp) / "src.html"
-            src.write_text("<html/>")
-            for name, store, _ in self.stores():
-                with self.subTest(store=name):
-                    rel = "reports/p/d/x.html"
-                    self.assertFalse(store.report_exists(rel))
-                    store.put_report(rel, src)
-                    self.assertTrue(store.report_exists(rel))
-                    with self.assertRaises(
-                        JournalError if name == "s3" else FileExistsError
-                    ):
-                        store.put_report(rel, src)
+        for name, store, _ in self.stores():
+            with self.subTest(store=name):
+                rel = "reports/p/d/x.html"
+                self.assertFalse(store.report_exists(rel))
+                store.put_report(rel, b"<html/>")
+                self.assertTrue(store.report_exists(rel))
+                with self.assertRaises(
+                    JournalError if name == "s3" else FileExistsError
+                ):
+                    store.put_report(rel, b"<html/>")
 
     def test_names_skip_reports(self):
         for name, store, fake in self.stores():

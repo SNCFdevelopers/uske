@@ -98,10 +98,15 @@ def _migrate(args) -> None:
 
     todo = []  # everything is read before anything is written
     for name in source.names():
-        lines = [json.loads(t) for _, _, t in source.raw(name)]
+        try:
+            lines = [json.loads(t) for _, _, t in source.raw(name)]
+        except json.JSONDecodeError as exc:
+            raise Failure(f"{name}: {exc}") from exc
         for line in lines:
             if isinstance(line.get("report"), str):
                 line["report"] = line["report"].removeprefix("/results/")
+        # a set: a duplicate line collapses. Each policy's write is atomic (one segment or one
+        # append), so a resumed migration never sees half a policy.
         have = {key(x) for x in store.read(name)}
         todo.append((name, [x for x in lines if key(x) not in have]))
     report = []
@@ -110,15 +115,11 @@ def _migrate(args) -> None:
             store.append(name, fresh, rule=lambda _, new: (new, []))[0] if fresh else 0
         )
         report.append({"policy": name, "imported": count})
-    copied = 0
-    for rel in source.report_keys():
-        if store.report_exists(rel):
-            continue
-        with tempfile.TemporaryDirectory() as tmp:
-            body = Path(tmp, "report")
-            body.write_bytes(source.get_report(rel))
-            store.put_report(rel, body)
-        copied += 1
+    present = set(store.report_keys())
+    missing = [rel for rel in source.report_keys() if rel not in present]
+    for rel in missing:
+        store.put_report(rel, source.get_report(rel))
+    copied = len(missing)
     _json([*report, {"reports": copied}])
 
 
@@ -382,7 +383,7 @@ def record_lines(
     for f in sorted(root.rglob("*")) if root else []:
         key = str("reports" / f.relative_to(root))
         if f.is_file() and not f.is_symlink() and not store.report_exists(key):
-            store.put_report(key, f)
+            store.put_report(key, f.read_bytes())
     written, stale = store.append(policy.name, found)
     if refused:
         # the caller never sees `stale` once this raises: print it here, for record and screen alike

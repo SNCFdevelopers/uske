@@ -374,7 +374,7 @@ class _Screening:
         stem = _free_stem(self.store, relative, _file_name(self.epoch) or "report")
         for ext in written:  # exclusive: fails rather than rewrite a cited report
             self.store.put_report(
-                str(relative / f"{stem}.{ext}"), out / f"report.{ext}"
+                str(relative / f"{stem}.{ext}"), (out / f"report.{ext}").read_bytes()
             )
         return str(relative / f"{stem}.{written[0]}")
 
