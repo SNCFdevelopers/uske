@@ -185,7 +185,7 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
 
 ## 3. Deux supports du journal (spec `journal-storage`)
 
-- [ ] 3.1 Créer `tests/fakes/s3.py`, un faux client S3 en mémoire (un `dict` clé → octets) avec ces
+- [x] 3.1 Créer `tests/fakes/s3.py`, un faux client S3 en mémoire (un `dict` clé → octets) avec ces
   méthodes, et seulement elles : `put_object(Bucket, Key, Body, IfNoneMatch=None)` lève
   `botocore.exceptions.ClientError({"Error": {"Code": "PreconditionFailed"}}, "PutObject")` si la
   clé existe et que `IfNoneMatch == "*"`, et `EndpointConnectionError(endpoint_url="fake")` si
@@ -195,7 +195,7 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
   défaut) ; `get_paginator("list_objects_v2")` rend un objet dont `paginate(Bucket, Prefix,
   Delimiter=None)` produit des pages de deux objets au plus, `Contents` triés par clé, et
   `CommonPrefixes` quand `Delimiter` est passé.
-- [ ] 3.2 Créer `tests/test_journal.py` avec un `pytest.fixture(params=["dir", "s3"])` qui rend
+- [x] 3.2 Créer `tests/test_journal.py` avec un `pytest.fixture(params=["dir", "s3"])` qui rend
   `DirStore(tmp_path)` ou `S3Store("s3://uske/results", client=FakeS3())`, et ces tests, un par
   scénario de `specs/journal-storage/spec.md` :
   - `test_same_lines_on_both_stores` : deux `append` successifs, puis `read("p")` rend les lignes
@@ -211,9 +211,9 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
     (S3) ou `FileExistsError` (répertoire) ;
   - `test_names_skip_reports` : `names()` ignore `reports`, et la pagination sur deux pages rend
     tous les noms.
-- [ ] 3.3 Lancer `uv run python -m pytest --no-cov -q tests/test_journal.py`. Attendu :
+- [x] 3.3 Lancer `uv run python -m pytest --no-cov -q tests/test_journal.py`. Attendu :
   `ModuleNotFoundError: No module named 'uske.journal'`.
-- [ ] 3.4 Créer `uske/journal.py` avec l'en-tête, `JournalError` et `DirStore` :
+- [x] 3.4 Créer `uske/journal.py` avec l'en-tête, `JournalError` et `DirStore` :
 
   ```python
   """Where a policy's journal lives: a directory, or immutable segments under an S3 prefix (design D1, D2)."""
@@ -265,7 +265,7 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
 
   Lancer `uv run python -m pytest --no-cov -q tests/test_journal.py -k dir`. Attendu : les tests
   du répertoire passent.
-- [ ] 3.5 Ajouter à `uske/journal.py` la partie lecture de `S3Store` :
+- [x] 3.5 Ajouter à `uske/journal.py` la partie lecture de `S3Store` :
 
   ```python
   class S3Store:
@@ -309,7 +309,7 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
   ```
 
   Lancer `uv run python -m pytest --no-cov -q tests/test_journal.py -k names`. Attendu : passe.
-- [ ] 3.6 Ajouter à `S3Store` l'écriture :
+- [x] 3.6 Ajouter à `S3Store` l'écriture :
 
   ```python
       def _check_versioning(self) -> None:
@@ -343,7 +343,7 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
 
   Lancer `uv run python -m pytest --no-cov -q tests/test_journal.py -k "segments or replay or
   refused or unversioned"`. Attendu : passe.
-- [ ] 3.7 Ajouter à `S3Store` les rapports, et la fonction de choix :
+- [x] 3.7 Ajouter à `S3Store` les rapports, et la fonction de choix :
 
   ```python
       def report_exists(self, relative: str) -> bool:
@@ -364,7 +364,7 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
   ```
 
   Lancer `uv run python -m pytest --no-cov -q tests/test_journal.py`. Attendu : tout passe.
-- [ ] 3.8 `make test`. Attendu : la couverture de `uske/journal.py` à 90 % au moins ; sinon, un test
+- [x] 3.8 `make test`. Attendu : la couverture de `uske/journal.py` à 90 % au moins ; sinon, un test
   de plus par branche que `--cov-report=term-missing` nomme. Commit :
   `feat(journal): un répertoire, ou des segments immuables sous un préfixe S3`.
 
@@ -412,7 +412,7 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
   format `%Y-%m-%dT%H:%M:%SZ`, et le passe aux écritures de `screen.py`. Lancer
   `uv run python -m pytest --no-cov -q tests/test_screen.py tests/test_screen_workflow.py`. Attendu :
   tout passe.
-- [ ] 4.12 Dans `uske/journal.py`, `S3Store._put` et `_list` convertissent
+- [x] 4.12 Dans `uske/journal.py`, `S3Store._put` et `_list` convertissent
   `botocore.exceptions.NoCredentialsError` en `JournalError("set AWS_ACCESS_KEY_ID,
   AWS_SECRET_ACCESS_KEY and AWS_ENDPOINT_URL for an s3:// --results")` (review.md, finding 7), avec
   un test dans `tests/test_journal.py`.

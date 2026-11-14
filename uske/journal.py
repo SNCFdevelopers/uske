@@ -72,7 +72,7 @@ class S3Store:
         bucket, _, prefix = url.removeprefix("s3://").partition("/")
         self.bucket, self.prefix = bucket, prefix.strip("/")
         if client is None:
-            import boto3  # ponytail: imported here, so a directory screening never loads it
+            import boto3  # ponytail: the client is built lazily, so a directory screening never opens one
             from botocore.config import Config
 
             client = boto3.client("s3", config=Config(s3={"addressing_style": "path"}))
