@@ -28,6 +28,16 @@ def _fail(where: str, exc: Exception) -> JournalError:
     return JournalError(f"{where}: {exc}")
 
 
+def _parse(raw: list[tuple[str, int, str]]) -> list[dict]:
+    out = []
+    for where, n, text in raw:
+        try:
+            out.append(current_state(json.loads(text)))
+        except json.JSONDecodeError as exc:
+            raise JournalError(f"{where}:{n}: {exc.msg}") from exc
+    return out
+
+
 class DirStore:
     def __init__(self, root: str | Path):
         self.root = Path(root)
@@ -47,12 +57,13 @@ class DirStore:
         ]
 
     def read(self, policy: str) -> list[dict]:
-        return results.read(results.path_for(self.root, policy))
+        return _parse(self.raw(policy))
 
     def append(
         self, policy: str, lines: list[dict], rule=results.keep
     ) -> tuple[int, list[str]]:
         path = results.path_for(self.root, policy)
+        self.read(policy)  # an unreadable line stops here, as a JournalError
         path.parent.mkdir(parents=True, exist_ok=True)
         # the lock file is never named *.jsonl: names() and the decisions read those
         with path.with_name(path.name + ".lock").open("a") as lock:
@@ -88,9 +99,18 @@ class S3Store:
             import boto3  # ponytail: the client is built lazily, so a directory screening never opens one
             from botocore.config import Config
 
-            client = boto3.client("s3", config=Config(s3={"addressing_style": "path"}))
+            try:
+                client = boto3.client(
+                    "s3", config=Config(s3={"addressing_style": "path"})
+                )
+            except ValueError as exc:  # e.g. an invalid AWS_ENDPOINT_URL
+                raise JournalError(f"s3://{self.bucket}: {exc}") from exc
         self.s3 = client
         self._versioned = False
+
+    def _guard(self, policy: str) -> None:
+        if policy == "reports":
+            raise JournalError("reports is reserved under an S3 prefix")
 
     def _key(self, *parts: str) -> str:
         return "/".join(p for p in (self.prefix, *parts) if p)
@@ -117,6 +137,7 @@ class S3Store:
         return sorted(n for n in names if n != "reports")
 
     def raw(self, policy: str) -> list[tuple[str, int, str]]:
+        self._guard(policy)
         out = []
         for obj in sorted(self._list(self._key(policy) + "/"), key=lambda o: o["Key"]):
             try:
@@ -133,7 +154,7 @@ class S3Store:
         return out
 
     def read(self, policy: str) -> list[dict]:
-        return [current_state(json.loads(t)) for _, _, t in self.raw(policy)]
+        return _parse(self.raw(policy))
 
     def _check_versioning(self) -> None:
         if self._versioned:

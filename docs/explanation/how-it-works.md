@@ -121,7 +121,8 @@ A closure merged in the policies repository while a screening runs is not one of
 screening judges from the commit it checked out, and the closure enters the journal only at the
 next screening's `import`, under that screening's `run`. Until then, the running screening may
 place the image. Outside the cluster, `uske screen` has no import: a line appended by hand to the
-journal file during a run wins as soon as it is written.
+journal file wins over the lines of a `uske screen` run (which passes its run and its start) written
+after it. A step run by hand without `--run` does not apply that rule.
 
 ## Decisions
 

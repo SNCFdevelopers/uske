@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
+import json
 import os
 import tempfile
 import unittest
@@ -11,7 +14,10 @@ from unittest import mock
 from botocore.exceptions import ClientError, EndpointConnectionError, NoCredentialsError
 
 from tests.fakes.s3 import FakeS3
+from uske import cli
 from uske.journal import DirStore, JournalError, S3Store, open_store
+
+POLICY = Path(__file__).parent / "fixtures" / "policies" / "standard.yaml"
 
 
 def line(digest, ts, state="sound", run="r1"):
@@ -182,6 +188,66 @@ class JournalTest(StoreCase):
             self.assertTrue((Path(tmp) / "p.jsonl.lock").exists())
             self.assertEqual(store.names(), ["p"])
             self.assertEqual(store.append("p", [B]), (1, []))
+
+    def test_a_bad_line_is_a_journal_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "fixture-standard.jsonl").write_text(
+                json.dumps(A) + "\n{oops\n"
+            )
+            for call in (
+                lambda: DirStore(tmp).read("fixture-standard"),
+                lambda: DirStore(tmp).append("fixture-standard", [B]),
+            ):
+                with self.assertRaisesRegex(
+                    JournalError, r"fixture-standard\.jsonl:2: "
+                ):
+                    call()
+            code, err = self.run_cli(
+                [
+                    "pending",
+                    "--policy",
+                    str(POLICY),
+                    "--plan",
+                    str(Path(tmp) / "plan.json"),
+                    "--results",
+                    tmp,
+                ]
+            )
+            self.assertEqual(code, 1)
+            self.assertRegex(err, r"^error: fixture-standard\.jsonl:2: ")
+            self.assertNotIn("Traceback", err)
+
+    def test_a_bad_segment_is_a_journal_error(self):
+        store, fake = self.s3()
+        fake.objects["results/p/1-a.jsonl"] = (json.dumps(A) + "\n{oops\n").encode()
+        with self.assertRaisesRegex(JournalError, r"1-a\.jsonl:2: "):
+            store.read("p")
+
+    def test_an_invalid_endpoint_is_a_journal_error(self):
+        with (
+            mock.patch.dict(
+                os.environ,
+                {"AWS_ENDPOINT_URL": "not a url", "AWS_DEFAULT_REGION": "us-east-1"},
+            ),
+            self.assertRaises(JournalError),
+        ):
+            S3Store("s3://b/p")
+
+    def test_a_policy_named_reports_is_reserved_on_s3(self):
+        store, fake = self.s3()
+        for call in (
+            lambda: store.read("reports"),
+            lambda: store.raw("reports"),
+            lambda: store.append("reports", [A]),
+        ):
+            with self.assertRaisesRegex(JournalError, "reserved"):
+                call()
+        self.assertEqual(fake.objects, {})
+
+    def run_cli(self, argv):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            return cli.main(argv), err.getvalue()
 
     def test_open_store(self):
         self.assertIsInstance(open_store("some/dir"), DirStore)

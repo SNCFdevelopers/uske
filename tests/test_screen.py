@@ -564,6 +564,13 @@ class Policies(Fakes):
             ],
         )
         self.assertIn("error: fixture-redistribution: s3://uske: unreachable", err)
+        self.assertFalse(
+            [
+                c
+                for c in self.calls()
+                if "--apply-plan" in c and "fixture-redistribution" in c
+            ]
+        )
 
     def test_a_failed_plan_fails_its_policy_only(self):
         os.environ["FAKE_FAIL"] = "plan:fixture-standard"
