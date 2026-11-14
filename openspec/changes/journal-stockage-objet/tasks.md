@@ -524,26 +524,26 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
 
 ## 9. La migration une fois depuis le PVC (design jumeau, Migration Plan)
 
-- [ ] 9.1 Dans `tests/test_orchestrator.py`, le test de `uske import --from-results <répertoire>
+- [x] 9.1 Dans `tests/test_orchestrator.py`, le test de `uske import --from-results <répertoire>
   --results s3://uske/results --run migrate` : chaque `<politique>.jsonl` devient **un** segment
   sous `<politique>/`, ses lignes inchangées hors `report`, dont le préfixe `/results/` est
   retiré ; chaque fichier sous `reports/` est copié à la même clé relative ; relancer la commande
   n'écrit rien.
-- [ ] 9.2 Le test du sens inverse, pour le retour arrière : `uske import --from-results
+- [x] 9.2 Le test du sens inverse, pour le retour arrière : `uske import --from-results
   s3://uske/results --results <répertoire> --run rollback` rend un `<politique>.jsonl` par
   politique, avec les mêmes lignes.
-- [ ] 9.3 Dans `cmd_import`, avec `--from-results` : `source = journal.open_store(args.from_results)`,
+- [x] 9.3 Dans `cmd_import`, avec `--from-results` : `source = journal.open_store(args.from_results)`,
   et pour chaque nom de `source.names()`, les lignes de `source.read(nom)`, `report` réécrit par
   `removeprefix("/results/")`, écrites par `store.append` ; les rapports listés par la source
   (`reports/…`), copiés par `put_report` sauf si `report_exists`. Lancer
   `uv run python -m pytest --no-cov -q tests/test_orchestrator.py -k from_results`. Attendu : passe.
-- [ ] 9.4 Créer `deploy/kind/migrate-journal.yaml`, un `Job` (image `uske`, `restartPolicy: Never`,
+- [x] 9.4 Créer `deploy/kind/migrate-journal.yaml`, un `Job` (image `uske`, `restartPolicy: Never`,
   `backoffLimit: 0`, les `resources` et le `securityContext` du template `uske`) qui monte le PVC
   `uske-results` en lecture seule et lance
-  `python -m uske import --from-results /results --results s3://uske/results --run migrate`
-  avec le secret et la `ConfigMap` `uske-journal`. Le banc ne s'en sert pas : il sert de modèle à
+  `python -m uske import --from-results /results --results s3://uske/results`
+  (image `uske:dev`, `imagePullPolicy: Never` sur le banc) avec le secret et la `ConfigMap` `uske-journal`. Le banc ne s'en sert pas : il sert de modèle à
   un overlay de production.
-- [ ] 9.5 `make test`, puis commit : `feat(cli): migrer le journal du volume vers le préfixe S3, et en revenir`.
+- [x] 9.5 `make test`, puis commit : `feat(cli): migrer le journal du volume vers le préfixe S3, et en revenir`.
 
 ## 10. La documentation (Plan de documentation)
 
