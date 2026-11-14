@@ -85,6 +85,36 @@ def cmd_list(args) -> None:
     _json([{"name": p.name, "path": str(p.path)} for p in found])
 
 
+def cmd_import(args) -> None:
+    """Pour the hand-written lines next to each policy into its journal, one segment per policy."""
+    found, errors = policies.load_dir(args.policies)
+    for error in errors:
+        print(f"skipped: {error}", file=sys.stderr)
+    todo = []
+    for p in found:  # every file is read before anything is written
+        written = Path(p.path).with_suffix(".journal.jsonl")
+        if written.exists():
+            try:
+                todo.append((p.name, decisions.read_journal(written)))
+            except decisions.JournalError as exc:
+                raise Failure(str(exc)) from exc
+    store = journal.open_store(args.results)
+    report = []
+    for name, lines in todo:
+        known = {
+            (x["digest"], x["state"], x.get("reason"), x.get("ts_origin"))
+            for x in store.read(name)
+        }
+        fresh = [
+            {**x, "ts_origin": x["ts"], "ts": _now(), "run": args.run_id}
+            for x in lines
+            if (x["digest"], x["state"], x.get("reason"), x["ts"]) not in known
+        ]
+        count = store.append(name, fresh)[0] if fresh else 0
+        report.append({"policy": name, "imported": count})
+    _json(report)
+
+
 def target(candidate: dict) -> dict:
     """What the workflow needs per digest: `regis` evaluates by digest, never by tag (D-24)."""
     repository = candidate["ref"]
@@ -686,6 +716,16 @@ def parser() -> argparse.ArgumentParser:
         help="checked before anything is listed: a failure here judges nothing",
     )
     s.set_defaults(run=cmd_list)
+
+    s = sub.add_parser(
+        "import", help="pour the hand-written journal lines into the journal"
+    )
+    s.add_argument("--policies", required=True)
+    s.add_argument("--results", required=True)
+    s.add_argument(
+        "--run", dest="run_id", required=True, help="the screening that imports"
+    )
+    s.set_defaults(run=cmd_import)
 
     s = sub.add_parser("prepare", help="the policy handed to knock, with admit: true")
     s.add_argument("--policy", required=True)

@@ -10,6 +10,7 @@ import contextlib
 import io
 import json
 import re
+import shutil
 import tempfile
 import unittest
 from datetime import UTC, datetime
@@ -1671,3 +1672,88 @@ class ObjectStore(Workdir):
             (0, ""),
         )
         self.assertEqual(len(self.segments()), 2)
+
+
+class Import(Workdir):
+    """`uske import`: hand-written journal lines enter the journal as one segment per policy."""
+
+    NOW = "2026-10-10T10:00:00Z"
+    NAME = "a-4711-redis-7"
+
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.object(cli, "_now", return_value=self.NOW)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.results = str(self.tmp / "results")
+
+    def do_import(self, policies: Path = ROOT / "policies", results: str | None = None):
+        return run(
+            "import", "--policies", str(policies),
+            "--results", results or self.results, "--run", "R",
+        )  # fmt: skip
+
+    def test_a_closure_approved_during_a_screening_enters_the_journal(self):
+        code, out = self.do_import()
+        self.assertEqual(code, 0)
+        self.assertEqual(out, [{"policy": self.NAME, "imported": 5}])
+        lines = journal.open_store(self.results).read(self.NAME)
+        origin = [json.loads(t) for t in JOURNAL.read_text().splitlines()]
+        self.assertEqual([x["ts"] for x in lines], [self.NOW] * 5)
+        self.assertEqual({x["run"] for x in lines}, {"R"})
+        self.assertEqual([x["ts_origin"] for x in lines], [x["ts"] for x in origin])
+        closure = next(x for x in lines if x["state"] == "abandoned")
+        self.assertEqual(closure["arbitration"]["by"], "cao-data")
+
+    def test_importing_twice_adds_nothing(self):
+        self.do_import()
+        before = Path(self.results, f"{self.NAME}.jsonl").read_text()
+        self.assertEqual(self.do_import()[1], [{"policy": self.NAME, "imported": 0}])
+        self.assertEqual(Path(self.results, f"{self.NAME}.jsonl").read_text(), before)
+
+    def test_an_invalid_line_writes_nothing_and_names_file_and_line(self):
+        repo = self.tmp / "policies"
+        shutil.copytree(ROOT / "policies", repo)
+        bad = repo / "projets" / "a-4711" / "redis-7.journal.jsonl"
+        good = JOURNAL.read_text().splitlines()
+        for broken, line in (
+            ("{not json", 2),
+            (json.dumps({"digest": D1, "state": "x"}), 2),
+        ):
+            bad.write_text("\n".join([good[0], broken]) + "\n")
+            code, err = run_err(
+                "import",
+                "--policies",
+                str(repo),
+                "--results",
+                self.results,
+                "--run",
+                "R",
+            )
+            self.assertEqual(code, 1)
+            self.assertIn(f"redis-7.journal.jsonl:{line}", err)
+            self.assertFalse(Path(self.results).exists())
+
+    def test_a_state_outside_the_outcomes_is_not_an_error(self):
+        self.assertEqual(self.do_import()[0], 0)  # the fixture carries `abandoned`
+
+    def test_a_policy_without_a_journal_file_is_skipped(self):
+        found = self.tmp / "policies"
+        found.mkdir()
+        shutil.copy(ROOT / "policies" / "projets" / "a-4711" / "redis-7.yaml", found)
+        self.assertEqual(self.do_import(found), (0, []))
+
+    def test_on_s3_each_policy_gets_one_segment(self):
+        fake = FakeS3()
+        real = journal.S3Store
+        patcher = mock.patch.object(
+            journal, "S3Store", lambda url: real(url, client=fake)
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        out = self.do_import(results="s3://uske/results")[1]
+        self.assertEqual(out, [{"policy": self.NAME, "imported": 5}])
+        self.assertEqual(len([k for k in fake.objects if k.endswith(".jsonl")]), 1)
+        self.assertEqual(
+            self.do_import(results="s3://uske/results")[1][0]["imported"], 0
+        )
