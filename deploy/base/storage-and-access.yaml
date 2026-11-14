@@ -1,5 +1,5 @@
-# Results outlive screenings: one append-only file per policy, written by the merge only (the
-# snapshot leaves only its mark, `.pending-merge/<run>`, beside them).
+# The journal before its S3 prefix: no template mounts it any more. Kept until the migration
+# Job has copied it to the bucket (docs/how-to/operate.md), then removed.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

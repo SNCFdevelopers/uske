@@ -69,7 +69,7 @@ patches:
           - {name: registry-ca, secret: {secretName: registry-ca}}
           - {name: knock-key, secret: {secretName: uske-knock-key}}
       # checkout: the policy file and the rule sets only, from the host; the work artifact then
-      # stays small. The journal's copy comes from the snapshot, as in the base.
+      # stays small.
       - op: replace
         path: /spec/templates/4/container
         value:
@@ -77,13 +77,10 @@ patches:
           command: [sh, -c]
           args:
             - >-
-              set -o pipefail && mkdir -p /work/repo /work/results &&
+              set -o pipefail && mkdir -p /work/repo &&
               policy="{{workflow.parameters.path}}" &&
               tar -C /repository -cf - "${policy#/work/repo/}" "{{workflow.parameters.playbooks}}"
-              | tar -C /work/repo -xf - &&
-              if [ -f "/tmp/snapshot/{{workflow.parameters.name}}.jsonl" ]; then
-                cp "/tmp/snapshot/{{workflow.parameters.name}}.jsonl" /work/results/;
-              fi
+              | tar -C /work/repo -xf -
           volumeMounts:
             - {name: work, mountPath: /work}
             - {name: repository, mountPath: /repository, readOnly: true}

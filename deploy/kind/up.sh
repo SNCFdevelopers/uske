@@ -201,6 +201,15 @@ kubectl -n "$NS" create secret generic uske-knock \
 # The artifact repository's credentials (artifacts.yaml): created once, never committed.
 kubectl -n "$NS" get secret uske-artifacts >/dev/null 2>&1 || kubectl -n "$NS" create secret generic uske-artifacts \
   --from-literal=accesskey=uske --from-literal=secretkey="$(openssl rand -hex 16)"
+# The journal's prefix (s3://uske/results, the same store): the artifact repository's keys, since
+# RustFS grants no right by prefix. The address is no secret: a ConfigMap.
+kubectl -n "$NS" create secret generic uske-journal \
+  --from-literal=accesskey="$(kubectl -n "$NS" get secret uske-artifacts -o jsonpath='{.data.accesskey}' | base64 -d)" \
+  --from-literal=secretkey="$(kubectl -n "$NS" get secret uske-artifacts -o jsonpath='{.data.secretkey}' | base64 -d)" \
+  --dry-run=client -o yaml | kubectl apply -f -
+kubectl -n "$NS" create configmap uske-journal \
+  --from-literal=AWS_ENDPOINT_URL=http://artifacts:9000 --from-literal=AWS_DEFAULT_REGION=us-east-1 \
+  --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n "$NS" create secret generic uske-harbor \
   --from-literal=HARBOR_HOST="$REGISTRY" --from-literal=SSL_CERT_FILE=/etc/registry-ca/bundle.pem \
   --dry-run=client -o yaml | kubectl apply -f -
@@ -263,8 +272,13 @@ docker.io/library/hello-world@sha256:5e23090353324d887c48ad5e5c56d294eab81588df9
 #    evaluation inconclusive. The CronWorkflow is suspended here; this Workflow, named, is the one waited for.
 #    Argo creates the bucket only on a first write, and an optional input in a missing bucket is
 #    an error, not "absent": create it first, from inside the store (200 when it already exists).
+#    Versioned: the journal lives there too, and uske refuses to write to an unversioned bucket.
 kubectl -n "$NS" exec deploy/artifacts -- sh -c 'curl -fsS -o /dev/null -X PUT --aws-sigv4 "aws:amz:us-east-1:s3" \
-  --user "$RUSTFS_ACCESS_KEY:$RUSTFS_SECRET_KEY" http://localhost:9000/uske'
+  --user "$RUSTFS_ACCESS_KEY:$RUSTFS_SECRET_KEY" http://localhost:9000/uske &&
+  curl -fsS -o /dev/null -X PUT --aws-sigv4 "aws:amz:us-east-1:s3" \
+  --user "$RUSTFS_ACCESS_KEY:$RUSTFS_SECRET_KEY" -H "Content-Type: application/xml" \
+  --data "<VersioningConfiguration xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"><Status>Enabled</Status></VersioningConfiguration>" \
+  "http://localhost:9000/uske?versioning"'
 wf="$(kubectl -n "$NS" create -f "$HERE/grype-db.yaml" -o name)"
 # `kubectl wait` takes one condition: poll the phase, so a failed fill stops here at once.
 phase=""
