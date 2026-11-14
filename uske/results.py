@@ -120,6 +120,8 @@ def overridden(
     existing: list[dict], new_lines: list[dict], run: str, since: str
 ) -> tuple[list[dict], list[str]]:
     """New lines minus those on a digest that another run, or a hand, wrote on after `since` (spec journal-storage)."""
+    # ponytail: several winners on one digest, the message names the last in file order, not the
+    # newest by ts; the refusal is right either way. Keep the max ts if a message ever misleads.
     winners = {
         line["digest"]: line
         for line in existing

@@ -78,6 +78,15 @@ class OverriddenTest(unittest.TestCase):
         self.assertIn("D", refused[0])
         self.assertIn("quarantine", refused[0])
 
+    def test_a_line_from_another_named_run_wins(self):
+        existing = [line("D", "2026-11-14T05:10:00Z", "quarantine", run="Q")]
+        new = [line("D", "2026-11-14T05:20:00Z", run="R")]
+        kept, refused = results.overridden(
+            existing, new, run="R", since="2026-11-14T05:00:00Z"
+        )
+        self.assertEqual(kept, [])
+        self.assertEqual(len(refused), 1)
+
     def test_lines_of_the_same_run_never_conflict(self):
         existing = [line("D", "2026-11-14T05:10:00Z", run="R")]
         new = [line("D", "2026-11-14T05:20:00Z", run="R", placed="sha256:p")]

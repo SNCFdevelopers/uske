@@ -124,11 +124,11 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
 
 ## 2. La règle d'ajout, pure (spec `journal-storage`)
 
-- [ ] 2.1 Créer `tests/test_results.py` avec les tests de `results.keep` : copier les cas de
+- [x] 2.1 Créer `tests/test_results.py` avec les tests de `results.keep` : copier les cas de
   `results.append` que couvre aujourd'hui `tests/test_orchestrator.py` (chercher
   `grep -n "append" tests/test_orchestrator.py`) en appelant `results.keep(existing, new)` au lieu
   d'`append`, et en comparant `kept` aux lignes qu'`append` écrivait.
-- [ ] 2.2 Ajouter à `tests/test_results.py` les trois tests de `results.overridden` :
+- [x] 2.2 Ajouter à `tests/test_results.py` les trois tests de `results.overridden` :
 
   ```python
   from uske import results
@@ -154,14 +154,14 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
       assert len(kept) == 1 and refused == []
   ```
 
-- [ ] 2.3 Lancer `uv run python -m pytest --no-cov -q tests/test_results.py`. Attendu : des échecs
+- [x] 2.3 Lancer `uv run python -m pytest --no-cov -q tests/test_results.py`. Attendu : des échecs
   `AttributeError: module 'uske.results' has no attribute 'keep'`.
-- [ ] 2.4 Dans `uske/results.py`, déplacer le corps de calcul d'`append` (de `last: dict[...] = {}`
+- [x] 2.4 Dans `uske/results.py`, déplacer le corps de calcul d'`append` (de `last: dict[...] = {}`
   jusqu'à la fin de la boucle `for line in new_lines`) dans une fonction
   `keep(existing: list[dict], new_lines: list[dict]) -> tuple[list[dict], list[str]]` qui remplace
   `read(path)` par `existing` et rend `(kept, stale)`. `append` devient : `kept, stale =
   keep(read(path), new_lines)`, puis l'écriture inchangée.
-- [ ] 2.5 Ajouter à `uske/results.py` :
+- [x] 2.5 Ajouter à `uske/results.py` :
 
   ```python
   def overridden(existing: list[dict], new_lines: list[dict], run: str, since: str) -> tuple[list[dict], list[str]]:
@@ -179,9 +179,9 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
       return kept, refused
   ```
 
-- [ ] 2.6 Lancer `uv run python -m pytest --no-cov -q tests/test_results.py tests/test_screen.py
+- [x] 2.6 Lancer `uv run python -m pytest --no-cov -q tests/test_results.py tests/test_screen.py
   tests/test_orchestrator.py`. Attendu : `passed`, aucun `failed`.
-- [ ] 2.7 `make test`, puis commit : `refactor(results): la règle d'ajout et la règle de l'autre run, pures`.
+- [x] 2.7 `make test`, puis commit : `refactor(results): la règle d'ajout et la règle de l'autre run, pures`.
 
 ## 3. Deux supports du journal (spec `journal-storage`)
 
