@@ -84,8 +84,50 @@ def cmd_list(args) -> None:
     _json([{"name": p.name, "path": str(p.path)} for p in found])
 
 
+def _migrate(args) -> None:
+    """Copy a whole journal, reports included, from one store to the other: lines verbatim."""
+    if args.policies:
+        raise Failure("--from-results and --policies exclude each other")
+    source, store = (
+        journal.open_store(args.from_results),
+        journal.open_store(args.results),
+    )
+
+    def key(line: dict) -> str:
+        return json.dumps(outcomes.current_state(dict(line)), sort_keys=True)
+
+    todo = []  # everything is read before anything is written
+    for name in source.names():
+        lines = [json.loads(t) for _, _, t in source.raw(name)]
+        for line in lines:
+            if isinstance(line.get("report"), str):
+                line["report"] = line["report"].removeprefix("/results/")
+        have = {key(x) for x in store.read(name)}
+        todo.append((name, [x for x in lines if key(x) not in have]))
+    report = []
+    for name, fresh in todo:
+        count = (
+            store.append(name, fresh, rule=lambda _, new: (new, []))[0] if fresh else 0
+        )
+        report.append({"policy": name, "imported": count})
+    copied = 0
+    for rel in source.report_keys():
+        if store.report_exists(rel):
+            continue
+        with tempfile.TemporaryDirectory() as tmp:
+            body = Path(tmp, "report")
+            body.write_bytes(source.get_report(rel))
+            store.put_report(rel, body)
+        copied += 1
+    _json([*report, {"reports": copied}])
+
+
 def cmd_import(args) -> None:
     """Pour the hand-written lines next to each policy into its journal, one segment per policy."""
+    if args.from_results:
+        return _migrate(args)
+    if not (args.policies and args.run_id):
+        raise Failure("import needs --policies and --run, or --from-results")
     found, errors = policies.load_dir(args.policies)
     for error in errors:
         print(f"skipped: {error}", file=sys.stderr)
@@ -659,10 +701,20 @@ def parser() -> argparse.ArgumentParser:
     s = sub.add_parser(
         "import", help="pour the hand-written journal lines into the journal"
     )
-    s.add_argument("--policies", required=True)
+    s.add_argument(
+        "--policies", help="where the hand-written lines are (not with --from-results)"
+    )
     s.add_argument("--results", required=True)
     s.add_argument(
-        "--run", dest="run_id", required=True, help="the screening that imports"
+        "--run",
+        dest="run_id",
+        help="the screening that imports (unused by --from-results)",
+    )
+    s.add_argument(
+        "--from-results",
+        help="a store (directory or s3://) to copy whole into --results, lines verbatim "
+        "(the old volume's /results/ prefix dropped from `report`) and reports included; "
+        "the way back for a rollback",
     )
     s.set_defaults(run=cmd_import)
 

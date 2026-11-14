@@ -1,0 +1,45 @@
+# One-off migration of the journal and the reports from the volume `uske-results` to the S3
+# prefix. Not part of the bench (it is not in kustomization.yaml): a model for a production
+# overlay. Run it with the CronWorkflow suspended and no Workflow running, then wait for the
+# Job to complete; a rerun writes nothing. Rollback, once the volume is mounted writable again:
+# python -m uske import --from-results s3://uske/results --results /results
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: uske-migrate-journal
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: uske
+          command: [python, -m, uske]
+          args: [import, --from-results, /results, --results, s3://uske/results, --run, migrate]
+          workingDir: /app
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: {drop: [ALL]}
+          env:
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom: {secretKeyRef: {name: uske-journal, key: accesskey}}
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom: {secretKeyRef: {name: uske-journal, key: secretkey}}
+            - name: AWS_ENDPOINT_URL
+              valueFrom: {configMapKeyRef: {name: uske-journal, key: AWS_ENDPOINT_URL}}
+            - name: AWS_DEFAULT_REGION
+              valueFrom: {configMapKeyRef: {name: uske-journal, key: AWS_DEFAULT_REGION}}
+          volumeMounts:
+            - {name: results, mountPath: /results, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: results
+          persistentVolumeClaim: {claimName: uske-results, readOnly: true}
+        - name: tmp
+          emptyDir: {}

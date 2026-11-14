@@ -1848,3 +1848,96 @@ class Import(Workdir):
         self.assertEqual(
             self.do_import(results="s3://uske/results")[1][0]["imported"], 0
         )
+
+
+class FromResults(Workdir):
+    """`uske import --from-results`: the volume's journal and reports move to S3, and back."""
+
+    URL = "s3://uske/results"
+
+    def setUp(self):
+        super().setUp()
+        self.fake = FakeS3()
+        real = journal.S3Store
+        patcher = mock.patch.object(
+            journal, "S3Store", lambda url: real(url, client=self.fake)
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.volume = self.tmp / "volume"
+        (self.volume / "reports" / "p" / "sha256-a").mkdir(parents=True)
+        (self.volume / "reports" / "p" / "sha256-a" / "r.html").write_text("<html>")
+        (self.volume / "reports" / "p" / "sha256-a" / "r.json").write_text("{}")
+        self.lines = [
+            {"digest": "sha256:a", "state": "quarantine", "ts": "2026-09-01T00:00:00Z",
+             "run": "old-1", "report": "/results/reports/p/sha256-a/r.html"},
+            {"digest": "sha256:a", "state": "direct-placement", "ts": "2026-09-02T00:00:00Z",
+             "run": "old-2", "report": "reports/p/sha256-a/r.json", "extra": "é"},
+            {"digest": "sha256:b", "state": "quarantine", "ts": "2026-09-03T00:00:00Z"},
+        ]  # fmt: skip
+        (self.volume / "p.jsonl").write_text(
+            "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in self.lines)
+        )
+        (self.volume / "q.jsonl").write_text("")
+        (self.volume / "reports" / "link").symlink_to(self.volume / "p.jsonl")
+
+    def migrate(self, source, dest):
+        return run("import", "--from-results", source, "--results", dest)
+
+    def test_the_volume_moves_to_the_prefix_and_a_rerun_writes_nothing(self):
+        code, out = self.migrate(str(self.volume), self.URL)
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            out,
+            [
+                {"policy": "p", "imported": 3},
+                {"policy": "q", "imported": 0},
+                {"reports": 2},
+            ],
+        )
+        segments = [k for k in self.fake.objects if k.endswith(".jsonl")]
+        self.assertEqual(len(segments), 1)
+        got = journal.open_store(self.URL).read("p")
+        want = [dict(x) for x in self.lines]
+        want[0]["report"] = "reports/p/sha256-a/r.html"
+        self.assertEqual(got, want)
+        self.assertEqual(
+            self.fake.objects["results/reports/p/sha256-a/r.html"], b"<html>"
+        )
+        self.assertNotIn("results/reports/link", self.fake.objects)
+        before = dict(self.fake.objects)
+        self.assertEqual(
+            self.migrate(str(self.volume), self.URL)[1],
+            [{"policy": "p", "imported": 0}, {"policy": "q", "imported": 0}, {"reports": 0}],
+        )  # fmt: skip
+        self.assertEqual(self.fake.objects, before)
+
+    def test_the_way_back_gives_one_file_per_policy(self):
+        self.migrate(str(self.volume), self.URL)
+        back = str(self.tmp / "back")
+        code, out = self.migrate(self.URL, back)
+        self.assertEqual(code, 0)
+        self.assertEqual(out, [{"policy": "p", "imported": 3}, {"reports": 2}])
+        self.assertEqual(
+            sorted(p.name for p in Path(back).glob("*.jsonl")), ["p.jsonl"]
+        )
+        self.assertEqual(
+            [x["digest"] for x in results.read(Path(back, "p.jsonl"))],
+            ["sha256:a", "sha256:a", "sha256:b"],
+        )
+        self.assertEqual(Path(back, "reports/p/sha256-a/r.html").read_text(), "<html>")
+        self.assertEqual(self.migrate(self.URL, back)[1][0]["imported"], 0)
+
+    def test_a_line_missing_from_the_destination_is_added_alone(self):
+        there = {**self.lines[0], "report": "reports/p/sha256-a/r.html"}
+        journal.open_store(self.URL).append("p", [there])
+        self.assertEqual(self.migrate(str(self.volume), self.URL)[1][0]["imported"], 2)
+        self.assertEqual(len(journal.open_store(self.URL).read("p")), 3)
+
+    def test_policies_and_from_results_exclude_each_other(self):
+        code, _ = run("import", "--from-results", str(self.volume), "--policies", "x",
+                      "--results", self.URL)  # fmt: skip
+        self.assertEqual(code, 1)
+
+    def test_without_from_results_policies_and_run_are_still_needed(self):
+        self.assertEqual(run("import", "--results", self.URL)[0], 1)

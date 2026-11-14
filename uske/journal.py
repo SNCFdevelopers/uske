@@ -62,6 +62,17 @@ class DirStore:
     def report_exists(self, relative: str) -> bool:
         return (self.root / relative).exists()
 
+    def report_keys(self) -> list[str]:
+        base = self.root / "reports"
+        return sorted(
+            str(f.relative_to(self.root))
+            for f in base.rglob("*")
+            if f.is_file() and not f.is_symlink()
+        )
+
+    def get_report(self, relative: str) -> bytes:
+        return (self.root / relative).read_bytes()
+
     def put_report(self, relative: str, source: Path) -> None:
         target = self.root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -178,6 +189,17 @@ class S3Store:
                 return False
             raise _fail(f"s3://{self.bucket}/{key}", exc) from exc
         except BotoCoreError as exc:
+            raise _fail(f"s3://{self.bucket}/{key}", exc) from exc
+
+    def report_keys(self) -> list[str]:
+        cut = len(self._key("")) + (1 if self.prefix else 0)
+        return sorted(o["Key"][cut:] for o in self._list(self._key("reports") + "/"))
+
+    def get_report(self, relative: str) -> bytes:
+        key = self._key(relative)
+        try:
+            return self.s3.get_object(Bucket=self.bucket, Key=key)["Body"].read()
+        except (BotoCoreError, ClientError) as exc:
             raise _fail(f"s3://{self.bucket}/{key}", exc) from exc
 
     def put_report(self, relative: str, source: Path) -> None:
