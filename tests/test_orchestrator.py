@@ -1711,6 +1711,18 @@ class Import(Workdir):
         self.assertEqual(self.do_import()[1], [{"policy": self.NAME, "imported": 0}])
         self.assertEqual(Path(self.results, f"{self.NAME}.jsonl").read_text(), before)
 
+    def test_lines_already_in_the_journal_under_their_own_ts_are_not_imported(self):
+        origin = [json.loads(t) for t in JOURNAL.read_text().splitlines()]
+        later = {**origin[0], "state": "placed", "ts": "2026-10-01T00:00:00Z"}
+        later.pop("report")
+        migrated = sorted([*origin, later], key=lambda x: x["ts"])
+        journal.open_store(self.results).append(self.NAME, migrated)
+        self.assertEqual(self.do_import()[1], [{"policy": self.NAME, "imported": 0}])
+        lines = journal.open_store(self.results).read(self.NAME)
+        self.assertEqual(len(lines), 6)
+        mine = [x for x in lines if x["digest"] == origin[0]["digest"]]
+        self.assertEqual(mine[-1]["state"], "placed")
+
     def test_an_invalid_line_writes_nothing_and_names_file_and_line(self):
         repo = self.tmp / "policies"
         shutil.copytree(ROOT / "policies", repo)

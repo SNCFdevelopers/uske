@@ -101,9 +101,11 @@ def cmd_import(args) -> None:
     store = journal.open_store(args.results)
     report = []
     for name, lines in todo:
+        # a file line is already there under its own ts (a migrated journal) or as ts_origin
         known = {
-            (x["digest"], x["state"], x.get("reason"), x.get("ts_origin"))
+            (x["digest"], x["state"], x.get("reason"), x.get(k))
             for x in store.read(name)
+            for k in ("ts", "ts_origin")
         }
         fresh = [
             {**x, "ts_origin": x["ts"], "ts": _now(), "run": args.run_id}
