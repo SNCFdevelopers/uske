@@ -595,14 +595,14 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
 
 ## 12. Vérification sur le banc
 
-- [ ] 12.1 `make test`, `make lint`, `make security`. Attendu : tous sortent avec le code 0.
-- [ ] 12.2 `deploy/kind/up.sh`, puis `argo submit --from cronworkflow/uske -n uske --wait`.
+- [x] 12.1 `make test`, `make lint`, `make security`. Attendu : tous sortent avec le code 0.
+- [x] 12.2 `deploy/kind/up.sh`, puis `argo submit --from cronworkflow/uske -n uske --wait`.
   Attendu : `Succeeded`.
-- [ ] 12.3 Avec les variables de la tâche 1.5 : `uv run python -c "import boto3; from
+- [x] 12.3 Avec les variables de la tâche 1.5 : `uv run python -c "import boto3; from
   botocore.config import Config; s3 = boto3.client('s3', config=Config(s3={'addressing_style':
   'path'})); print(sorted(o['Key'] for o in s3.list_objects_v2(Bucket='uske',
   Prefix='results/')['Contents']))"`. Attendu : des clés `results/<politique>/<horodatage>-….jsonl`.
-- [ ] 12.4 `uv run uske decisions --results s3://uske/results --format text`. Attendu : les
+- [x] 12.4 `uv run uske decisions --results s3://uske/results --format text`. Attendu : les
   décisions du screening.
 - [ ] 12.5 Un second `argo submit --from cronworkflow/uske -n uske --wait`, puis
   `list_object_versions(Bucket='uske', Prefix='results/')` : attendu, une seule version par clé.
