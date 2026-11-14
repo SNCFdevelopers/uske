@@ -604,16 +604,16 @@ Classement relu avec la skill `diataxis` (variante `uske`) :
   Prefix='results/')['Contents']))"`. Attendu : des clés `results/<politique>/<horodatage>-….jsonl`.
 - [x] 12.4 `uv run uske decisions --results s3://uske/results --format text`. Attendu : les
   décisions du screening.
-- [ ] 12.5 Un second `argo submit --from cronworkflow/uske -n uske --wait`, puis
+- [x] 12.5 Un second `argo submit --from cronworkflow/uske -n uske --wait`, puis
   `list_object_versions(Bucket='uske', Prefix='results/')` : attendu, une seule version par clé.
 
 ## 13. Retirer le PVC, après la migration vérifiée
 
-- [ ] 13.1 Dans `deploy/base/storage-and-access.yaml`, supprimer le `PersistentVolumeClaim`
+- [x] 13.1 Dans `deploy/base/storage-and-access.yaml`, supprimer le `PersistentVolumeClaim`
   `uske-results` ; dans `deploy/kind/kustomization.yaml`, retirer ce qui le nomme.
   `deploy/kind/migrate-journal.yaml` le garde : un overlay de production qui migre le déclare
   encore, et le retire après sa propre vérification.
-- [ ] 13.2 `make lint`, puis commit : `feat(deploy): retirer le volume uske-results, le journal est migré`.
+- [x] 13.2 `make lint`, puis commit : `feat(deploy): retirer le volume uske-results, le journal est migré`.
 
 ## 14. Clôture
 

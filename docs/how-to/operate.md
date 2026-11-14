@@ -337,9 +337,10 @@ prefix once, before the first screening that writes there. The copy keeps every 
    delete the Job first.
 5. Check the copy: read a few images you know with `uske decisions --results s3://<bucket>/<prefix>`,
    as in [Why was an image not placed?](#why-was-an-image-not-placed).
-6. Deploy the new `WorkflowTemplate`. Keep the journal's PersistentVolumeClaim in your
-   manifests until you no longer need a rollback: with a pruning deploy (`kubectl apply --prune`,
-   Argo CD), removing it from the manifests deletes the volume and its data.
+6. Deploy the new `WorkflowTemplate`. This version's `deploy/base` no longer declares the
+   PersistentVolumeClaim `uske-results`. With a pruning deploy (`kubectl apply --prune`, Argo CD),
+   deploying it deletes the volume and its data: declare the claim in your overlay until you no
+   longer need a rollback, then remove it there.
 7. Resume the screenings:
 
    ```bash
