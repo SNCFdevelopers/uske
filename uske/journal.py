@@ -1,0 +1,156 @@
+"""Where a policy's journal lives: a directory, or immutable segments under an S3 prefix (design D1, D2)."""
+
+from __future__ import annotations
+
+import json
+import re
+import secrets
+from datetime import UTC, datetime
+from pathlib import Path
+
+from uske import results
+from uske.outcomes import current_state
+
+
+class JournalError(Exception):
+    """The journal cannot be read or written: the step stops before any placement."""
+
+
+class DirStore:
+    def __init__(self, root: str | Path):
+        self.root = Path(root)
+
+    def names(self) -> list[str]:
+        return sorted(p.stem for p in self.root.glob("*.jsonl") if p.is_file())
+
+    def raw(self, policy: str) -> list[tuple[str, int, str]]:
+        path = results.path_for(self.root, policy)
+        if not path.exists():
+            return []
+        text = path.read_text("utf-8").split("\n")
+        return [
+            (path.name, n, t.removesuffix("\r"))
+            for n, t in enumerate(text, 1)
+            if t.strip()
+        ]
+
+    def read(self, policy: str) -> list[dict]:
+        return results.read(results.path_for(self.root, policy))
+
+    def append(self, policy: str, lines: list[dict]) -> tuple[int, list[str]]:
+        return results.append(results.path_for(self.root, policy), lines)
+
+    def report_exists(self, relative: str) -> bool:
+        return (self.root / relative).exists()
+
+    def put_report(self, relative: str, source: Path) -> None:
+        target = self.root / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with source.open("rb") as src, target.open("xb") as dst:
+            dst.write(src.read())
+
+
+class S3Store:
+    def __init__(self, url: str, client=None):
+        bucket, _, prefix = url.removeprefix("s3://").partition("/")
+        self.bucket, self.prefix = bucket, prefix.strip("/")
+        if client is None:
+            import boto3  # ponytail: imported here, so a directory screening never loads it
+            from botocore.config import Config
+
+            client = boto3.client("s3", config=Config(s3={"addressing_style": "path"}))
+        self.s3 = client
+        self._versioned = False
+
+    def _key(self, *parts: str) -> str:
+        return "/".join(p for p in (self.prefix, *parts) if p)
+
+    def _list(self, prefix: str, delimiter: str | None = None) -> list[dict]:
+        pages = self.s3.get_paginator("list_objects_v2").paginate(
+            Bucket=self.bucket,
+            Prefix=prefix,
+            **({"Delimiter": delimiter} if delimiter else {}),
+        )
+        out: list[dict] = []
+        for page in pages:
+            out += page.get("Contents", []) + page.get("CommonPrefixes", [])
+        return out
+
+    def names(self) -> list[str]:
+        found = self._list(self._key("") + ("/" if self.prefix else ""), delimiter="/")
+        names = [
+            o["Prefix"].rstrip("/").rsplit("/", 1)[-1] for o in found if "Prefix" in o
+        ]
+        return sorted(n for n in names if n != "reports")
+
+    def raw(self, policy: str) -> list[tuple[str, int, str]]:
+        out = []
+        for obj in sorted(self._list(self._key(policy) + "/"), key=lambda o: o["Key"]):
+            body = (
+                self.s3.get_object(Bucket=self.bucket, Key=obj["Key"])["Body"]
+                .read()
+                .decode("utf-8")
+            )
+            name = obj["Key"].rsplit("/", 1)[-1]
+            out += [
+                (name, n, t.removesuffix("\r"))
+                for n, t in enumerate(body.split("\n"), 1)
+                if t.strip()
+            ]
+        return out
+
+    def read(self, policy: str) -> list[dict]:
+        return [current_state(json.loads(t)) for _, _, t in self.raw(policy)]
+
+    def _check_versioning(self) -> None:
+        if self._versioned:
+            return
+        try:
+            status = self.s3.get_bucket_versioning(Bucket=self.bucket).get("Status")
+        except Exception as exc:  # refused or unreachable: never write blind
+            raise JournalError(
+                f"{self.bucket}: cannot read the bucket's versioning: {exc}"
+            ) from exc
+        if status != "Enabled":
+            raise JournalError(
+                f"{self.bucket}: versioning is {status or 'off'}, the journal needs it Enabled"
+            )
+        self._versioned = True
+
+    def _put(self, key: str, body: bytes) -> None:
+        try:
+            self.s3.put_object(Bucket=self.bucket, Key=key, Body=body, IfNoneMatch="*")
+        except Exception as exc:
+            raise JournalError(f"s3://{self.bucket}/{key}: {exc}") from exc
+
+    def append(self, policy: str, lines: list[dict]) -> tuple[int, list[str]]:
+        kept, stale = results.keep(self.read(policy), lines)
+        if not kept:
+            return 0, stale
+        self._check_versioning()
+        run = re.sub(r"[^a-z0-9.-]", "-", (kept[0].get("run") or "none").lower())[:63]
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+        key = self._key(policy, f"{stamp}-{run}-{secrets.token_hex(4)}.jsonl")
+        self._put(
+            key,
+            "".join(
+                json.dumps(line, ensure_ascii=False) + "\n" for line in kept
+            ).encode(),
+        )
+        return len(kept), stale
+
+    def report_exists(self, relative: str) -> bool:
+        try:
+            self.s3.head_object(Bucket=self.bucket, Key=self._key(relative))
+            return True
+        except Exception:  # noqa: BLE001 - any failure means "not there yet"
+            return False
+
+    def put_report(self, relative: str, source: Path) -> None:
+        self._check_versioning()
+        self._put(self._key(relative), source.read_bytes())
+
+
+def open_store(results_arg: str | Path) -> DirStore | S3Store:
+    text = str(results_arg)
+    return S3Store(text) if text.startswith("s3://") else DirStore(text)
