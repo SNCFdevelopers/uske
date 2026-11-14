@@ -127,12 +127,18 @@ def overridden(
         for line in existing
         if (line.get("ts") or "") > since and line.get("run") != run
     }
-    kept = [line for line in new_lines if line["digest"] not in winners]
+    # a placement line records a fact (knock already placed the image): it is never refused
+    lost = [
+        line
+        for line in new_lines
+        if line["digest"] in winners and not line.get("placed")
+    ]
+    kept = [line for line in new_lines if not any(line is x for x in lost)]
     refused = [
         f"{line['digest']}: {w['state']}{' (' + w['reason'] + ')' if w.get('reason') else ''} of {w['ts']} "
         f"wins over this run's {line['state']}"
-        for line in new_lines
-        if (w := winners.get(line["digest"]))
+        for line in lost
+        if (w := winners[line["digest"]])
     ]
     return kept, refused
 

@@ -61,7 +61,9 @@ laquelle la commande démarre. Sans `--since`, une sous-commande d'étape qui é
 cette empreinte ; elle SHALL nommer sur sa sortie d'erreur chacune d'elles avec la politique,
 l'empreinte, l'état, la raison et la date de la ligne qui l'emporte ; elle SHALL écrire les autres
 lignes, puis MUST sortir avec le code 1. Les lignes d'un même `run`, celles que `uske import` écrit
-pour lui comprises, ne sont jamais un conflit entre elles.
+pour lui comprises, ne sont jamais un conflit entre elles. Une ligne de placement (qui porte
+`placed`) constate un fait, le placeur ayant déjà placé l'image : elle MUST être écrite même quand
+une autre ligne l'emporte sur son empreinte, pour que le journal reste fidèle au registre.
 
 #### Scenario: Une quarantaine écrite pendant le jugement
 
@@ -76,6 +78,13 @@ pour lui comprises, ne sont jamais un conflit entre elles.
 - **GIVEN** une étape `record` du `run` R qui a écrit sur D
 - **WHEN** une étape suivante du même `run` écrit une ligne de placement sur D
 - **THEN** la ligne est écrite
+
+#### Scenario: Un placement constaté après une ligne qui l'emporte
+
+- **GIVEN** un enfant du `run` R commencé à 05:00, une ligne `quarantine` sur D écrite sans `run`
+  à 05:10, et le placeur qui a déjà placé D
+- **WHEN** l'étape `record-applied` écrit à 05:20 la ligne de placement de D
+- **THEN** la ligne de placement est écrite, et aucune ligne n'est refusée pour elle
 
 #### Scenario: Une étape sans début
 

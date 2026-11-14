@@ -96,6 +96,18 @@ class OverriddenTest(unittest.TestCase):
         self.assertEqual(len(kept), 1)
         self.assertEqual(refused, [])
 
+    def test_a_placement_line_is_never_refused(self):
+        existing = [line("D", "2026-11-14T05:10:00Z", "quarantine")]
+        new = [
+            line("D", "2026-11-14T05:20:00Z", run="R", placed="sha256:p"),
+            line("E", "2026-11-14T05:20:00Z", run="R"),
+        ]
+        kept, refused = results.overridden(
+            existing, new, run="R", since="2026-11-14T05:00:00Z"
+        )
+        self.assertEqual([x["digest"] for x in kept], ["D", "E"])
+        self.assertEqual(refused, [])
+
     def test_a_line_before_the_start_is_not_a_conflict(self):
         existing = [line("D", "2026-11-14T04:59:59Z", "quarantine")]
         new = [line("D", "2026-11-14T05:20:00Z", run="R")]
