@@ -1,0 +1,30 @@
+// Element kinds of the uske model. Context: what uske works with; blocks: its building blocks.
+specification {
+  // No person shape: its Font Awesome icon does not render on GitHub.
+  element actor
+  element system
+  element store {
+    style {
+      shape storage
+    }
+  }
+  element block
+  element pure {
+    notation "Without input/output"
+    style {
+      color green
+    }
+  }
+  tag pure
+
+  deploymentNode environment
+  deploymentNode namespace
+  deploymentNode runner
+  deploymentNode workload
+  deploymentNode volume {
+    style {
+      shape storage
+    }
+  }
+  deploymentNode external
+}

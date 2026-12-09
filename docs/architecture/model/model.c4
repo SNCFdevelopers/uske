@@ -1,0 +1,57 @@
+model {
+
+  uske = system "uske" {
+    description "And its journal: in the middle, holds nothing but the results journal"
+
+    parent = block "Parent Workflow (uske-screening)"
+    child = block "Child Workflow (uske-policy)"
+    screen = block "Screen (screen.py)"
+    cli = block "Subcommands (cli.py)"
+    gate = pure "Gate (gate.py)"
+    outcomes = pure "Outcomes (outcomes.py)"
+    policies = block "Policies (policies.py, playbooks.py)"
+    journal = block "Journal (results.py, journal.py, decisions.py)"
+    census = block "Census (census.py)"
+    dtsync = block "Tracker sync (dtsync.py)"
+
+    parent -> child "one per policy"
+    parent -> cli "command line"
+    child -> cli "command line"
+    cli -> gate
+    cli -> outcomes
+    cli -> policies
+    cli -> journal
+    cli -> census
+    cli -> dtsync
+    cli -> screen "deferred import"
+    screen -> cli
+    screen -> gate
+    screen -> policies
+    screen -> journal
+    gate -> outcomes
+    gate -> policies
+    gate -> journal
+    journal -> outcomes
+    dtsync -> policies
+  }
+
+  scheduler = actor "Scheduler"
+  repository = store "Policy and playbook repository"
+  knock = system "Placer (knock)"
+  regis = system "Judge (regis)"
+  registry = store "Registry"
+  tracker = system "Vulnerability tracker"
+  oracle = system "Usage oracle"
+  owner = actor "Platform owner"
+  reader = actor "Application team, auditor"
+
+  scheduler -> uske "IF-01 trigger / outcome"
+  repository -> uske "IF-02 policies, playbooks"
+  uske -> knock "IF-03 plan / plan minus withheld"
+  uske -> regis "IF-04 digest, playbook / verdict"
+  registry -> uske "IF-05 what is in it"
+  uske -> tracker "IF-06 signed inventories, removals"
+  uske -> oracle "IF-09 suspects / last use"
+  owner -> uske "IF-07 replay, reopening / timeline"
+  reader -> uske "IF-08 an image / its decisions"
+}

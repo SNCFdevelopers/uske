@@ -1,0 +1,72 @@
+// Where a screening runs: a Kubernetes cluster with Argo Workflows, or a GitHub-hosted runner.
+deployment {
+
+  cluster = environment "Kubernetes cluster" {
+    ns = namespace "Kubernetes namespace, with Argo Workflows" {
+      cronUske = workload "CronWorkflow uske (every 5 min, Forbid)"
+      cronDt = workload "CronWorkflow dt-sync (every 15 min)"
+      cronGrype = workload "CronWorkflow grype-db (every 6 h, Forbid)"
+      grypeDb = workload "Workflow grype-db (regis image)"
+      parent = workload "Parent Workflow uske-screening"
+      child = workload "Child Workflows uske-policy, one per policy"
+      parentPods = workload "Parent pods (checkout, import, list, summary)"
+      childPods = workload "Child step pods (uske, regis, knock, git images)"
+      work = volume "work, 1 Gi RWO (the parent's checkout and list)"
+      secrets = workload "Secrets uske-repository, uske-harbor, uske-knock, uske-dt, uske-journal"
+    }
+    artifacts = volume "Artifact repository (S3)"
+    journalBucket = volume "Journal (prefix of a versioned S3 bucket)"
+    anchore = external "Anchore grype database"
+    policyRepo = external "Policy repository"
+    registryHost = external "Registry"
+    dependencyTrack = external "Dependency-Track"
+
+    ns.cronUske -> ns.parent
+    ns.parent -> ns.parentPods
+    ns.parent -> ns.child "creates, Role uske-children"
+    ns.child -> ns.childPods
+    ns.cronDt -> ns.childPods
+    ns.cronGrype -> ns.grypeDb
+    ns.parentPods -> ns.work
+    ns.secrets -> ns.childPods "environment"
+    ns.parentPods -> artifacts "artifacts"
+    ns.childPods -> artifacts "artifacts"
+    ns.parentPods -> journalBucket "journal segments, reports"
+    ns.childPods -> journalBucket "journal segments, reports"
+    ns.grypeDb -> artifacts "grype-db/current.tar.zst, current.json"
+    ns.grypeDb -> anchore "HTTPS"
+    ns.childPods -> policyRepo "HTTPS"
+    ns.childPods -> registryHost "HTTPS"
+    ns.childPods -> dependencyTrack "HTTPS"
+  }
+
+  github = environment "GitHub Actions" {
+    caller = workload "Caller workflow (policy repository: schedule, workflow_dispatch…)"
+    hosted = runner "GitHub-hosted runner, one per call" {
+      nameJob = workload "Job name (reads metadata.name)"
+      screenJob = workload "Job screen (uske screen --policy)"
+      buildkitd = workload "buildkitd (privileged, 127.0.0.1:1234)"
+      regisC = workload "regis container (runner uid)"
+      knockC = workload "knock container (runner uid)"
+      results = volume "$RUNNER_TEMP/uske-results (clone of the journal branch)"
+    }
+    journalBranch = volume "Branch uske-journal of the policy repository"
+    runArtifact = volume "Run artifact uske-reports-<name>"
+    cache = volume "Actions cache"
+    ghcr = external "Registry (GHCR, the only one the workflow logs in to)"
+    sigstore = external "Sigstore Fulcio and Rekor (public)"
+
+    caller -> hosted.nameJob "uses: … @v0.N"
+    hosted.nameJob -> hosted.screenJob
+    hosted.screenJob -> hosted.regisC "docker run"
+    hosted.screenJob -> hosted.knockC "docker run"
+    hosted.knockC -> hosted.buildkitd "BUILDKIT_HOST"
+    hosted.screenJob -> hosted.results
+    hosted.results -> journalBranch "push after each write, and at the end"
+    hosted.screenJob -> runArtifact "reports.tar"
+    hosted.screenJob -> cache "grype-db-<day>"
+    hosted.knockC -> ghcr "HTTPS"
+    hosted.regisC -> ghcr "HTTPS"
+    hosted.knockC -> sigstore "keyless signing"
+  }
+}

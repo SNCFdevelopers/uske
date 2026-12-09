@@ -1,0 +1,25 @@
+views {
+
+  view context {
+    title "Business context"
+    include uske, scheduler, repository, knock, regis, registry, tracker, oracle, owner, reader
+  }
+
+  view blocks of uske {
+    title "Whitebox overall system"
+    include uske.*
+  }
+}
+
+views {
+
+  deployment view cluster {
+    title "Infrastructure level 1: Kubernetes cluster"
+    include cluster.**
+  }
+
+  deployment view runner {
+    title "Infrastructure level 1: GitHub Actions runner"
+    include github.**
+  }
+}

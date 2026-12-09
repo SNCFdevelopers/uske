@@ -13,7 +13,7 @@ la licence Apache 2.0, comme le dit la section 5 de [LICENSE](LICENSE). Aucun CL
 - Signalez une vulnérabilité en privé : voir [SECURITY.md](SECURITY.md).
 
 Les conventions et l'architecture du dépôt sont dans [CLAUDE.md](CLAUDE.md) et
-[`docs/architecture/arc42.md`](docs/architecture/arc42.md).
+[`docs/architecture/arc42/`](docs/architecture/arc42/).
 
 ## Test
 

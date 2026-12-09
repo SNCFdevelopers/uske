@@ -97,7 +97,7 @@ Everything lives in [`docs/`](docs/):
 [screen from GitHub Actions](docs/how-to/screen-from-github.md) ·
 [how it works](docs/explanation/how-it-works.md) ·
 [journal states and reasons](docs/reference/reasons.md) ·
-[architecture](docs/architecture/arc42.md) ·
+[architecture](docs/architecture/arc42/) ·
 [decisions](docs/adr/).
 
 ## Contributing
