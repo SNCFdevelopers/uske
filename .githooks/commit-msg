@@ -1,0 +1,6 @@
+#!/bin/sh
+# Checks the commit message against ADR-0006 (commitlint.config.mjs).
+# Enable once per clone: git config core.hooksPath .githooks
+# With squash merges (ADR-0009), the pull request title is what lands on main;
+# the shared pr-title workflow checks it in CI.
+exec npx --no-install commitlint --edit "$1"

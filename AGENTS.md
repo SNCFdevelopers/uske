@@ -22,7 +22,9 @@ make security   # pip-audit, blocking from HIGH
 make image      # builds the image and runs it once
 ```
 
-`make lint` needs `kubectl` and `argo` on the `PATH`. `make ci-tools` installs `argo` into `.bin/`, but only on Linux amd64.
+`make lint` needs `kubectl` and `argo` on the `PATH`.
+
+Tools outside the package manager are pinned in `mise.toml` and `mise.lock`. Once per clone, run `mise trust && mise install --locked`, `npm ci`, and `git config core.hooksPath .githooks`: the hooks scan staged changes with gitleaks and check commit messages with commitlint. `make ci-tools` installs `argo` into `.bin/`, but only on Linux amd64.
 
 The `.github/` files listed in `.github/workflows/socle-drift.yml` are the common foundation: they are changed in `regis`, then copied here unchanged. A workflow specific to `uske` is named `extra-*.yml`.
 
