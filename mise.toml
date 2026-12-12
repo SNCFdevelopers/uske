@@ -15,3 +15,5 @@ lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64", "macos-x64"]
 gitleaks = "8.30.1"
 # ADR-0011, forge.audit: `ontrack check`, and the CI audit once regis adds it to the shared ci.yml.
 zizmor = "1.32.0"
+# ADR-0028, writing: the reading-time budgets, run by extra-vale.yml.
+vale = "3.29.0"
