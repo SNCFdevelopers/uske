@@ -8,7 +8,7 @@ are in the ontrack block below, generated from `docs/adr/` by
 ## Where knowledge lives
 
 - **Decisions**: ADRs under `docs/adr/` (the ruled conventions are summarised in the ontrack block below).
-- **Architecture**: `docs/architecture/arc42.md`.
+- **Architecture**: `docs/architecture/README.md`.
 - **Changes**: OpenSpec, under `openspec/`.
 
 ## Commands

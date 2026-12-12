@@ -1,0 +1,34 @@
+// Element kinds of the uske model (ADR-0010), as in knock's model.
+specification {
+  element actor {
+    style {
+      color slate
+    }
+  }
+  element system {
+    style {
+      color primary
+    }
+  }
+  element external {
+    style {
+      color gray
+    }
+  }
+  element container {
+    style {
+      color blue
+    }
+  }
+  element component {
+    style {
+      color muted
+    }
+  }
+  element domain {
+    notation "Without input/output"
+    style {
+      color green
+    }
+  }
+}

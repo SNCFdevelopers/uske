@@ -1,0 +1,108 @@
+// The structure of arc42 sections 3 and 5. The IF-nn names are those of section 3.
+model {
+
+  platformOwner = actor "Platform owner" {
+    description "Replays a screening, reopens a decision, reads the timeline of an image."
+  }
+  reader = actor "Application team, auditor" {
+    description "Reads the decisions about an image, read-only."
+  }
+
+  scheduler = external "Scheduler" {
+    description "Argo Workflows: a CronWorkflow starts each screening."
+  }
+  policyRepo = external "Policy and playbook repository" {
+    description "Policies and their track, playbooks, hand-written journal lines. Read, never written."
+  }
+  knock = external "Placer (knock)" {
+    description "Plans, copies or rebuilds, and places images."
+  }
+  regis = external "Judge (regis)" {
+    description "Returns a verdict per digest."
+  }
+  registry = external "Registry (Harbor)" {
+    description "What is in it. Read, never written."
+  }
+  tracker = external "Vulnerability tracker (Dependency-Track)" {
+    description "Receives the signed inventories."
+  }
+  oracle = external "Usage oracle" {
+    description "The last time an image was used."
+  }
+
+  uske = system "uske" {
+    description "Beats time between the judge and the placer, and records each decision in its journal."
+
+    parentWf = container "Parent Workflow" {
+      technology "Argo WorkflowTemplate uske-screening"
+      description "Fixes what a screening shares, imports the hand-written lines, creates one child per policy."
+    }
+    childWf = container "Child Workflow" {
+      technology "Argo WorkflowTemplate uske-policy"
+      description "Chains knock, regis and the uske subcommands for one policy."
+    }
+    cli = container "uske CLI" {
+      technology "Python"
+      description "One subcommand per step, and the screen verb outside the cluster."
+
+      subcommands = component "Subcommands" {
+        technology "cli.py"
+      }
+      screen = component "Screen" {
+        technology "screen.py"
+      }
+      gate = domain "Gate" {
+        technology "gate.py"
+      }
+      outcomes = domain "Outcomes" {
+        technology "outcomes.py"
+      }
+      policies = component "Policies" {
+        technology "policies.py, playbooks.py"
+      }
+      journalBlock = component "Journal" {
+        technology "results.py, journal.py, decisions.py"
+      }
+      census = component "Census" {
+        technology "census.py"
+      }
+      dtsync = component "Tracker sync" {
+        technology "dtsync.py"
+      }
+    }
+    journal = container "Journal" {
+      technology "JSON Lines segments under a versioned S3 prefix"
+      description "One line per decision, append-only."
+    }
+  }
+
+  scheduler -> uske.parentWf "IF-01 trigger / outcome"
+  uske.parentWf -> uske.childWf "one per policy"
+  uske.parentWf -> uske.cli "command line"
+  uske.childWf -> uske.cli "command line"
+  uske.childWf -> knock "IF-03 plan / plan minus withheld"
+  uske.childWf -> regis "IF-04 digest, playbook / verdict"
+  uske.cli -> policyRepo "IF-02 policies, playbooks"
+  uske.cli -> uske.journal "writes, reads"
+  uske.cli -> registry "IF-05 what is in it"
+  uske.cli -> tracker "IF-06 signed inventories, removals"
+  uske.cli -> oracle "IF-09 suspects / last use"
+  platformOwner -> uske.cli "IF-07 replay, reopening / timeline"
+  reader -> uske.cli "IF-08 an image / its decisions"
+
+  uske.cli.subcommands -> uske.cli.gate
+  uske.cli.subcommands -> uske.cli.outcomes
+  uske.cli.subcommands -> uske.cli.policies
+  uske.cli.subcommands -> uske.cli.journalBlock
+  uske.cli.subcommands -> uske.cli.census
+  uske.cli.subcommands -> uske.cli.dtsync
+  uske.cli.subcommands -> uske.cli.screen "deferred import"
+  uske.cli.screen -> uske.cli.gate
+  uske.cli.screen -> uske.cli.policies
+  uske.cli.screen -> uske.cli.journalBlock
+  uske.cli.gate -> uske.cli.outcomes
+  uske.cli.gate -> uske.cli.policies
+  uske.cli.gate -> uske.cli.journalBlock
+  uske.cli.journalBlock -> uske.cli.outcomes
+  uske.cli.dtsync -> uske.cli.policies
+}
