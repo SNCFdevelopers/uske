@@ -6,6 +6,9 @@ Apache 2.0 license, as section 5 of the [LICENSE](LICENSE) states. No CLA or
 
 ## Before opening a pull request
 
+- Once per clone, install the pinned tools and enable the hooks: `mise trust && mise install --locked`,
+  `npm ci`, then `git config core.hooksPath .githooks`. They scan staged changes for secrets and check
+  commit messages.
 - Run `make lint test security` on your machine. CI runs the same targets.
 - Title the pull request in [Conventional Commits](https://www.conventionalcommits.org/)
   format (`feat: …`, `fix: …`), in English. The title becomes the merged commit, and the

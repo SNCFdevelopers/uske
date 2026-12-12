@@ -139,6 +139,8 @@
     }
   },
   "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@trivoallan/ontrack": "^0.11.0",
     "ontrack-engineering": "npm:@trivoallan/ontrack-engineering@^0.14.0"
   }

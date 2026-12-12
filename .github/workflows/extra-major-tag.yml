@@ -1,5 +1,5 @@
 # Moves the floating tag to each published release (change github-action, D6):
-# v<major>.<minor> in 0.x, v<major> from 1.0 on. Outside the foundation: release.yml does not change.
+# v<major>.<minor> in 0.x, v<major> from 1.0 on. Kept apart from release.yml.
 name: extra-major-tag
 
 on:

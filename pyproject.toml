@@ -26,11 +26,9 @@ dev = [
 ]
 
 [tool.ruff]
-# `.github`: the foundation's Python (`pip-audit-gate.py`) is copied as is from regis, which lints
-# it with its own rules; socle-drift fails if uske reformats it.
-# `*.md`: ruff >= 0.16 formats the Python blocks of Markdown files. Those of the archived OpenSpec
+# `*.md`: ruff >= 0.16 formats Python blocks in Markdown files. Those of archived OpenSpec
 # changes are frozen excerpts, not code that runs.
-extend-exclude = [".github", "*.md"]
+extend-exclude = ["*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

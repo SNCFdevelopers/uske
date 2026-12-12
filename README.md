@@ -2,7 +2,6 @@
 
 **Plays regis and knock together on a schedule, and keeps a record of every decision.**
 
-<!-- trio:begin -->
 > **regis** says whether. **knock** does. **uske** beats time, and records.
 
 Together they form an admission gate for container images. [knock](https://github.com/SNCFdevelopers/knock)
@@ -21,7 +20,6 @@ flowchart LR
   end
   place --> registry[("Your OCI registry")]
 ```
-<!-- trio:end -->
 
 ## Why
 
