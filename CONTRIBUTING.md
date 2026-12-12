@@ -16,7 +16,7 @@ Apache 2.0 license, as section 5 of the [LICENSE](LICENSE) states. No CLA or
 - Report vulnerabilities privately: see [SECURITY.md](SECURITY.md).
 
 Conventions and architecture notes for this repository are in [AGENTS.md](AGENTS.md) and
-[`docs/architecture/arc42.md`](docs/architecture/arc42.md).
+[`docs/architecture/README.md`](docs/architecture/README.md).
 
 ## Test
 

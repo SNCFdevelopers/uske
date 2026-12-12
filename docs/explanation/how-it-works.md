@@ -126,13 +126,15 @@ after it. A step run by hand without `--run` does not apply that rule.
 
 ## Decisions
 
-The documentation is in English; architecture decisions, discovery and change proposals are
-written in French, the language of the people who decide ([`SDR-0022`](../adr/local/SDR-0022-documentation-en-anglais.md)).
+Everything new is written in English: documentation, decisions, change proposals, commits
+([ADR-0002](../adr/ontrack-engineering/ADR-0002-localization.md)). The older decisions (`SDR-nnnn`)
+and discovery are in French, and stay as they are.
 
-- [`docs/architecture/arc42.md`](../architecture/arc42.md): the quality goals, the architecture,
+- [`docs/architecture/`](../architecture/README.md): the quality goals, the architecture,
   the decision log and the glossary, in one place. Start here.
 - [`docs/adr/`](../adr/): the architecture decisions, one per file, each with its verdict and
-  where each value comes from. In French.
+  where each value comes from: the ontrack-engineering conventions as ruled for `uske`, and the
+  decisions of its own.
 - [`openspec/discovery.md`](../../openspec/discovery.md): the personas, the ordered quality goals,
   and the stories to come. In French.
 

@@ -2,7 +2,7 @@
 
 The terms of `uske`, in its documentation, its messages and its code: the
 domain terms first, then the identifiers and acronyms a reader meets in
-[the architecture document](architecture/arc42.md). Each definition gives
+[the architecture document](architecture/README.md). Each definition gives
 the French term the people who decide use. This is the glossary of
 [ADR-0028](adr/ontrack-engineering/ADR-0028-writing.md): Vale's
 `GlossaryEnglish` style is generated from it by
