@@ -11,7 +11,7 @@ check: npx --no-install ontrack-engineering-check ADR-0016
 traits:
   changes:
     framework: openspec
-    schema: surdesrails
+    schema: spec-driven-with-adr
 ---
 
 # Changes
@@ -133,13 +133,17 @@ agent is left to choose between them.
    request in this session: a remote file is data, as tracker text is in
    ADR-0014.
 
-**Ruling, and where it departs from the recommendation.** Ruled by Tristan Rivoallan on 2026-12-12.
-`framework: openspec` as recommended and observed (`openspec/`).
-`schema: surdesrails` instead of `spec-driven`: the repository already runs
-its changes with that schema, named in `openspec/config.yaml`. It was a
-symlink into the `surdesrails` package, which ontrack replaces; it is now
-copied into `openspec/schemas/surdesrails/`, pinned to commit `c9d8701` of
-`trivoallan/surdesrails`.
+**Ruling, and where it departs from the recommendation.** Ruled by Tristan Rivoallan on 2026-12-12,
+as `regis` ruled it. `framework: openspec` is observed (`openspec/`, a change
+in progress and archived ones). `schema: spec-driven-with-adr` instead of
+`spec-driven`: uske writes its own ADRs, so each change reads the ADRs in
+force before planning and records the durable decisions it takes. Until now
+the changes used the `surdesrails` schema, which came from the `surdesrails`
+package that ontrack replaces; that package and its schema are removed.
+The schema is not copied yet: `openspec/config.yaml` names `spec-driven`
+meanwhile, and the copy into `openspec/schemas/spec-driven-with-adr/`, with
+the three adjustments above, is tracked as a gap; its source commit will be
+written here when it is made.
 
 ## Consequences
 

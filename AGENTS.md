@@ -179,7 +179,7 @@ secrets:
 ```yaml
 changes:
   framework: openspec
-  schema: surdesrails
+  schema: spec-driven-with-adr
 ```
 
 ### Agent tooling (ontrack-engineering/ADR-0017-agent-tooling)

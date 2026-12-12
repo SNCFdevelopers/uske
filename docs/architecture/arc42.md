@@ -108,7 +108,7 @@ defined in *Glossary*.
 
 | Constraint | Kind | What it imposes | How to get out of it |
 |------------|------|-----------------|----------------------|
-| **The `surdesrails` method** — installed as a development dependency of the repository | organisational | The format of decisions (MADR), their `SDR-nnnn` numbering, the schema that rejects an undecided decision, and the set of questions that every repository adopting it must answer. | Remove the dependency and answer each question by hand. That is not a change: it means giving up the method. |
+| **The `ontrack-engineering` track** — installed with `ontrack` as development dependencies of the repository | organisational | The format of decisions (Nygard, [ADR-0001](../adr/ontrack-engineering/ADR-0001-record-architecture-decisions.md)), the conventions every repository adopting it must rule on, and the check that rejects a half-ruled decision. It replaced the `surdesrails` method on 2026-12-12. | Remove the dependencies and rule each question by hand. That is not a change: it means giving up the track. |
 | **An `accepted` ADR is frozen** — [`SDR-0001`](../adr/local/SDR-0001-record-architecture-decisions.md) | organisational | The body of a decided decision is not corrected. Everything that follows from one — French as the default, the programming language, the branching model, the coverage threshold — cannot be reopened by a change. | A new ADR that names the old one in its `supersedes:`. The old one stays in the directory. |
 | **`regis` and `knock` are third-party repositories** | technical | `uske` knows them only by their command line and their exit code; it shares neither code nor data model with them. Their release cycles are not its own. | Nothing here: this is the separation that the **Thinness** goal serves, and giving it up would empty `uske` of its purpose. |
 
@@ -835,7 +835,7 @@ decision log does not say what the repository does.
 | arbitration | Arbitrage | The person and the rationale behind a decision taken by hand: placement by exception, abandonment, reopening. |
 | `D-nn` | — | A decision of the workspace's reference dossier, not of this repository. Cited in the code (`D-23`, `D-30`). |
 | `IF-nn` | — | An interface of *Context and Scope*. An `IF-nn` cited in the code comes from the reference dossier, and is not the same. |
-| `SDR-nnnn` | — | An ADR of this repository, numbered by the `surdesrails` method; the gaps are explained in *Architecture Decisions*. |
+| `SDR-nnnn` | — | An ADR of this repository, numbered by the former `surdesrails` method, frozen under `docs/adr/local/`; the gaps are explained in *Architecture Decisions*. |
 | `QS-nn`, `RISK-nn`, `DEBT-nn` | — | A quality scenario, a risk, a debt of this document. Stable. |
 | ADR, MADR | — | *Architecture Decision Record*; MADR is its format, imposed by the method. |
 | JSON Lines | — | One JSON object per line: the format of the journal. |
