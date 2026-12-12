@@ -3,17 +3,17 @@ apiVersion: regis.io/v1alpha1
 kind: Playbook
 metadata:
   name: evaluation-version
-  title: Évaluation d'une version
+  title: Evaluation of a version
   labels:
     app.kubernetes.io/version: "1.0.0"
 
 spec:
-  # Trois issues. Premier tier vrai l'emporte. Une faille critique ne va en réparation
-  # que si elle est dans un paquet du système avec correctif (`cve-critical-os-fixable`) :
-  # toute autre faille critique envoie en quarantaine, sans build.
+  # Three outcomes. The first true tier wins. A critical vulnerability goes to remediation
+  # only if it is in a system package with a fix (`cve-critical-os-fixable`):
+  # any other critical vulnerability sends to quarantine, without a build.
   tiers:
     - id: direct-placement
-      name: Placement direct
+      name: Direct placement
       condition:
         and:
           - { var: rules.cve-critical-os-fixable.passed }
@@ -25,17 +25,17 @@ spec:
           - { var: rules.freshness.passed }
 
     - id: remediation-required
-      name: Transformation requise puis placement
+      name: Remediation required, then placement
       condition:
         and:
           - { var: rules.no-secret.passed }
           - { var: rules.no-licence-toxique.passed }
-          # Seule `cve-critical-os-fixable` peut échouer ici : la réparation la corrige.
+          # Only `cve-critical-os-fixable` may fail here: remediation fixes it.
           - { var: rules.cve-critical-os-unfixed.passed }
           - { var: rules.cve-critical-embedded.passed }
 
     - id: quarantine
-      name: Quarantaine
+      name: Quarantine
       condition:
         or:
           - { "!": [{ var: rules.no-secret.passed }] }
@@ -44,9 +44,9 @@ spec:
           - { "!": [{ var: rules.cve-critical-embedded.passed }] }
 
   rules:
-    # ===== RÉDHIBITOIRE : rien ne les répare =====
-    # Un secret présent dans une couche d'origine survit à la
-    # reconstruction : la couche est conservée telle quelle.
+    # ===== BLOCKING: nothing remediates them =====
+    # A secret present in an original layer survives the
+    # rebuild: the layer is kept as is.
     - provider: secrets
       criterion: verified-secrets
       slug: no-secret
@@ -59,23 +59,23 @@ spec:
       level: critical
       tags: [version, redhibitoire]
       options:
-        # Identifiants SPDX actuels. La famille GPL n'y est plus : elle mettait en
-        # quarantaine toute base dont Syft lit les paquets — Alpine (busybox),
-        # Debian, Ubuntu, distroless (`base-files`, `netbase`). Restent les
-        # licences qui visent le service rendu, pas la distribution. Ce que la
-        # redistribution interne engage reste à arbitrer : DEBT-13.
+        # Current SPDX identifiers. The GPL family is no longer here: it
+        # quarantined every base whose packages Syft reads: Alpine (busybox),
+        # Debian, Ubuntu, distroless (`base-files`, `netbase`). What remains are the
+        # licences that target the service provided, not distribution. What internal
+        # redistribution commits to is still to be arbitrated: DEBT-13.
         blocklist:
           - AGPL-3.0-only
           - AGPL-3.0-or-later
           - SSPL-1.0
 
-    # ===== FAILLES CRITIQUES : chacune comptée par une seule des trois règles =====
-    # La réparation (`upgradePackages`) ne met à jour que les paquets du système, et
-    # seulement là où un correctif existe : seule la première règle est `curable`.
-    # `curable` : un ordre de réparation de l'orchestrateur corrige cet échec.
-    # C'est le seul tag que l'orchestrateur lit dans les règles.
-    # Les trois lisent la même liste de types (ancre `os-packages`) : une faute dans
-    # la liste envoie en quarantaine, jamais en réparation.
+    # ===== CRITICAL VULNERABILITIES: each counted by only one of the three rules =====
+    # Remediation (`upgradePackages`) only updates the system packages, and
+    # only where a fix exists: only the first rule is `curable`.
+    # `curable`: a remediation order from the orchestrator fixes this failure.
+    # It is the only tag the orchestrator reads in the rules.
+    # All three read the same list of types (anchor `os-packages`): a mistake in
+    # the list sends to quarantine, never to remediation.
     - provider: cve
       criterion: cve-count-by-package
       slug: cve-critical-os-fixable
@@ -92,7 +92,7 @@ spec:
       options:
         { level: critical, max_count: 0, package_types: *os-packages, fix: unavailable }
 
-    # Binaires, modules (Go, Java…) et types que le scanner ne sait pas nommer.
+    # Binaries, modules (Go, Java…) and types the scanner cannot name.
     - provider: cve
       criterion: cve-count-by-package
       slug: cve-critical-embedded
@@ -101,21 +101,21 @@ spec:
       options:
         { level: critical, max_count: 0, package_types: *os-packages, exclude_package_types: true }
 
-    # Correctifs de toutes sévérités : ne décide plus rien, reste lisible dans le rapport.
+    # Fixes of every severity: decides nothing any more, stays readable in the report.
     - provider: cve
       criterion: fix-available
       slug: cve-fixable
       level: warning
       tags: [version, informatif]
 
-    # ===== RÉPARABLE : les transformations déclarées les corrigent =====
+    # ===== REMEDIABLE: the declared transformations fix them =====
     - provider: oci
       criterion: user-blacklist
       slug: no-root
       level: critical
       tags: [version, reparable]
-      # La brique qui fixe l'utilisateur est À LIVRER.
-      # Tant qu'elle n'existe pas, ce critère est de fait informatif.
+      # The building block that sets the user is STILL TO BE DELIVERED.
+      # Until it exists, this criterion is in effect informational.
 
     - provider: freshness
       criterion: age
@@ -124,7 +124,7 @@ spec:
       tags: [version, reparable]
       options: { max_days: 90 }
 
-    # ===== INFORMATIF =====
+    # ===== INFORMATIONAL =====
     - provider: cve
       criterion: cve-count
       slug: cve-high

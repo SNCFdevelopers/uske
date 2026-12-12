@@ -1,7 +1,7 @@
 {
   "playbooks": [
     {
-      "tier": "Quarantaine",
+      "tier": "Quarantine",
       "tier_id": "quarantine",
       "rules": [
         {

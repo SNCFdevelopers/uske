@@ -8,8 +8,8 @@ spec:
   artifactType: image
   source: {registry: docker.io, repository: library/alpine}
   imports:
-    # 3.22.0 a été réparée et promue avant uske 0.10 ; 3.22.1, nouvelle pour cette politique,
-    # éprouve la réparation sous le contrat de la 0.10 (tier `id`, règle `curable`).
+    # 3.22.0 was remediated and promoted before uske 0.10; 3.22.1, new to this policy,
+    # tests remediation under the 0.10 contract (tier `id`, rule `curable`).
     - name: v3-22-0-1
       tags: {includeRegex: "^3\\.22\\.[01]$"}
       remediate:

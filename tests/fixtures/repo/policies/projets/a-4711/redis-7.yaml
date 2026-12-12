@@ -1,17 +1,17 @@
-# D-redis7 — politique DÉROGATOIRE « redis 7 » du projet A-4711 (spécification §6, D-05, D-06 ;
-# scénarios D1-b, D4).
+# D-redis7: DEROGATION policy "redis 7" of project A-4711 (specification §6, D-05, D-06;
+# scenarios D1-b, D4).
 #
-# Ce que le régime dérogatoire change, et rien d'autre (D-05) :
-#   - la destination : l'espace du projet, pas `hub/` ;
-#   - le jeu de règles : allégé (tier du playbook version) — hors de ce fichier ;
-#   - l'avis SSI : absent — hors de ce fichier.
-# Pas de `transform` : voie copie. Marquage, inventaire et mesure sont identiques à l'officielle.
-# Demandée et confirmée par l'équipe projet elle-même (demandeur habilité pour son espace) ;
-# la CAO du projet reste porteuse (D-16).
+# What the derogation track changes, and nothing else (D-05):
+#   - the destination: the project's space, not `hub/`;
+#   - the rule set: light (tier of the version playbook), outside this file;
+#   - the security office's opinion: absent, outside this file.
+# No `transform`: copy path. Stamping, inventory and measurement are the same as the official one.
+# Requested and confirmed by the project team itself (a requester entitled for its space);
+# the project's CAO stays accountable (D-16).
 #
-# À LIVRER (spécification DEBT-06) : à la promotion, la politique officielle qui remplace
-# celle-ci doit pouvoir être nommée ici, pour que la consigne de bascule ait une cible.
-# Le champ n'existe pas encore dans knock ; l'intention, en label, en attendant :
+# STILL TO BE DELIVERED (specification DEBT-06): on promotion, the official policy that replaces
+# must be nameable here, so that the switch-over instruction has a target.
+# The field does not exist in knock yet; the intent, as a label, meanwhile:
 #   replaced-by: hub-redis-7
 apiVersion: knock.io/v1alpha1
 kind: MirrorPolicy
@@ -31,10 +31,10 @@ spec:
     - name: v7
       owners:
         - group:default/cao-data       # la CAO porteuse, et elle seule (D-38) :
-                                       # le consommateur est la destination, a-4711
+                                       # the consumer is the destination, a-4711
       tags:
         includeRegex: "^7\\."
       destinations:
         - registry: harbor
-          project: a-4711              # l'espace du projet — plus de hub_private, plus de réplication
+          project: a-4711              # the project's space: no more hub_private, no more replication
           repository: redis

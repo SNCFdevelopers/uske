@@ -1,7 +1,8 @@
-"""Le workflow réutilisable `extra-screen.yml` : ses scripts, rejoués contre un dépôt nu.
+"""The reusable workflow `extra-screen.yml`: its scripts, replayed against a bare repository.
 
-Chaque test nomme l'exigence de `specs/github-screening-workflow/spec.md` (change
-`github-action`) qu'il rend vraie. Le reste se joue sur le banc `extra-screen-example.yml`.
+Each test names the requirement of `specs/github-screening-workflow/spec.md` (change
+`github-action`) that it makes true, by its title in the spec. The rest is played on the
+`extra-screen-example.yml` bench.
 """
 
 from __future__ import annotations
@@ -42,7 +43,7 @@ def git(*args: str, cwd: Path | None = None) -> str:
 
 
 class Scripts(unittest.TestCase):
-    """Naissance de la branche et crochet du journal (exigences « branche dédiée » et
+    """Creation of the branch and the journal hook (requirements « branche dédiée » and
     « poussé avant le placement qui suit »)."""
 
     def setUp(self) -> None:
@@ -153,9 +154,9 @@ class Scripts(unittest.TestCase):
         self.assertEqual(len(counter.read_text().splitlines()), 4)
 
     def test_a_lost_birth_clones_the_winner(self) -> None:
-        # Deux premiers runs simultanés : un `git` posé devant le vrai fait naître la branche
-        # chez le gagnant juste avant le push de naissance du perdant, que le dépôt refuse
-        # (racines sans ancêtre commun). Le perdant doit reprendre la branche gagnante.
+        # Two simultaneous first runs: a `git` placed before the real one creates the branch
+        # at the winner just before the loser's creating push, which the repository refuses
+        # (roots with no common ancestor). The loser must take over the winning branch.
         winner = self.tmp / "winner"
         winner.mkdir()
         (winner / "w.jsonl").write_text('{"state": "placed"}\n')
@@ -208,8 +209,8 @@ def stub(directory: Path, name: str, body: str) -> None:
 
 
 class Name(unittest.TestCase):
-    """Le job `name` : du chemin de la politique à son `metadata.name` (exigence « le verrou
-    porte sur le nom de la politique »). `uv` et `uske` sont des doublures sur le PATH."""
+    """The `name` job: from the policy's path to its `metadata.name` (requirement « le verrou
+    porte sur le nom de la politique »). `uv` and `uske` are test doubles on the PATH."""
 
     LISTED = (
         '[{"name": "x-name", "path": "policies/x.yaml"},'
@@ -282,8 +283,8 @@ class Name(unittest.TestCase):
 
 
 class Tools(unittest.TestCase):
-    """BuildKit démarre même sans transit : `transform:` reconstruit sans rien réparer
-    (exigence « la reconstruction est disponible sur un runner hébergé »)."""
+    """BuildKit starts even without transit: `transform:` rebuilds without remediating anything
+    (requirement « la reconstruction est disponible sur un runner hébergé »)."""
 
     def test_buildkit_starts_without_a_transit(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -306,7 +307,7 @@ class Tools(unittest.TestCase):
 
 
 class Shape(unittest.TestCase):
-    """Ce que le fichier doit dire, que le banc ne voit pas à coup sûr."""
+    """What the file must say, which the bench does not reliably see."""
 
     def setUp(self) -> None:
         self.workflow = load(SCREEN)
@@ -340,7 +341,7 @@ class Shape(unittest.TestCase):
         )
 
     def test_the_registry_token_is_an_optional_secret(self) -> None:
-        # PyYAML lit la clé `on` comme le booléen True.
+        # PyYAML reads the `on` key as the boolean True.
         call = self.workflow[True]["workflow_call"]
         self.assertIs(call["secrets"]["registry-token"]["required"], False)
         self.assertEqual(call["inputs"]["registry-username"]["type"], "string")
@@ -350,7 +351,7 @@ class Shape(unittest.TestCase):
         compose = next(
             s
             for s in self.all_steps()
-            if s.get("name") == "Composer les commandes du juge et du placeur"
+            if s.get("name") == "Compose the judge and placer commands"
         )
         self.assertNotIn("GITHUB_TOKEN", compose["run"])
         self.assertNotIn("extraheader", compose["run"])
@@ -369,7 +370,7 @@ class Shape(unittest.TestCase):
         return next(
             s
             for s in self.all_steps()
-            if s.get("name") == "Composer les commandes du juge et du placeur"
+            if s.get("name") == "Compose the judge and placer commands"
         )["run"]
 
     def prefix(self, name: str) -> str:
@@ -377,7 +378,7 @@ class Shape(unittest.TestCase):
         return line
 
     def test_the_package_mirrors_reach_the_placer_by_name(self) -> None:
-        # Exigence « la reconstruction est disponible sur un runner hébergé ».
+        # Requirement « la reconstruction est disponible sur un runner hébergé ».
         call = self.workflow[True]["workflow_call"]
         self.assertEqual(call["inputs"]["package-mirrors"]["type"], "string")
         self.assertEqual(call["inputs"]["package-mirrors"]["default"], "")
@@ -391,7 +392,7 @@ class Shape(unittest.TestCase):
         self.assertNotIn("KNOCK_TRANSFORM", self.prefix("USKE_REGIS_CMD"))
 
     def test_the_signing_key_is_an_optional_secret(self) -> None:
-        # Exigence « le placeur signe ce qu'il place ».
+        # Requirement « le placeur signe ce qu'il place ».
         secrets = self.workflow[True]["workflow_call"]["secrets"]
         for name in ("cosign-key", "cosign-password"):
             self.assertIs(secrets[name]["required"], False)
@@ -421,7 +422,7 @@ class Shape(unittest.TestCase):
         step_env = next(
             s
             for s in self.all_steps()
-            if s.get("name") == "Composer les commandes du juge et du placeur"
+            if s.get("name") == "Compose the judge and placer commands"
         )["env"]
         self.assertEqual(step_env, {"COSIGN_KEY": "${{ secrets.cosign-key }}"})
 
@@ -431,7 +432,7 @@ class Shape(unittest.TestCase):
             self.assertNotIn(word, regis)
 
     def composed(self, cosign_key: str) -> dict[str, list[str]]:
-        """Les préfixes tels qu'`uske` les lit : écrits dans GITHUB_ENV par bash, puis shlex."""
+        """The prefixes as `uske` reads them: written to GITHUB_ENV by bash, then shlex."""
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "env"
             subprocess.run(
@@ -452,7 +453,7 @@ class Shape(unittest.TestCase):
             return {k: shlex.split(v) for k, v in pairs if k.endswith("_CMD")}
 
     def test_keyless_promotion_verifies_the_called_workflow(self) -> None:
-        # Scénario « une image réparée promue sans clé » : les antislashs survivent.
+        # Scenario « une image réparée promue sans clé »: the backslashes survive.
         knock = self.composed("")["USKE_KNOCK_CMD"]
         for flag in (
             "KNOCK_ATTEST_SIGNER=keyless",
@@ -498,7 +499,7 @@ class Shape(unittest.TestCase):
         compose = next(
             s
             for s in self.all_steps()
-            if s.get("name") == "Composer les commandes du juge et du placeur"
+            if s.get("name") == "Compose the judge and placer commands"
         )
         for flag in (
             "GRYPE_DB_CACHE_DIR=/grype-db",
@@ -509,8 +510,8 @@ class Shape(unittest.TestCase):
             self.assertIn(flag, compose["run"])
 
     def test_results_live_outside_the_workspace(self) -> None:
-        # Change screen-workflow-followups : un dépôt appelant qui suit `results/` ne doit pas
-        # gêner la naissance ni le clone de la branche du journal.
+        # Change screen-workflow-followups: a calling repository that tracks `results/` must not
+        # hinder the creation or the clone of the journal branch.
         self.assertNotIn("RESULTS", self.screen.get("env", {}))
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "env"
@@ -529,7 +530,7 @@ class Shape(unittest.TestCase):
         )
 
     def test_the_grype_db_is_saved_before_the_screening(self) -> None:
-        # Exigence « la base grype est partagée d'un run à l'autre, même après un échec ».
+        # Requirement « la base grype est partagée d'un run à l'autre, même après un échec ».
         steps = self.screen["steps"]
         uses = [s.get("uses", "").split("@")[0] for s in steps]
         self.assertNotIn("actions/cache", uses)
@@ -544,7 +545,7 @@ class Shape(unittest.TestCase):
         names = [s.get("name") for s in steps]
         self.assertLess(steps.index(save), names.index("Cribler"))
         self.assertLess(
-            names.index("Remplir la base grype une fois par jour"), steps.index(save)
+            names.index("Fill the grype database once a day"), steps.index(save)
         )
 
     def test_buildkit_listens_on_loopback_only(self) -> None:
@@ -565,7 +566,7 @@ class Shape(unittest.TestCase):
 
 
 class Example(unittest.TestCase):
-    """Le banc : sa version d'uske et ses playbooks suivent le contrat de la release."""
+    """The bench: its uske version and its playbooks follow the release contract."""
 
     def test_the_pinned_uske_is_the_released_one(self) -> None:
         manifest = json.loads((ROOT / ".release-please-manifest.json").read_text())
@@ -573,7 +574,7 @@ class Example(unittest.TestCase):
         self.assertEqual(str(env["USKE_VERSION"]), manifest["."])
 
     def test_the_judge_writes_the_tier_id(self) -> None:
-        # regis >= 0.42.0 écrit `tier_id`, que lit uske depuis la 0.10.
+        # regis >= 0.42.0 writes `tier_id`, which uske reads since 0.10.
         version = tuple(
             int(n) for n in str(load(SCREEN)["env"]["REGIS_VERSION"]).split(".")
         )
@@ -584,7 +585,7 @@ class Example(unittest.TestCase):
         playbooks.check(EXAMPLE / "playbooks")
 
     def test_the_bench_can_sign_with_a_throwaway_key(self) -> None:
-        # RISK-11 : un `workflow_dispatch` en `signer: key` éprouve le mode clé ; sinon, sans clé.
+        # RISK-11: a `workflow_dispatch` with `signer: key` tests the key mode; otherwise, keyless.
         bench = load(WORKFLOWS / "extra-screen-example.yml")
         signer = bench[True]["workflow_dispatch"]["inputs"]["signer"]
         self.assertEqual(
@@ -601,7 +602,7 @@ class Example(unittest.TestCase):
         )
 
     def test_the_example_playbooks_are_only_track_files(self) -> None:
-        # `uske` ne lit que les fichiers à la racine : un sous-répertoire n'est lu par rien.
+        # `uske` reads only the files at the root: a subdirectory is read by nothing.
         entries = list((EXAMPLE / "playbooks").iterdir())
         self.assertEqual([e for e in entries if not e.is_file()], [])
         self.assertEqual([e for e in entries if e.suffix != ".yaml"], [])
@@ -617,7 +618,7 @@ class Example(unittest.TestCase):
 
 
 class MovingTag(unittest.TestCase):
-    """Exigence « une étiquette mobile suit chaque version »."""
+    """Requirement « une étiquette mobile suit chaque version »."""
 
     def tag_for(self, version: str) -> str:
         script = step(load(MAJOR_TAG), "tag", "name")["run"]

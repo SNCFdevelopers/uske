@@ -1,13 +1,13 @@
-# Workflow réutilisable : crible une politique d'un dépôt appelant par `uske screen`
-# (change github-action). Son nom et ses entrées sont une interface publique : les renommer
-# casse les appelants. Guide : docs/how-to/screen-from-github.md.
+# Reusable workflow: screens one policy of a calling repository with `uske screen`
+# (change github-action). Its name and inputs are a public interface: renaming them
+# breaks the callers. Guide: docs/how-to/screen-from-github.md.
 name: uske screen
 
 on:
   workflow_call:
     inputs:
       policy:
-        description: chemin de la politique dans le dépôt appelant
+        description: path of the policy in the calling repository
         type: string
         required: true
       registries:
@@ -15,7 +15,7 @@ on:
         type: string
         required: true
       transit:
-        description: nom, dans registries, du registre de transit ; vide, rien n'est réparé
+        description: name, in registries, of the transit registry; empty, nothing is remediated
         type: string
         default: ""
       registry-username:
@@ -23,23 +23,23 @@ on:
         type: string
         default: ""
       playbooks:
-        description: répertoire des playbooks dans le dépôt appelant
+        description: directory of the playbooks in the calling repository
         type: string
         default: playbooks
       journal-branch:
-        description: branche du dépôt appelant où vit le journal
+        description: branch of the calling repository where the journal lives
         type: string
         default: uske-journal
       report-retention-days:
-        description: durée de vie de l'archive des rapports, en jours
+        description: lifetime of the report archive, in days
         type: number
         default: 90
       package-mirrors:
-        description: KNOCK_TRANSFORM_PACKAGE_MIRRORS, miroirs de paquets nommés par les politiques
+        description: KNOCK_TRANSFORM_PACKAGE_MIRRORS, package mirrors named by the policies
         type: string
         default: ""
       uske-ref:
-        description: réservé au banc de ce dépôt ; installe uske depuis ce commit
+        description: reserved for this repository's bench; installs uske from this commit
         type: string
         default: ""
     secrets:
@@ -47,7 +47,7 @@ on:
         description: jeton du registre ; absent, GITHUB_TOKEN
         required: false
       cosign-key:
-        description: clé cosign du placeur ; absente, signature sans clé (OIDC du run)
+        description: cosign key of the placer; absent, keyless signing (the run's OIDC)
         required: false
       cosign-password:
         description: mot de passe de cosign-key
@@ -76,8 +76,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
-      # Le banc installe uske depuis le commit à éprouver. Le dépôt est privé : `git+https` sans
-      # jeton n'y lit rien, actions/checkout passe par le jeton du run.
+      # The bench installs uske from the commit under test. The repository is private: `git+https`
+      # without a token reads nothing there, actions/checkout uses the run's token.
       - if: inputs.uske-ref != ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -92,7 +92,7 @@ jobs:
         run: |
           if [ -n "$USKE_REF" ]; then uv tool install -q ./.uske-src; else uv tool install -q "git+https://github.com/SNCFdevelopers/uske@v$USKE_VERSION"; fi
           want="$(realpath -- "$POLICY")"
-          # Une affectation à part : `set -e` arrête le job sur l'erreur d'`uske list` elle-même.
+          # A separate assignment: `set -e` stops the job on the error of `uske list` itself.
           out="$(uske list --policies "$(dirname -- "$POLICY")")"
           rows="$(printf '%s' "$out" | jq -r '.[] | "\(.path)\t\(.name)"')"
           name=""
@@ -105,7 +105,7 @@ jobs:
           done <<EOF
           $rows
           EOF
-          [ "$count" -eq 1 ] || { echo "::error::$POLICY : aucune politique lisible à ce chemin"; exit 1; }
+          [ "$count" -eq 1 ] || { echo "::error::$POLICY : no readable policy at this path"; exit 1; }
           echo "name=$name" >> "$GITHUB_OUTPUT"
 
   screen:
@@ -127,8 +127,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
-      # Le banc installe uske depuis le commit à éprouver. Le dépôt est privé : `git+https` sans
-      # jeton n'y lit rien, actions/checkout passe par le jeton du run.
+      # The bench installs uske from the commit under test. The repository is private: `git+https`
+      # without a token reads nothing there, actions/checkout uses the run's token.
       - if: inputs.uske-ref != ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -141,19 +141,19 @@ jobs:
           USKE_REF: ${{ inputs.uske-ref }}
         run: |
           if [ -n "$USKE_REF" ]; then uv tool install -q ./.uske-src; else uv tool install -q "git+https://github.com/SNCFdevelopers/uske@v$USKE_VERSION"; fi
-      - name: Poser l'identité git
+      - name: Set the git identity
         run: |
           git config --global user.name "uske"
           git config --global user.email "uske@users.noreply.github.com"
       - id: scripts
-        name: Écrire les scripts du journal
+        name: Write the journal scripts
         env:
           BIRTH: |
             #!/bin/sh
-            # Extrait la branche du journal sous $RESULTS, ou la fait naître orpheline.
-            # Deux premiers runs simultanés (D4) : la naissance du perdant est refusée ; s'il
-            # trouve alors la branche, il jette sa racine et clone celle du gagnant, sinon il
-            # échoue, avant tout placement.
+            # Checks out the journal branch under $RESULTS, or creates it as an orphan.
+            # Two simultaneous first runs (D4): the loser's creation is refused; if it then
+            # finds the branch, it drops its root and clones the winner's, otherwise it
+            # fails, before any placement.
             set -eu
             auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')"
             exists() { git -c "http.extraheader=$auth" ls-remote --exit-code --heads "$JOURNAL_REMOTE" "$JOURNAL_BRANCH" >/dev/null; }
@@ -166,7 +166,7 @@ jobs:
               git init -q -b "$JOURNAL_BRANCH" "$RESULTS"
               printf 'reports/\n' > "$RESULTS/.gitignore"
               git -C "$RESULTS" add .gitignore
-              git -C "$RESULTS" commit -q -m "journal : naissance de la branche"
+              git -C "$RESULTS" commit -q -m "journal: create the branch"
               git -C "$RESULTS" remote add origin "$JOURNAL_REMOTE"
               if ! git -C "$RESULTS" -c "http.extraheader=$auth" push -q origin "HEAD:$JOURNAL_BRANCH"; then
                 exists
@@ -176,8 +176,8 @@ jobs:
             fi
           HOOK: |
             #!/bin/sh
-            # USKE_AFTER_RECORD : commite le journal de la politique et le pousse ; trois rebases
-            # au plus. Un échec arrête la politique, sans rien placer de plus (SDR-0021).
+            # USKE_AFTER_RECORD: commits the policy's journal and pushes it; three rebases
+            # at most. A failure stops the policy, with nothing more placed (SDR-0021).
             set -eu
             auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')"
             g() { git -C "$USKE_RESULTS" -c "http.extraheader=$auth" "$@"; }
@@ -192,9 +192,9 @@ jobs:
           printf '%s' "$BIRTH" > "$RUNNER_TEMP/journal-birth.sh"
           printf '%s' "$HOOK" > "$RUNNER_TEMP/after-record.sh"
           chmod +x "$RUNNER_TEMP/journal-birth.sh" "$RUNNER_TEMP/after-record.sh"
-          # Hors de l'espace de travail : un dépôt appelant peut suivre son propre `results/`.
+          # Outside the workspace: a calling repository may track its own `results/`.
           echo "RESULTS=$RUNNER_TEMP/uske-results" >> "$GITHUB_ENV"
-      - name: Extraire ou faire naître la branche du journal
+      - name: Check out or create the journal branch
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: '"$RUNNER_TEMP/journal-birth.sh"'
@@ -204,12 +204,12 @@ jobs:
           username: ${{ inputs.registry-username || github.actor }}
           password: ${{ secrets.registry-token || github.token }}
       - id: tools
-        name: Tirer les images et lancer BuildKit
+        name: Pull the images and start BuildKit
         run: |
           docker pull -q "ghcr.io/sncfdevelopers/regis:$REGIS_VERSION-full"
           docker pull -q "ghcr.io/sncfdevelopers/knock:$KNOCK_VERSION"
-          # Toujours lancé, même sans transit : une politique à `transform:` est reconstruite
-          # et placée sans être réparée.
+          # Always started, even without transit: a policy with `transform:` is rebuilt
+          # and placed without being remediated.
           docker run -d --name buildkitd --privileged -p 127.0.0.1:1234:1234 \
             "moby/buildkit:$BUILDKIT_VERSION" --addr tcp://0.0.0.0:1234
       - id: grype-date
@@ -219,28 +219,28 @@ jobs:
         with:
           path: ${{ runner.temp }}/grype-db
           key: grype-db-${{ steps.grype-date.outputs.day }}
-      - name: Remplir la base grype une fois par jour
+      - name: Fill the grype database once a day
         run: |
           G="$RUNNER_TEMP/grype-db"
           mkdir -p "$G"
           [ -n "$(ls -A "$G")" ] || docker run --rm --user "$(id -u):$(id -g)" -v "$G:/grype-db" \
             -e GRYPE_DB_CACHE_DIR=/grype-db -e GRYPE_CHECK_FOR_APP_UPDATE=false \
             --entrypoint grype "ghcr.io/sncfdevelopers/regis:$REGIS_VERSION-full" db update
-      # Sauvée avant le screening : un screening qui échoue ne perd pas la base téléchargée.
+      # Saved before the screening: a failed screening does not lose the downloaded database.
       - if: steps.grype-restore.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/grype-db
           key: grype-db-${{ steps.grype-date.outputs.day }}
-      - name: Composer les commandes du juge et du placeur
+      - name: Compose the judge and placer commands
         env:
           COSIGN_KEY: ${{ secrets.cosign-key }}
         run: |
           W="$GITHUB_WORKSPACE"; T="$RUNNER_TEMP/uske-work"; U="$(id -u):$(id -g)"
           C="$HOME/.docker/config.json"
           mkdir -p "$T"
-          # Le placeur signe (D2bis) : sans clé par l'OIDC du run, ou par la clé fournie.
-          # Sans clé, la promotion vérifie l'identité du workflow appelé, quel que soit son ref.
+          # The placer signs (D2bis): keyless through the run's OIDC, or with the given key.
+          # Keyless, the promotion checks the identity of the called workflow, whatever its ref.
           signer="-e KNOCK_ATTEST_SIGNER=keyless -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN"
           signer="$signer -e KNOCK_ATTEST_VERIFY_OIDC_ISSUER=https://token.actions.githubusercontent.com"
           signer="$signer -e 'KNOCK_ATTEST_VERIFY_IDENTITY=^https://github\.com/SNCFdevelopers/uske/\.github/workflows/extra-screen\.yml@'"
@@ -271,7 +271,7 @@ jobs:
           [ -z "$TRANSIT" ] || set -- "$@" --transit "$TRANSIT"
           uske screen "$@"
       - id: final
-        name: Pousser le journal une dernière fois
+        name: Push the journal one last time
         if: always() && steps.scripts.outcome == 'success'
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -280,15 +280,15 @@ jobs:
         run: |
           [ -f "$RESULTS/$USKE_POLICY.jsonl" ] || exit 0
           USKE_RESULTS="$RESULTS" "$RUNNER_TEMP/after-record.sh"
-      - name: Archiver les rapports
+      - name: Archive the reports
         if: always()
         run: |
           [ ! -d "$RESULTS/reports" ] || tar -C "$RESULTS" -cf "$RUNNER_TEMP/reports.tar" reports
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          # Un job rejoué supprime l'archive de sa tentative précédente, quel que soit son nom
-          # (sonde du 2026-10-17) : un suffixe de tentative ne la garderait pas (RISK-13).
+          # A replayed job deletes the archive of its previous attempt, whatever its name
+          # (probe of 2026-10-17): an attempt suffix would not keep it (RISK-13).
           name: uske-reports-${{ needs.name.outputs.name }}
           path: ${{ runner.temp }}/reports.tar
           retention-days: ${{ inputs.report-retention-days }}

@@ -1,5 +1,5 @@
-# Déplace l'étiquette mobile vers chaque version publiée (change github-action, D6) :
-# v<majeure>.<mineure> en 0.x, v<majeure> à partir de 1.0. Hors du socle : release.yml ne change pas.
+# Moves the floating tag to each published release (change github-action, D6):
+# v<major>.<minor> in 0.x, v<major> from 1.0 on. Outside the foundation: release.yml does not change.
 name: extra-major-tag
 
 on:

@@ -1,5 +1,5 @@
-# Banc du workflow réutilisable (change github-action, D7) : appelle extra-screen.yml par son
-# chemin, sur le code de la PR. Les PR venues d'un fork sont exclues : leur jeton ne peut pas pousser.
+# Bench of the reusable workflow (change github-action, D7): calls extra-screen.yml by its path,
+# on the PR's code. PRs from a fork are excluded: their token cannot push.
 name: extra-screen-example
 
 on:
@@ -9,7 +9,7 @@ on:
         type: string
         default: examples/github/policies/alpine.yaml
       signer:
-        # `key` signe avec la clé jetable des secrets BENCH_COSIGN_* (RISK-11).
+        # `key` signs with the throwaway key of the BENCH_COSIGN_* secrets (RISK-11).
         type: choice
         options: [keyless, key]
         default: keyless

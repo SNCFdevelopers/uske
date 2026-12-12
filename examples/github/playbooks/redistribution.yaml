@@ -1,45 +1,45 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/SNCFdevelopers/regis/main/regis/schemas/playbook/v1alpha1/playbook.schema.json
 #
-# Tier allégé — régimes DÉROGATOIRE et REDISTRIBUTION (D-05, D-19).
-# D-05 le définit mot pour mot : « rédhibitoires réduits à secrets et licence,
-# `cve-critical` et `no-root` informatifs ».
+# Light tier: DEROGATION and REDISTRIBUTION tracks (D-05, D-19).
+# D-05 defines it word for word: "blocking rules reduced to secrets and licence,
+# `cve-critical` and `no-root` informational".
 #
-# Ce fichier est le second jeu de règles de version. Le job d'orchestration
-# choisit lequel appliquer en lisant `admission-track` dans la politique ;
-# ni `regis` ni `knock` n'ont à connaître le régime (spécification §8.9).
+# This file is the second version rule set. The orchestration job
+# chooses which one to apply by reading `admission-track` in the policy;
+# neither `regis` nor `knock` needs to know the track (specification §8.9).
 #
-# Pas de tier « transformation requise » : les deux régimes qui emploient ce
-# fichier sont en voie copie seulement (D-19 pour la redistribution ; la
-# politique dérogatoire d'exemple ne déclare aucun `transform`).
+# No "remediation required" tier: the two tracks that use this
+# file are copy path only (D-19 for redistribution; the
+# example derogation policy declares no `transform`).
 apiVersion: regis.io/v1alpha1
 kind: Playbook
 metadata:
   name: evaluation-version-allege
-  title: Évaluation d'une version — tier allégé
+  title: Evaluation of a version, light tier
   labels:
     app.kubernetes.io/version: "1.0.0"
 
 spec:
-  # Deux issues. Premier tier vrai l'emporte.
-  # Rien n'est réparable ici : sans transformation déclarée, la classe
-  # « réparable » est vide (spécification §8.8.1a).
+  # Two outcomes. The first true tier wins.
+  # Nothing is remediable here: without a declared transformation, the
+  # "remediable" class is empty (specification §8.8.1a).
   tiers:
     - id: direct-placement
-      name: Placement direct
+      name: Direct placement
       condition:
         and:
           - { var: rules.no-secret.passed }
           - { var: rules.no-licence-toxique.passed }
 
     - id: quarantine
-      name: Quarantaine
+      name: Quarantine
       condition:
         or:
           - { "!": [{ var: rules.no-secret.passed }] }
           - { "!": [{ var: rules.no-licence-toxique.passed }] }
 
   rules:
-    # ===== RÉDHIBITOIRE : les deux seuls, et ils portent toute la décision =====
+    # ===== BLOCKING: the only two, and they carry the whole decision =====
     - provider: secrets
       criterion: verified-secrets
       slug: no-secret
@@ -52,22 +52,22 @@ spec:
       level: critical
       tags: [version, allege, redhibitoire]
       options:
-        # Identifiants SPDX courants. La famille GPL n'y est plus : elle mettait
-        # en quarantaine toute base dont Syft lit les paquets — Alpine (busybox
-        # en GPL-2.0-only), Debian, Ubuntu, distroless. Restent les licences qui
-        # visent le service rendu, pas la distribution.
+        # Current SPDX identifiers. The GPL family is no longer here: it
+        # quarantined every base whose packages Syft reads: Alpine (busybox
+        # in GPL-2.0-only), Debian, Ubuntu, distroless. What remains are the licences that
+        # target the service provided, not distribution.
         #
-        # PÉRIMÈTRE À ARBITRER — spécification DEBT-13. La question n'est pas
-        # technique : elle est de savoir ce qu'une redistribution *interne*
-        # engage réellement.
+        # SCOPE TO BE ARBITRATED (specification DEBT-13). The question is not
+        # technical: it is what an *internal* redistribution
+        # really commits to.
         blocklist:
           - AGPL-3.0-only
           - AGPL-3.0-or-later
           - SSPL-1.0
 
-    # ===== INFORMATIF : affichés, jamais bloquants (D-05) =====
-    # C'est là toute la différence avec le playbook complet, où le couple
-    # cve-critical / cve-fixable décide de la quarantaine.
+    # ===== INFORMATIONAL: shown, never blocking (D-05) =====
+    # That is the whole difference with the full playbook, where the pair
+    # cve-critical / cve-fixable decides quarantine.
     - provider: cve
       criterion: cve-count
       slug: cve-critical

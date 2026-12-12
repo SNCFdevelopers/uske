@@ -48,9 +48,9 @@ def run(*argv: str) -> tuple[int, object]:
 
 # the fixture playbooks' tier names -> their `id`, which is all uske reads
 TIER_IDS = {
-    "Placement direct": "direct-placement",
-    "Transformation requise puis placement": "remediation-required",
-    "Quarantaine": "quarantine",
+    "Direct placement": "direct-placement",
+    "Remediation required, then placement": "remediation-required",
+    "Quarantine": "quarantine",
 }
 
 
@@ -177,15 +177,15 @@ class ListAndResolve(unittest.TestCase):
 class Classify(Workdir):
     def test_known_tiers(self):
         self.assertEqual(
-            self.classify(LIGHT, "r:1", D1, report("Placement direct"))["state"],
+            self.classify(LIGHT, "r:1", D1, report("Direct placement"))["state"],
             "direct-placement",
         )
-        line = self.classify(LIGHT, "r:1", D1, report("Quarantaine", [SECRET_FAILED]))
+        line = self.classify(LIGHT, "r:1", D1, report("Quarantine", [SECRET_FAILED]))
         self.assertEqual(
             (line["state"], line["reason"]), ("quarantine", "secrets/verified-secrets")
         )
         line = self.classify(
-            FULL, "r:1", D1, report("Transformation requise puis placement")
+            FULL, "r:1", D1, report("Remediation required, then placement")
         )
         self.assertEqual(line["state"], "remediation-required")
 
@@ -194,12 +194,12 @@ class Classify(Workdir):
             "unknown tier": (report("Gold"), 0),
             "no tier": (report(None), 0),
             "incomplete critical rule": (
-                report("Placement direct", [SECRET_INCOMPLETE]),
+                report("Direct placement", [SECRET_INCOMPLETE]),
                 0,
             ),
             "empty report": ({}, 0),
             "no report": (None, 0),
-            "regis failed": (report("Placement direct"), 3),
+            "regis failed": (report("Direct placement"), 3),
         }
         for name, (value, regis_exit) in cases.items():
             with self.subTest(name):
@@ -221,7 +221,7 @@ class Classify(Workdir):
             "passed": False,
             "status": "failed",
         }
-        repair = "Transformation requise puis placement"
+        repair = "Remediation required, then placement"
         line = self.classify(FULL, "r:1", D1, report(repair, [age_unread]))
         self.assertEqual(
             (line["state"], line["reason"]),
@@ -234,12 +234,12 @@ class Classify(Workdir):
             ("remediation-required", "cve/cve-count-by-package"),
         )
         line = self.classify(
-            FULL, "r:1", D3, report("Quarantaine", [SECRET_FAILED, age_unread])
+            FULL, "r:1", D3, report("Quarantine", [SECRET_FAILED, age_unread])
         )
         self.assertEqual(line["state"], "quarantine")
 
     def test_the_recorded_report_is_the_one_that_survives(self):
-        path = self.write("report.json", report("Quarantaine", [SECRET_FAILED]))
+        path = self.write("report.json", report("Quarantine", [SECRET_FAILED]))
         durable = "/results/reports/pilote/abcdef.html"
         code, line = run(
             "classify",
@@ -267,7 +267,7 @@ class Classify(Workdir):
             self.assertTrue(link.endswith("/{{workflow.parameters.run}}.html"), link)
 
     def test_without_a_link_the_read_path_is_recorded(self):
-        line = self.classify(LIGHT, "r:1", D1, report("Quarantaine", [SECRET_FAILED]))
+        line = self.classify(LIGHT, "r:1", D1, report("Quarantine", [SECRET_FAILED]))
         self.assertTrue(line["report"].endswith(".json"))
 
     def test_an_unreadable_report_records_no_pointer(self):
@@ -275,7 +275,7 @@ class Classify(Workdir):
         self.assertNotIn("report", line)
 
     def test_ruleset_is_the_playbook_digest(self):
-        line = self.classify(LIGHT, "r:1", D1, report("Placement direct"))
+        line = self.classify(LIGHT, "r:1", D1, report("Direct placement"))
         self.assertRegex(line["ruleset"], r"^sha256:[0-9a-f]{64}$")
 
     def test_every_tier_of_the_real_playbooks_has_an_outcome(self):
@@ -428,7 +428,7 @@ class Record(Workdir):
     def test_refusal_line_has_the_journal_keys(self):
         journal = [json.loads(l) for l in JOURNAL.read_text().splitlines() if l.strip()]
         refusal = next(l for l in journal if l["state"] == "quarantine")
-        line = self.classify(LIGHT, "r:1", D1, report("Quarantaine", [SECRET_FAILED]))
+        line = self.classify(LIGHT, "r:1", D1, report("Quarantine", [SECRET_FAILED]))
         self.assertEqual(set(line), set(refusal))
 
     def test_append_only_and_repeat_suppressed(self):
@@ -460,7 +460,7 @@ class Record(Workdir):
             )[1],
             {"written": 0},
         )
-        placed = self.classify(LIGHT, "r:1", D1, report("Placement direct"))
+        placed = self.classify(LIGHT, "r:1", D1, report("Direct placement"))
         run(
             "record",
             "--policy",
@@ -622,12 +622,12 @@ class Screening(Workdir):
         self.screening(
             FIXTURES / "redistribution.yaml",
             [("1.0", D1)],
-            {D1: report("Placement direct")},
+            {D1: report("Direct placement")},
         )
         self.screening(
             FIXTURES / "standard.yaml",
             [("1.0", D1)],
-            {D1: report("Placement direct")},
+            {D1: report("Direct placement")},
             "fixture-standard",
         )
         light = self.results_of("fixture-redistribution")[0]["ruleset"]
@@ -637,8 +637,8 @@ class Screening(Workdir):
     def test_only_direct_placement_is_approved(self):
         ops = [("1.0", D1), ("1.1", D2), ("1.2", D3)]
         verdicts = {
-            D1: report("Transformation requise puis placement"),
-            D2: report("Quarantaine", [SECRET_FAILED]),
+            D1: report("Remediation required, then placement"),
+            D2: report("Quarantine", [SECRET_FAILED]),
             D3: report("Gold"),
         }
         _, approved, applied = self.screening(
@@ -674,7 +674,7 @@ class Screening(Workdir):
         self.screening(
             FIXTURES / "redistribution.yaml",
             [("1.0", D1)],
-            {D1: report("Placement direct")},
+            {D1: report("Direct placement")},
         )
         calls, approved, applied = self.screening(
             FIXTURES / "redistribution.yaml", [], {}
@@ -687,17 +687,17 @@ class Screening(Workdir):
         self.screening(
             FIXTURES / "redistribution.yaml",
             ops,
-            {D1: report("Placement direct", [SECRET_INCOMPLETE])},
+            {D1: report("Direct placement", [SECRET_INCOMPLETE])},
         )
         calls, approved, applied = self.screening(
-            FIXTURES / "redistribution.yaml", ops, {D1: report("Placement direct")}
+            FIXTURES / "redistribution.yaml", ops, {D1: report("Direct placement")}
         )
         self.assertEqual((calls, approved, applied), (1, {"approved": 1}, ["1.0"]))
 
     def test_failed_placement_is_approved_again_without_regis(self):
         ops = [("1.0", D1)]
         self.screening(
-            FIXTURES / "redistribution.yaml", ops, {D1: report("Placement direct")}
+            FIXTURES / "redistribution.yaml", ops, {D1: report("Direct placement")}
         )
         # knock failed to apply: the op is back in the next plan, already judged
         calls, _, applied = self.screening(FIXTURES / "redistribution.yaml", ops, {})
@@ -705,9 +705,9 @@ class Screening(Workdir):
 
     def test_republished_tag_is_withheld_until_judged(self):
         policy = FIXTURES / "redistribution.yaml"
-        self.screening(policy, [("1.0", D1)], {D1: report("Placement direct")})
+        self.screening(policy, [("1.0", D1)], {D1: report("Direct placement")})
         _, _, applied = self.screening(
-            policy, [("1.0", D2)], {D2: report("Quarantaine", [SECRET_FAILED])}
+            policy, [("1.0", D2)], {D2: report("Quarantine", [SECRET_FAILED])}
         )
         self.assertEqual(
             applied, []
@@ -759,7 +759,7 @@ class Rebuild(Workdir):
     SOURCE = "harbor.example/producer/app:1.0"
     HELD = "harbor.example/transit/shared-test/app:1.0"
     # a critical CVE with a fix: the tier says repair, and `cve-critical-os-fixable` is curable (standard)
-    REPAIR = report("Transformation requise puis placement", [CVE_FAILED])
+    REPAIR = report("Remediation required, then placement", [CVE_FAILED])
 
     def record(self, name: str, lines) -> int:
         return run(
@@ -924,7 +924,7 @@ class Rebuild(Workdir):
             with self.subTest(rules=rules):
                 self.results = self.tmp / f"results-{len(rules)}"
                 self.judge_source(
-                    D1, report("Transformation requise puis placement", rules)
+                    D1, report("Remediation required, then placement", rules)
                 )
                 self.assertEqual(
                     self.approve(plan(self.NAME, [("1.0", D1)]), "--transit", "t")[0][
@@ -942,7 +942,7 @@ class Rebuild(Workdir):
 
     def test_remediated_tag_upstream_fix_renews_the_order(self):
         """Un correctif amont sur un tag réparé (D11)."""
-        self.judge_source(D1, report("Placement direct"))
+        self.judge_source(D1, report("Direct placement"))
         value = plan(self.NAME, [("1.0", D1)], remediated=True)
         result, tags = self.approve(
             value, "--transit", "t", "--epoch", "20261017T020000Z"
@@ -956,7 +956,7 @@ class Rebuild(Workdir):
 
     def test_remediated_tag_without_transit_is_withheld_inconclusive(self):
         """Un tag réparé, sans transit."""
-        self.judge_source(D1, report("Placement direct"))
+        self.judge_source(D1, report("Direct placement"))
         out = self.tmp / "approve-lines.json"
         result, tags = self.approve(
             plan(self.NAME, [("1.0", D1)], remediated=True), "--lines-out", str(out)
@@ -971,7 +971,7 @@ class Rebuild(Workdir):
 
     def test_remediated_tag_whose_new_source_is_refused_is_withheld(self):
         """Un tag réparé dont la nouvelle source est refusée."""
-        self.judge_source(D1, report("Quarantaine", [SECRET_FAILED]))
+        self.judge_source(D1, report("Quarantine", [SECRET_FAILED]))
         result, tags = self.approve(
             plan(self.NAME, [("1.0", D1)], remediated=True), "--transit", "t"
         )
@@ -980,7 +980,7 @@ class Rebuild(Workdir):
 
     def test_never_remediated_tag_is_handed_back_without_order(self):
         """Un tag jamais réparé: no key, or the key set false, counts as unmarked."""
-        self.judge_source(D1, report("Placement direct"))
+        self.judge_source(D1, report("Direct placement"))
         for remediated in (None, False):
             with self.subTest(remediated=remediated):
                 value = plan(self.NAME, [("1.0", D1)], remediated=remediated)
@@ -989,7 +989,7 @@ class Rebuild(Workdir):
                 self.assertNotIn("remediate", approved["operations"][0])
 
     def test_a_sound_source_is_approved_rebuilt_or_not(self):
-        self.judge_source(D1, report("Placement direct"))
+        self.judge_source(D1, report("Direct placement"))
         for transformed in (True, False, None):
             with self.subTest(transformed=transformed):
                 value = plan(self.NAME, [("1.0", D1)], transformed=transformed)
@@ -1056,12 +1056,12 @@ class Rebuild(Workdir):
         self.assertEqual([l["run"] for l in lines], ["https://ci.example/runs/42"] * 2)
 
     def test_no_run_writes_no_key(self):
-        lines = self.judge_held(D1, S1, report("Placement direct"))
+        lines = self.judge_held(D1, S1, report("Direct placement"))
         self.assertNotIn("run", lines[0])
 
     def test_a_repaired_image_is_promoted_and_closes_nothing(self):
         self.judge_source(D1, self.REPAIR)
-        lines = self.judge_held(D1, S1, report("Placement direct"))
+        lines = self.judge_held(D1, S1, report("Direct placement"))
         self.assertEqual(
             [(l["digest"], l["state"], l["source"]) for l in lines],
             [(S1, "direct-placement", D1)],
@@ -1202,7 +1202,7 @@ class Rebuild(Workdir):
         for held in (S1, S2, S3):
             self.record(
                 f"held-{held[-4:]}.json",
-                self.judge_held(D1, held, report("Placement direct")),
+                self.judge_held(D1, held, report("Direct placement")),
             )
         rebuilt = plan(self.NAME, [("1.0", D1)], transformed=True)
         self.assertEqual(self.approve(rebuilt, "--transit", "transit")[1], ["1.0"])
@@ -1226,7 +1226,7 @@ class Rebuild(Workdir):
         self.assertEqual(self.approve(rebuilt, "--transit", "transit")[1], ["1.0"])
 
     def test_a_sound_source_whose_rebuild_is_refused_is_closed_too(self):
-        self.judge_source(D1, report("Placement direct"))
+        self.judge_source(D1, report("Direct placement"))
         self.record("held.json", self.judge_held(D1, S1, self.REPAIR))
         closing = self.journal()[-1]
         self.assertEqual(
@@ -1240,7 +1240,7 @@ class Rebuild(Workdir):
 
     def test_a_quarantined_rebuild_closes_its_source_too(self):
         self.judge_source(D1, self.REPAIR)
-        lines = self.judge_held(D1, S1, report("Quarantaine", [SECRET_FAILED]))
+        lines = self.judge_held(D1, S1, report("Quarantine", [SECRET_FAILED]))
         self.assertEqual(
             [(l["digest"], l["state"]) for l in lines],
             [(S1, "quarantine"), (D1, "quarantine")],
@@ -1254,18 +1254,18 @@ class Rebuild(Workdir):
 
     def test_a_decided_held_image_is_not_judged_again(self):
         self.judge_source(D1, self.REPAIR)
-        self.record("held.json", self.judge_held(D1, S1, report("Placement direct")))
+        self.record("held.json", self.judge_held(D1, S1, report("Direct placement")))
         value = staged(self.NAME, [("1.0", D1, S1), ("1.1", D2, S2)])
         self.assertEqual([c["digest"] for c in self.pending_held(value)], [S2])
 
     def test_another_policy_s_held_images_are_never_handed_back(self):
         self.judge_source(D1, self.REPAIR)
-        self.record("held.json", self.judge_held(D1, S1, report("Placement direct")))
+        self.record("held.json", self.judge_held(D1, S1, report("Direct placement")))
         value = staged("another-policy", [("1.0", D1, S1)])
         self.assertEqual(self.approve_held(value), ({"approved": 0}, []))
 
     def test_a_sound_source_is_never_held_so_never_exhausted(self):
-        self.judge_source(D1, report("Placement direct"))
+        self.judge_source(D1, report("Direct placement"))
         for transformed in (True, False):
             with self.subTest(transformed=transformed):
                 value = plan(self.NAME, [("1.0", D1)], transformed=transformed)
@@ -1317,7 +1317,7 @@ class Applied(Workdir):
         }
 
     def test_a_placement_links_the_source_to_the_placed_digest_once(self):
-        self.judge_source(D1, report("Placement direct"))
+        self.judge_source(D1, report("Direct placement"))
         self.assertEqual(self.applied([self.op(writtenDigest=S1)]), 1)
         line = self.journal()[-1]
         self.assertEqual(
@@ -1366,7 +1366,7 @@ class Applied(Workdir):
         self.assertEqual((code, result), (0, {"written": 0}))
 
     def test_a_held_line_carries_the_order_s_epoch(self):
-        path = self.write("held-epoch.json", report("Placement direct"))
+        path = self.write("held-epoch.json", report("Direct placement"))
         _, lines = run(
             "classify",
             "--playbook",
@@ -1463,7 +1463,7 @@ class TransformationJudged(Workdir):
     approve = Rebuild.approve
     journal = Rebuild.journal
     pending_held = Rebuild.pending_held
-    QUARANTINED = report("Quarantaine", [SECRET_FAILED])
+    QUARANTINED = report("Quarantine", [SECRET_FAILED])
 
     def judge_held(self, value, *extra: str) -> list[dict]:
         code, lines = run(
@@ -1487,14 +1487,14 @@ class TransformationJudged(Workdir):
 
     def close(self, version: str = "v1") -> None:
         """The source is sound, its transformed image refused under `version`."""
-        self.judge_source(D1, report("Placement direct"))
+        self.judge_source(D1, report("Direct placement"))
         self.record(
             "closing.json",
             self.judge_held(self.QUARANTINED, "--transform-version", version),
         )
 
     def test_a_staged_operation_is_handed_back_and_counted(self):
-        self.judge_source(D1, report("Placement direct"))
+        self.judge_source(D1, report("Direct placement"))
         value = plan(self.NAME, [("1.0", D1)], staged=True, transform_version="v1")
         result, tags = self.approve(value, "--transit", "t")
         self.assertEqual(tags, ["1.0"])
@@ -1503,8 +1503,8 @@ class TransformationJudged(Workdir):
         self.assertNotIn("remediate", approved["operations"][0])
 
     def test_without_a_transit_only_the_staged_operation_is_withheld(self):
-        self.judge_source(D1, report("Placement direct"))
-        self.judge_source(D2, report("Placement direct"))
+        self.judge_source(D1, report("Direct placement"))
+        self.judge_source(D2, report("Direct placement"))
         value = plan(self.NAME, [("1.0", D1), ("1.1", D2)])
         value["operations"][0].update(staged=True, transformVersion="v1")
         out = self.tmp / "approve-lines.json"
@@ -1518,7 +1518,7 @@ class TransformationJudged(Workdir):
         )
 
     def test_a_plan_without_the_key_counts_nothing_staged(self):
-        self.judge_source(D1, report("Placement direct"))
+        self.judge_source(D1, report("Direct placement"))
         result, tags = self.approve(plan(self.NAME, [("1.0", D1)], transformed=True))
         self.assertEqual((tags, result["staged"]), (["1.0"], 0))
 
@@ -1541,7 +1541,7 @@ class TransformationJudged(Workdir):
         self.assertNotIn("transform_version", lines[-1])
 
     def test_an_admitted_held_image_writes_no_closing_line(self):
-        lines = self.judge_held(report("Placement direct"), "--transform-version", "v1")
+        lines = self.judge_held(report("Direct placement"), "--transform-version", "v1")
         self.assertEqual([l["digest"] for l in lines], [S1])
 
     def test_a_refused_source_is_withheld_while_its_transform_is_unchanged(self):
@@ -1562,13 +1562,13 @@ class TransformationJudged(Workdir):
         self.assertEqual((tags, result["staged"]), (["1.0"], 1))
 
     def test_a_refusal_line_without_a_version_keeps_the_source_withheld(self):
-        self.judge_source(D1, report("Placement direct"))
+        self.judge_source(D1, report("Direct placement"))
         self.record("closing.json", self.judge_held(self.QUARANTINED))
         value = plan(self.NAME, [("1.0", D1)], staged=True, transform_version="v2")
         self.assertEqual(self.approve(value, "--transit", "t")[1], [])
 
     def test_held_images_left_without_a_verdict_exhaust_a_staged_operation(self):
-        self.judge_source(D1, report("Placement direct"))
+        self.judge_source(D1, report("Direct placement"))
         self.record(
             "unjudged.json",
             [
@@ -1626,7 +1626,7 @@ class ObjectStore(Workdir):
         base = ("--policy", self.POLICY_FILE, "--results", self.URL)
         _, todo = run("pending", *base, "--plan", plan_file)
         self.assertEqual([c["digest"] for c in todo], [D1])
-        verdict = self.classify(LIGHT, "r:1", D1, report("Placement direct"))
+        verdict = self.classify(LIGHT, "r:1", D1, report("Direct placement"))
         self.assertEqual(
             run("record", *base, "--lines", self.write("l.json", [verdict]))[1],
             {"written": 1},
@@ -1659,7 +1659,7 @@ class ObjectStore(Workdir):
         self.assertEqual(len(self.fake.objects), 3)
 
     def test_a_step_without_a_start_writes_nothing(self):
-        verdict = self.classify(LIGHT, "r:1", D1, report("Placement direct"))
+        verdict = self.classify(LIGHT, "r:1", D1, report("Direct placement"))
         code, err = run_err(
             "record", "--policy", self.POLICY_FILE, "--results", self.URL,
             "--run", "R", "--lines", self.write("l.json", [verdict]),
@@ -1694,7 +1694,7 @@ class ObjectStore(Workdir):
         self.assertNotIn(f"{D2}:", err)
 
     def test_a_start_that_is_not_a_date_writes_nothing(self):
-        verdict = self.classify(LIGHT, "r:1", D1, report("Placement direct"))
+        verdict = self.classify(LIGHT, "r:1", D1, report("Direct placement"))
         code, err = run_err(
             "record", "--policy", self.POLICY_FILE, "--results", self.URL,
             "--run", "R", "--since", "not-a-date",
@@ -1710,7 +1710,7 @@ class ObjectStore(Workdir):
             "--run", "R", "--since", "20201114T050000Z",
         )  # fmt: skip
         verdict = {
-            **self.classify(LIGHT, "r:1", D1, report("Placement direct")),
+            **self.classify(LIGHT, "r:1", D1, report("Direct placement")),
             "run": "R",
         }
         placed = {**verdict, "state": "placement"}  # the same digest, the same run
