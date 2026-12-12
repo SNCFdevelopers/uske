@@ -1,18 +1,18 @@
-# Contribuer
+# Contributing
 
-Les contributions sont bienvenues. En en proposant une, vous acceptez qu'elle soit publiée sous
-la licence Apache 2.0, comme le dit la section 5 de [LICENSE](LICENSE). Aucun CLA ni
-`Signed-off-by` n'est demandé.
+Contributions are welcome. By proposing one, you agree that it is published under the
+Apache 2.0 license, as section 5 of the [LICENSE](LICENSE) states. No CLA or
+`Signed-off-by` is required.
 
-## Avant d'ouvrir une demande de fusion
+## Before opening a pull request
 
-- Lancez `make lint test security` sur votre poste. La CI lance les mêmes cibles.
-- Titrez la demande au format [Conventional Commits](https://www.conventionalcommits.org/fr/)
-  (`feat: …`, `fix: …`). Le titre devient le commit fusionné, et c'est de lui que se
-  déduisent la version et le changelog.
-- Signalez une vulnérabilité en privé : voir [SECURITY.md](SECURITY.md).
+- Run `make lint test security` on your machine. CI runs the same targets.
+- Title the pull request in [Conventional Commits](https://www.conventionalcommits.org/)
+  format (`feat: …`, `fix: …`), in English. The title becomes the merged commit, and the
+  version and the changelog are derived from it.
+- Report vulnerabilities privately: see [SECURITY.md](SECURITY.md).
 
-Les conventions et l'architecture du dépôt sont dans [CLAUDE.md](CLAUDE.md) et
+Conventions and architecture notes for this repository are in [AGENTS.md](AGENTS.md) and
 [`docs/architecture/arc42.md`](docs/architecture/arc42.md).
 
 ## Test

@@ -127,7 +127,7 @@ after it. A step run by hand without `--run` does not apply that rule.
 ## Decisions
 
 The documentation is in English; architecture decisions, discovery and change proposals are
-written in French, the language of the people who decide ([`SDR-0022`](../adr/SDR-0022-documentation-en-anglais.md)).
+written in French, the language of the people who decide ([`SDR-0022`](../adr/local/SDR-0022-documentation-en-anglais.md)).
 
 - [`docs/architecture/arc42.md`](../architecture/arc42.md): the quality goals, the architecture,
   the decision log and the glossary, in one place. Start here.
