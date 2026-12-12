@@ -26,7 +26,7 @@ make image      # builds the image and runs it once
 
 Tools outside the package manager are pinned in `mise.toml` and `mise.lock`. Once per clone, run `mise trust && mise install --locked`, `npm ci`, and `git config core.hooksPath .githooks`: the hooks scan staged changes with gitleaks and check commit messages with commitlint. `make ci-tools` installs `argo` into `.bin/`, but only on Linux amd64.
 
-The `.github/` files listed in `.github/workflows/socle-drift.yml` are the common foundation: they are changed in `regis`, then copied here unchanged. A workflow specific to `uske` is named `extra-*.yml`.
+`uske` owns its `.github/` files; the rules shared with `regis` and `knock` come from the ontrack-engineering ADRs in `docs/adr/ontrack-engineering/`. A workflow specific to `uske` is named `extra-*.yml`.
 
 ## gstack (recommended)
 
@@ -45,6 +45,14 @@ Use /browse for all web browsing (Aside first, the bundled gstack browser as fal
 ## Project instructions (ontrack)
 
 When asked to review, rule on or supersede an ADR, run `npx -p @trivoallan/ontrack ontrack review [adr]` and follow its output. When asked to record a new decision, run `npx -p @trivoallan/ontrack ontrack decide` and follow its output. Before pushing, run `npx -p @trivoallan/ontrack ontrack check` and fix what it reports.
+
+### Commit scopes without socle (local/SDR-0027-commit-scopes-without-socle)
+
+```yaml
+commits:
+  scopes: [journal, outcomes, gate, ci, deps]
+  tool: commitlint
+```
 
 ### Record architecture decisions (ontrack-engineering/ADR-0001-record-architecture-decisions)
 
@@ -88,14 +96,6 @@ languages:
 validation:
   boundary: pydantic
   data_files: json-schema
-```
-
-### Commits (ontrack-engineering/ADR-0006-commits)
-
-```yaml
-commits:
-  scopes: [journal, outcomes, gate, socle, ci, deps]
-  tool: commitlint
 ```
 
 ### Tests (ontrack-engineering/ADR-0007-tests)

@@ -20,7 +20,7 @@ lint: ## ruff, puis les manifestes rendus par kustomize, validés par argo et re
 test: ## Tests et couverture de branches (90 %)
 	uv run python -m pytest
 
-security: ## pip-audit, bloquant à partir de HIGH (commande identique dans les trois dépôts)
+security: ## pip-audit, bloquant à partir de HIGH
 	@d="$$(mktemp -d)" && trap 'rm -rf "$$d"' EXIT && \
 	uv export -q --locked --all-extras --no-dev --no-emit-project --no-hashes -o "$$d/req.txt" && \
 	{ uvx pip-audit==2.10.1 -r "$$d/req.txt" --no-deps --disable-pip --progress-spinner off --format=json --output "$$d/audit.json" || true; } && \
