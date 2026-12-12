@@ -20,9 +20,6 @@
     "url": "https://github.com/SNCFdevelopers/uske/issues"
   },
   "homepage": "https://github.com/SNCFdevelopers/uske#readme",
-  "devDependencies": {
-    "surdesrails": "github:trivoallan/surdesrails#releaser-pleaser--branches--main"
-  },
   "skills": {
     "acceptance-test-authoring": {
       "source": "intent-driven-dev/skills#053dfff41b572714f868a34ce36248c86df099d9",
@@ -140,5 +137,9 @@
       "source": "rlespinasse/agent-skills#79483bbc72e33b1f595541ab6fdc4c39944a53c0",
       "path": "skills/verify-readme-features"
     }
+  },
+  "devDependencies": {
+    "@trivoallan/ontrack": "^0.11.0",
+    "ontrack-engineering": "npm:@trivoallan/ontrack-engineering@^0.14.0"
   }
 }

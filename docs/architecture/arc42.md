@@ -94,7 +94,7 @@ The measurable scenarios are in *Quality Requirements* (`QS-01` to `QS-07`).
 **These five roles are the stakeholders of the system, not the readership of this document.**
 Three of them are personas: no real person holds them today, and the maintainer answers in their
 place. The readership of the documentation is set to `public` by
-[`SDR-0019`](../adr/SDR-0019-documentation-publique.md): the document is read outside the
+[`SDR-0019`](../adr/local/SDR-0019-documentation-publique.md): the document is read outside the
 organisation, and the domain terms — `screening`, `track`, `bypass`, `judge`, `placer` — are
 defined in *Glossary*.
 
@@ -109,7 +109,7 @@ defined in *Glossary*.
 | Constraint | Kind | What it imposes | How to get out of it |
 |------------|------|-----------------|----------------------|
 | **The `surdesrails` method** — installed as a development dependency of the repository | organisational | The format of decisions (MADR), their `SDR-nnnn` numbering, the schema that rejects an undecided decision, and the set of questions that every repository adopting it must answer. | Remove the dependency and answer each question by hand. That is not a change: it means giving up the method. |
-| **An `accepted` ADR is frozen** — [`SDR-0001`](../adr/SDR-0001-record-architecture-decisions.md) | organisational | The body of a decided decision is not corrected. Everything that follows from one — French as the default, the programming language, the branching model, the coverage threshold — cannot be reopened by a change. | A new ADR that names the old one in its `supersedes:`. The old one stays in the directory. |
+| **An `accepted` ADR is frozen** — [`SDR-0001`](../adr/local/SDR-0001-record-architecture-decisions.md) | organisational | The body of a decided decision is not corrected. Everything that follows from one — French as the default, the programming language, the branching model, the coverage threshold — cannot be reopened by a change. | A new ADR that names the old one in its `supersedes:`. The old one stays in the directory. |
 | **`regis` and `knock` are third-party repositories** | technical | `uske` knows them only by their command line and their exit code; it shares neither code nor data model with them. Their release cycles are not its own. | Nothing here: this is the separation that the **Thinness** goal serves, and giving it up would empty `uske` of its purpose. |
 
 **The method is a constraint, not a decision, and that explains the shape of *Architecture
@@ -128,7 +128,7 @@ those cannot be waived — they are rejected as a whole.
 > LEAN level: one diagram and one table per context. The boundary fits in one sentence — `uske`
 > and its journal are inside, everything it works with is outside. The diagrams in this document are in
 > Mermaid, which GitHub renders without a tool: that is what
-> [`SDR-0019`](../adr/SDR-0019-documentation-publique.md) (`tool: aucun`) allows.
+> [`SDR-0019`](../adr/local/SDR-0019-documentation-publique.md) (`tool: aucun`) allows.
 > The `IF-nn` identifiers are those of this document: an `IF-nn` cited in the code comes from the
 > reference dossier, and does not designate the same interface.
 
@@ -225,12 +225,12 @@ nothing; it is `inconclusive` — not refused, judged again at the next screenin
 
 | Topic | Choice | Rationale | Where |
 |-------|--------|-----------|-------|
-| Language | Python ≥ 3.12 | One of the three that the method recommends; the one used by `regis` and `knock`, so one toolchain for all three repositories | [`SDR-0004`](../adr/SDR-0004-languages.md) |
-| Chaining | Argo Workflows: one `CronWorkflow`, a parent Workflow that creates one child Workflow per policy, one subcommand per step; outside the cluster, the `uske screen` verb | Replay, retries and the trace of each step come from the tool, not from `uske`; a policy replays alone; a workstation or a CI judges without copying the steps | the scheduler: **no ADR** — `DEBT-07`; the fan-out and the verb: [`SDR-0024`](../adr/SDR-0024-repartition-sans-fusion.md) |
+| Language | Python ≥ 3.12 | One of the three that the method recommends; the one used by `regis` and `knock`, so one toolchain for all three repositories | [`SDR-0004`](../adr/local/SDR-0004-languages.md) |
+| Chaining | Argo Workflows: one `CronWorkflow`, a parent Workflow that creates one child Workflow per policy, one subcommand per step; outside the cluster, the `uske screen` verb | Replay, retries and the trace of each step come from the tool, not from `uske`; a policy replays alone; a workstation or a CI judges without copying the steps | the scheduler: **no ADR** — `DEBT-07`; the fan-out and the verb: [`SDR-0024`](../adr/local/SDR-0024-repartition-sans-fusion.md) |
 | Integration | `regis` and `knock` at their own workflow steps, through files; in `uske screen` only, started by `uske` by their command line, which a prefix can move (`USKE_REGIS_CMD`, `USKE_KNOCK_CMD`); Harbor and Dependency-Track over HTTP, with the standard library | Share neither code nor image with the chained tools; a single runtime dependency (`pyyaml`) | *Architecture Constraints*; `SDR-0024` |
-| Persistence | In the cluster, immutable JSON Lines segments under a prefix of a versioned S3 bucket, one segment per write, written by each child for its own policy; the hand-written lines enter through the policy repository. Off the cluster, one JSON Lines file per policy | A segment is never rewritten, and the bucket's version history shows any overwrite or deletion; the journal is still read, copied and contested without a server of its own | [`SDR-0016`](../adr/SDR-0016-journal-et-transit.md), [`SDR-0018`](../adr/SDR-0018-journal-run.md); the storage in the cluster: [`SDR-0025`](../adr/SDR-0025-journal-en-segments.md); off the cluster: [`SDR-0023`](../adr/SDR-0023-workflow-github.md) |
-| Code structure | Hexagonal: the domain without input/output | An agent changes and tests a rule without a running environment | [`SDR-0003`](../adr/SDR-0003-architecture.md) — not met, `DEBT-01` |
-| Validation | `pydantic` at the boundaries, JSON Schema for files | A missing field becomes a named error, not a silent default | [`SDR-0005`](../adr/SDR-0005-validation.md) — not met, `DEBT-02` |
+| Persistence | In the cluster, immutable JSON Lines segments under a prefix of a versioned S3 bucket, one segment per write, written by each child for its own policy; the hand-written lines enter through the policy repository. Off the cluster, one JSON Lines file per policy | A segment is never rewritten, and the bucket's version history shows any overwrite or deletion; the journal is still read, copied and contested without a server of its own | [`SDR-0016`](../adr/local/SDR-0016-journal-et-transit.md), [`SDR-0018`](../adr/local/SDR-0018-journal-run.md); the storage in the cluster: [`SDR-0025`](../adr/local/SDR-0025-journal-en-segments.md); off the cluster: [`SDR-0023`](../adr/local/SDR-0023-workflow-github.md) |
+| Code structure | Hexagonal: the domain without input/output | An agent changes and tests a rule without a running environment | [`SDR-0003`](../adr/local/SDR-0003-architecture.md) — not met, `DEBT-01` |
+| Validation | `pydantic` at the boundaries, JSON Schema for files | A missing field becomes a named error, not a silent default | [`SDR-0005`](../adr/local/SDR-0005-validation.md) — not met, `DEBT-02` |
 
 ## Approach per quality goal
 
@@ -255,7 +255,7 @@ do. The ranking of the goals allows it; row 4 of *Quality Goals* announced it.
 
 **Two blocks at the centre, without input/output, and adapters around them.** *Outcomes* and
 *Gate* decide; everything else reads, writes or talks to a partner. This is the shape that
-[`SDR-0003`](../adr/SDR-0003-architecture.md) aims for, half reached: both are already pure, but
+[`SDR-0003`](../adr/local/SDR-0003-architecture.md) aims for, half reached: both are already pure, but
 nothing in the directory tree separates the domain from the adapters (`DEBT-01`).
 
 ```mermaid
@@ -686,7 +686,7 @@ It still appears in the log — knowing what remains to be decided is worth as m
 has been.
 
 **An `accepted` ADR is not corrected**: its body is frozen
-([`SDR-0001`](../adr/SDR-0001-record-architecture-decisions.md)). To go back on a decision, a new
+([`SDR-0001`](../adr/local/SDR-0001-record-architecture-decisions.md)). To go back on a decision, a new
 ADR names it in its `supersedes:`; the old one stays in the directory, which is a log and not the
 list of what is in force. To date, five supersede others: `SDR-0017` supersedes `SDR-0006` and
 `SDR-0010`, `SDR-0019` supersedes `SDR-0008`, `SDR-0020` supersedes `SDR-0002`, `SDR-0022`
@@ -696,27 +696,27 @@ supersedes `SDR-0020`, and `SDR-0024` supersedes `SDR-0021`.
 
 | ID | Decision | Status | Date | Quality goal served | Does the repository conform? |
 |----|----------|--------|------|---------------------|------------------------------|
-| [SDR-0001](../adr/SDR-0001-record-architecture-decisions.md) | How decisions are recorded | accepted | 2026-08-29 | Contestability | yes |
-| [SDR-0002](../adr/SDR-0002-localization.md) | Language of each medium | accepted — superseded by SDR-0020 | 2026-09-20 | Operability | not applicable — superseded |
-| [SDR-0003](../adr/SDR-0003-architecture.md) | Architecture pattern, and where this document lives | accepted | 2026-09-20 | Safety, Operability | **no** — `DEBT-01` |
-| [SDR-0004](../adr/SDR-0004-languages.md) | Main programming language | accepted | 2026-09-20 | Operability | yes |
-| [SDR-0005](../adr/SDR-0005-validation.md) | Validation at the boundaries and of data files | accepted | 2026-09-20 | Safety, against Thinness | **no** — `DEBT-02` |
-| [SDR-0006](../adr/SDR-0006-commits.md) | Commit scopes, and what enforces the format | accepted — superseded by SDR-0017 | 2026-09-20 | Contestability | not applicable — superseded |
-| [SDR-0007](../adr/SDR-0007-tests.md) | Coverage threshold | accepted | 2026-09-20 | Safety | yes — 91 % measured on 2026-10-16 |
-| [SDR-0008](../adr/SDR-0008-documentation.md) | Documentation tool, root and audience | accepted — superseded by SDR-0019 | 2026-09-20 | Thinness | not applicable — superseded |
-| [SDR-0009](../adr/SDR-0009-branching.md) | Branching and merge model | accepted | 2026-09-20 | Contestability, Operability | yes |
-| [SDR-0010](../adr/SDR-0010-forge-and-ci.md) | Forge, CI pipeline, and what a red build blocks | accepted — superseded by SDR-0017 | 2026-09-20 | Operability | not applicable — superseded |
-| [SDR-0011](../adr/SDR-0011-delivery.md) | Environments served, and what produces a release | accepted | 2026-09-20 | Contestability | yes — release-please connected on 2026-10-16 |
-| [SDR-0016](../adr/SDR-0016-journal-et-transit.md) | Journal vocabulary for a rebuild, and mandatory transit | accepted | 2026-10-10 | Safety, Contestability | yes — first decision specific to `uske` |
-| [SDR-0017](../adr/SDR-0017-socle-commun.md) | Common foundation: title format enforced by CI, blocking CI | accepted | 2026-10-16 | Contestability, Operability | yes |
-| [SDR-0018](../adr/SDR-0018-journal-run.md) | A journal line names the screening that wrote it (`run` key) | accepted | 2026-10-16 | Contestability, Operability | yes — `classify --run` receives `{{workflow.name}}` from the `WorkflowTemplate` |
-| [SDR-0019](../adr/SDR-0019-documentation-publique.md) | Documentation audience: `public` | accepted | 2026-10-17 | Contestability | yes — pages reviewed on 2026-10-17 |
-| [SDR-0020](../adr/SDR-0020-readme-en-anglais.md) | The README in English, like those of `regis` and `knock` | accepted — superseded by SDR-0022 | 2026-10-17 | Contestability | not applicable — superseded |
-| [SDR-0021](../adr/SDR-0021-screen-et-repartition.md) | A verb that runs both tools, and one Workflow per policy | accepted — superseded by SDR-0024 | 2026-10-17 | Operability, against Thinness | not applicable — superseded |
-| [SDR-0022](../adr/SDR-0022-documentation-en-anglais.md) | Documentation in English; ADRs, discovery and commits in French | accepted | 2026-10-17 | Contestability | yes |
-| [SDR-0023](../adr/SDR-0023-workflow-github.md) | Off the cluster, a reusable GitHub workflow, and the journal on a branch of the calling repository | accepted | 2026-10-17 | Operability and Contestability, against Thinness | yes — the bench `extra-screen-example.yml` proven on GitHub on 2026-10-17, repair promoted included |
-| [SDR-0024](../adr/SDR-0024-repartition-sans-fusion.md) | A verb that runs both tools, and one Workflow per policy that writes its own journal | accepted | 2026-11-14 | Operability, Contestability, against Thinness | yes — change `journal-stockage-objet` |
-| [SDR-0025](../adr/SDR-0025-journal-en-segments.md) | In the cluster, the journal as immutable segments under a versioned S3 prefix | accepted | 2026-11-14 | Contestability, against Thinness | yes — change `journal-stockage-objet` |
+| [SDR-0001](../adr/local/SDR-0001-record-architecture-decisions.md) | How decisions are recorded | accepted | 2026-08-29 | Contestability | yes |
+| [SDR-0002](../adr/local/SDR-0002-localization.md) | Language of each medium | accepted — superseded by SDR-0020 | 2026-09-20 | Operability | not applicable — superseded |
+| [SDR-0003](../adr/local/SDR-0003-architecture.md) | Architecture pattern, and where this document lives | accepted | 2026-09-20 | Safety, Operability | **no** — `DEBT-01` |
+| [SDR-0004](../adr/local/SDR-0004-languages.md) | Main programming language | accepted | 2026-09-20 | Operability | yes |
+| [SDR-0005](../adr/local/SDR-0005-validation.md) | Validation at the boundaries and of data files | accepted | 2026-09-20 | Safety, against Thinness | **no** — `DEBT-02` |
+| [SDR-0006](../adr/local/SDR-0006-commits.md) | Commit scopes, and what enforces the format | accepted — superseded by SDR-0017 | 2026-09-20 | Contestability | not applicable — superseded |
+| [SDR-0007](../adr/local/SDR-0007-tests.md) | Coverage threshold | accepted | 2026-09-20 | Safety | yes — 91 % measured on 2026-10-16 |
+| [SDR-0008](../adr/local/SDR-0008-documentation.md) | Documentation tool, root and audience | accepted — superseded by SDR-0019 | 2026-09-20 | Thinness | not applicable — superseded |
+| [SDR-0009](../adr/local/SDR-0009-branching.md) | Branching and merge model | accepted | 2026-09-20 | Contestability, Operability | yes |
+| [SDR-0010](../adr/local/SDR-0010-forge-and-ci.md) | Forge, CI pipeline, and what a red build blocks | accepted — superseded by SDR-0017 | 2026-09-20 | Operability | not applicable — superseded |
+| [SDR-0011](../adr/local/SDR-0011-delivery.md) | Environments served, and what produces a release | accepted | 2026-09-20 | Contestability | yes — release-please connected on 2026-10-16 |
+| [SDR-0016](../adr/local/SDR-0016-journal-et-transit.md) | Journal vocabulary for a rebuild, and mandatory transit | accepted | 2026-10-10 | Safety, Contestability | yes — first decision specific to `uske` |
+| [SDR-0017](../adr/local/SDR-0017-socle-commun.md) | Common foundation: title format enforced by CI, blocking CI | accepted | 2026-10-16 | Contestability, Operability | yes |
+| [SDR-0018](../adr/local/SDR-0018-journal-run.md) | A journal line names the screening that wrote it (`run` key) | accepted | 2026-10-16 | Contestability, Operability | yes — `classify --run` receives `{{workflow.name}}` from the `WorkflowTemplate` |
+| [SDR-0019](../adr/local/SDR-0019-documentation-publique.md) | Documentation audience: `public` | accepted | 2026-10-17 | Contestability | yes — pages reviewed on 2026-10-17 |
+| [SDR-0020](../adr/local/SDR-0020-readme-en-anglais.md) | The README in English, like those of `regis` and `knock` | accepted — superseded by SDR-0022 | 2026-10-17 | Contestability | not applicable — superseded |
+| [SDR-0021](../adr/local/SDR-0021-screen-et-repartition.md) | A verb that runs both tools, and one Workflow per policy | accepted — superseded by SDR-0024 | 2026-10-17 | Operability, against Thinness | not applicable — superseded |
+| [SDR-0022](../adr/local/SDR-0022-documentation-en-anglais.md) | Documentation in English; ADRs, discovery and commits in French | accepted | 2026-10-17 | Contestability | yes |
+| [SDR-0023](../adr/local/SDR-0023-workflow-github.md) | Off the cluster, a reusable GitHub workflow, and the journal on a branch of the calling repository | accepted | 2026-10-17 | Operability and Contestability, against Thinness | yes — the bench `extra-screen-example.yml` proven on GitHub on 2026-10-17, repair promoted included |
+| [SDR-0024](../adr/local/SDR-0024-repartition-sans-fusion.md) | A verb that runs both tools, and one Workflow per policy that writes its own journal | accepted | 2026-11-14 | Operability, Contestability, against Thinness | yes — change `journal-stockage-objet` |
+| [SDR-0025](../adr/local/SDR-0025-journal-en-segments.md) | In the cluster, the journal as immutable segments under a versioned S3 prefix | accepted | 2026-11-14 | Contestability, against Thinness | yes — change `journal-stockage-objet` |
 
 ## Open gaps
 
@@ -786,15 +786,15 @@ The others come from a review.
 
 | ID | Gap | Block | Origin | What closes it |
 |----|-----|-------|--------|----------------|
-| DEBT-01 | The code's directory tree contradicts the decided pattern; an agent reads a structure that the ADR refutes, and follows the ADR for new code | *Journal*, *Policies*, *Census*, *Tracker sync* | [`SDR-0003`](../adr/SDR-0003-architecture.md) | Bringing the existing code in line, change after change |
-| DEBT-02 | Validation at the boundaries is done by hand; a missing field stays a silent default instead of a named error | *Subcommands*, *Policies* | [`SDR-0005`](../adr/SDR-0005-validation.md) | The existing boundaries moved onto the decided tool |
-| DEBT-03 | Nothing enforces the commit message format; an off-format message gets through | — the pipeline | [`SDR-0006`](../adr/SDR-0006-commits.md) | *Closed* 2026-10-16 by [`SDR-0017`](../adr/SDR-0017-socle-commun.md): the `pr-title` workflow checks the title with a regular expression; `commitlint` was not installed. (Original criterion: `commitlint` installed and connected to the pull request title.) |
-| DEBT-04 | Test coverage is not measured: the decided threshold is neither met nor refuted | — the pipeline | [`SDR-0007`](../adr/SDR-0007-tests.md) | *Closed* 2026-10-16. An instrument connected, and a first measurement taken |
-| DEBT-05 | Nothing produces a release: deliveries cannot be deduced from any commit | — the pipeline | [`SDR-0011`](../adr/SDR-0011-delivery.md) | *Closed* 2026-10-16. The release tool installed — it depends on DEBT-03 |
-| DEBT-06 | Nobody runs the ADR schema: a decision left empty or undecided gets through without anything saying so | — the pipeline | review of 2026-09-20 | The check added to the `lint` target of the `Makefile`, or declared manual in an ADR that supersedes [`SDR-0017`](../adr/SDR-0017-socle-commun.md) |
+| DEBT-01 | The code's directory tree contradicts the decided pattern; an agent reads a structure that the ADR refutes, and follows the ADR for new code | *Journal*, *Policies*, *Census*, *Tracker sync* | [`SDR-0003`](../adr/local/SDR-0003-architecture.md) | Bringing the existing code in line, change after change |
+| DEBT-02 | Validation at the boundaries is done by hand; a missing field stays a silent default instead of a named error | *Subcommands*, *Policies* | [`SDR-0005`](../adr/local/SDR-0005-validation.md) | The existing boundaries moved onto the decided tool |
+| DEBT-03 | Nothing enforces the commit message format; an off-format message gets through | — the pipeline | [`SDR-0006`](../adr/local/SDR-0006-commits.md) | *Closed* 2026-10-16 by [`SDR-0017`](../adr/local/SDR-0017-socle-commun.md): the `pr-title` workflow checks the title with a regular expression; `commitlint` was not installed. (Original criterion: `commitlint` installed and connected to the pull request title.) |
+| DEBT-04 | Test coverage is not measured: the decided threshold is neither met nor refuted | — the pipeline | [`SDR-0007`](../adr/local/SDR-0007-tests.md) | *Closed* 2026-10-16. An instrument connected, and a first measurement taken |
+| DEBT-05 | Nothing produces a release: deliveries cannot be deduced from any commit | — the pipeline | [`SDR-0011`](../adr/local/SDR-0011-delivery.md) | *Closed* 2026-10-16. The release tool installed — it depends on DEBT-03 |
+| DEBT-06 | Nobody runs the ADR schema: a decision left empty or undecided gets through without anything saying so | — the pipeline | review of 2026-09-20 | The check added to the `lint` target of the `Makefile`, or declared manual in an ADR that supersedes [`SDR-0017`](../adr/local/SDR-0017-socle-commun.md) |
 | DEBT-07 | Argo Workflows chains the steps, and nothing says why: it is what makes a replay possible, and leaving it would rewrite all of `deploy/` | *Parent Workflow*, *Child Workflow* | review of 2026-10-17, while writing *Solution Strategy* | An ADR that decides the scheduler, rejected options included |
-| DEBT-08 | The journal is one JSON Lines file per policy on a volume, and nothing says why: `SDR-0016` sets its vocabulary, not its storage; the Contestability goal rests on this storage (RISK-01) | *Journal* | review of 2026-10-17, while writing *Solution Strategy* | *Closed* by `SDR-0025`: in the cluster, immutable segments under a prefix of a versioned S3 bucket, rejected options included. (Original criterion: an ADR that decides the journal storage, rejected options included.) On the GitHub Actions runner, a branch of the policy repository holds it, proven by the bench (change `github-action`); [`SDR-0023`](../adr/SDR-0023-workflow-github.md) decides it for that environment only |
-| DEBT-09 | `README.md` is English-first, against the French-by-default rule | — the documentation | [`SDR-0002`](../adr/SDR-0002-localization.md) | *Closed* 2026-10-17 by [`SDR-0020`](../adr/SDR-0020-readme-en-anglais.md) for the README, then [`SDR-0022`](../adr/SDR-0022-documentation-en-anglais.md) for all documentation: it is in English; ADRs, discovery, OpenSpec artefacts and commit messages stay in French. (Original criterion: the README rewritten in French, or the gap accepted in an ADR.) |
+| DEBT-08 | The journal is one JSON Lines file per policy on a volume, and nothing says why: `SDR-0016` sets its vocabulary, not its storage; the Contestability goal rests on this storage (RISK-01) | *Journal* | review of 2026-10-17, while writing *Solution Strategy* | *Closed* by `SDR-0025`: in the cluster, immutable segments under a prefix of a versioned S3 bucket, rejected options included. (Original criterion: an ADR that decides the journal storage, rejected options included.) On the GitHub Actions runner, a branch of the policy repository holds it, proven by the bench (change `github-action`); [`SDR-0023`](../adr/local/SDR-0023-workflow-github.md) decides it for that environment only |
+| DEBT-09 | `README.md` is English-first, against the French-by-default rule | — the documentation | [`SDR-0002`](../adr/local/SDR-0002-localization.md) | *Closed* 2026-10-17 by [`SDR-0020`](../adr/local/SDR-0020-readme-en-anglais.md) for the README, then [`SDR-0022`](../adr/local/SDR-0022-documentation-en-anglais.md) for all documentation: it is in English; ADRs, discovery, OpenSpec artefacts and commit messages stay in French. (Original criterion: the README rewritten in French, or the gap accepted in an ADR.) |
 
 **Two patterns recur, and they are the ones to watch.** The first: a check decided without being
 connected — `DEBT-03`, closed, and `DEBT-06`, open; a repository that decides on checks without
@@ -804,7 +804,7 @@ decision log does not say what the repository does.
 
 # Glossary
 
-> The audience is `public` ([`SDR-0019`](../adr/SDR-0019-documentation-publique.md)): this glossary
+> The audience is `public` ([`SDR-0019`](../adr/local/SDR-0019-documentation-publique.md)): this glossary
 > defines the domain terms, then the identifiers and acronyms that a reader meets in this document.
 > The block names are defined in the *Building Block View* table.
 
