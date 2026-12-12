@@ -140,10 +140,10 @@ in progress and archived ones). `schema: spec-driven-with-adr` instead of
 force before planning and records the durable decisions it takes. Until now
 the changes used the `surdesrails` schema, which came from the `surdesrails`
 package that ontrack replaces; that package and its schema are removed.
-The schema is not copied yet: `openspec/config.yaml` names `spec-driven`
-meanwhile, and the copy into `openspec/schemas/spec-driven-with-adr/`, with
-the three adjustments above, is tracked as a gap; its source commit will be
-written here when it is made.
+The schema is copied into `openspec/schemas/spec-driven-with-adr/` from
+`intent-driven-dev/openspec-schemas` at commit
+`4bb6de2f57c9275a18a4106341fe4632f5026ac6`, with the three adjustments
+above, and `openspec/config.yaml` names it.
 
 ## Consequences
 
