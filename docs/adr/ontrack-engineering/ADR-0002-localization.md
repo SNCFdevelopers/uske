@@ -13,10 +13,10 @@ traits:
   localization:
     language:
       default: english
-      documentation:
-      commits:
-      code:
-      comments:
+      documentation: english
+      commits: english
+      code: english
+      comments: english
 ---
 
 # Localization
@@ -61,8 +61,9 @@ is something to react to instead of a blank page: keep it, amend it or set
 it aside. A team that works in French and writes for itself has good
 reasons to rule `default: french` with `code: english`.
 
-**Ruling.** The recommendation is adopted as is: English for everything,
-with no override. Ruled by Tristan Rivoallan on 2026-12-12. This ADR
+**Ruling.** English for everything, with no exception: `default` and each
+of the four media are written `english`, so the ruling holds even if the
+default changes. Ruled the same way in `regis`, `knock` and `uske`. Ruled by Tristan Rivoallan on 2026-12-12. This ADR
 supersedes [SDR-0022](../local/SDR-0022-documentation-en-anglais.md), the
 last of a chain that started with
 [SDR-0002](../local/SDR-0002-localization.md) (French by default) and
