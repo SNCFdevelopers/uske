@@ -1,7 +1,7 @@
 {
   "playbooks": [
     {
-      "tier": "Transformation requise puis placement",
+      "tier": "Remediation required, then placement",
       "tier_id": "remediation-required",
       "rules": [
         {

@@ -72,8 +72,8 @@ class Check(Directory):
 
     def test_a_tier_without_id(self):
         """*Tier sans identifiant*."""
-        self.write("standard.yaml", playbook(tier("Quarantaine")))
-        self.assertRefused("standard.yaml", "Quarantaine")
+        self.write("standard.yaml", playbook(tier("Quarantine")))
+        self.assertRefused("standard.yaml", "Quarantine")
 
     def test_an_unknown_or_reserved_id(self):
         """*Identifiant inconnu*, *Identifiant réservé*."""
@@ -100,14 +100,14 @@ class Check(Directory):
         playbooks.check(self.root)
 
     def test_list_fails_before_listing(self):
-        self.write("standard.yaml", playbook(tier("Quarantaine")))
+        self.write("standard.yaml", playbook(tier("Quarantine")))
         err = io.StringIO()
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
             code = cli.main(
                 ["list", "--policies", str(self.root), "--playbooks", str(self.root)]
             )
         self.assertEqual(code, 1)
-        self.assertIn("Quarantaine", err.getvalue())
+        self.assertIn("Quarantine", err.getvalue())
 
 
 class Curable(unittest.TestCase):
@@ -143,7 +143,7 @@ class TierId(unittest.TestCase):
 
     def test_a_report_without_tier_id(self):
         """*Identifiant absent du rapport*."""
-        for result in ({"tier": "Quarantaine"}, {"tier_id": "inconclusive"}):
+        for result in ({"tier": "Quarantine"}, {"tier_id": "inconclusive"}):
             with self.subTest(result=result):
                 self.assertEqual(
                     self.classify(result),

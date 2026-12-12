@@ -6,8 +6,8 @@ dist/
 node_modules
 .serena
 
-# Les données nanopm vivent dans le dépôt privé oci-pm ; .nanopm et CONTEXT.md en sont des liens.
-# Sans barre finale : pour git, un lien est un fichier, et `.nanopm/` ne l'ignorerait pas.
+# The nanopm data lives in the private oci-pm repository; .nanopm and CONTEXT.md are links to it.
+# No trailing slash: to git, a link is a file, and `.nanopm/` would not ignore it.
 .nanopm
 /CONTEXT.md
 .bin/

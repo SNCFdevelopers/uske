@@ -3,25 +3,25 @@ apiVersion: regis.io/v1alpha1
 kind: Playbook
 metadata:
   name: admission-politique
-  title: Admission d'une politique d'import
+  title: Admission of an import policy
   labels:
     app.kubernetes.io/version: "1.0.0"
 
 spec:
-  # Premier tier dont la condition est vraie l'emporte : l'ordre compte.
+  # The first tier whose condition is true wins: order matters.
   tiers:
-    - name: Politique admissible
+    - name: Admissible policy
       condition:
         and:
           - { var: rules.registry-source-approuvee.passed }
           - { var: rules.no-latest.passed }
-    - name: Admissible avec réserves
+    - name: Admissible with reservations
       condition: { var: rules.registry-source-approuvee.passed }
-    - name: Arbitrage requis
+    - name: Arbitration required
       condition: { "!": [{ var: rules.registry-source-approuvee.passed }] }
 
   rules:
-    # --- La source elle-même : rédhibitoire ---
+    # --- The source itself: blocking ---
     - provider: core
       criterion: registry-domain-whitelist
       slug: registry-source-approuvee
@@ -38,18 +38,18 @@ spec:
           - public.ecr.aws
           - registry.access.redhat.com
           - nvcr.io
-          # registres internes : à compléter
+          # internal registries: to be filled in
 
-    # --- La règle de sélection : rédhibitoire ---
-    # Une politique qui suit `latest` n'est pas traçable :
-    # on ne sait jamais quelle version est réellement entrée.
+    # --- The selection rule: blocking ---
+    # A policy that follows `latest` is not traceable:
+    # one never knows which version actually came in.
     - provider: oci
       criterion: tag-blacklist
       slug: no-latest
       level: critical
       tags: [politique, redhibitoire]
 
-    # --- Qualité de la source : informatif, jamais bloquant ---
+    # --- Quality of the source: informational, never blocking ---
     - provider: scorecarddev
       criterion: min-score
       slug: scorecard
@@ -63,6 +63,6 @@ spec:
       level: warning
       tags: [politique, informatif]
 
-    # Popularité et provenance d'amont : les analyseurs existent (`popularity`,
-    # `provenance`) et leurs données sont dans le rapport, mais aucun critère
-    # packagé ne les évalue. À LIVRER côté regis (§11.3).
+    # Upstream popularity and provenance: the analyzers exist (`popularity`,
+    # `provenance`) and their data is in the report, but no packaged
+    # criterion evaluates them. STILL TO BE DELIVERED in regis (§11.3).

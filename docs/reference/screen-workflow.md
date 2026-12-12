@@ -67,7 +67,7 @@ journal (<metadata.name>) : <step>, <run URL>
 ```
 
 `<step>` is a `uske` step, such as `record` or `record-applied`, or `final`. The first commit of a
-new branch reads `journal : naissance de la branche`.
+new branch reads `journal: create the branch`.
 
 ## Tags
 

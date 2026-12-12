@@ -1,7 +1,7 @@
 {
   "playbooks": [
     {
-      "tier": "Placement direct",
+      "tier": "Direct placement",
       "tier_id": "direct-placement",
       "rules": []
     }

@@ -41,7 +41,7 @@ which is a log and not the list of what is in force.
 | [SDR-0010](../../adr/local/SDR-0010-forge-and-ci.md) | Forge, CI pipeline, and what a red build blocks | accepted — superseded by SDR-0017 | 2026-09-20 | Operability | not applicable — superseded |
 | [SDR-0011](../../adr/local/SDR-0011-delivery.md) | Environments served, and what produces a release | accepted — superseded by ADR-0012 | 2026-09-20 | Contestability | not applicable — superseded |
 | [SDR-0016](../../adr/local/SDR-0016-journal-et-transit.md) | Journal vocabulary for a rebuild, and mandatory transit | accepted | 2026-10-10 | Safety, Contestability | yes — first decision specific to `uske` |
-| [SDR-0017](../../adr/local/SDR-0017-socle-commun.md) | Common foundation: title format enforced by CI, blocking CI | accepted — superseded by ADR-0006, ADR-0011 | 2026-10-16 | Contestability, Operability | not applicable — superseded |
+| [SDR-0017](../../adr/local/SDR-0017-socle-commun.md) | Common foundation: title format enforced by CI, blocking CI | accepted — superseded by ADR-0006, ADR-0011, SDR-0026 | 2026-10-16 | Contestability, Operability | not applicable — superseded |
 | [SDR-0018](../../adr/local/SDR-0018-journal-run.md) | A journal line names the screening that wrote it (`run` key) | accepted | 2026-10-16 | Contestability, Operability | yes — `classify --run` receives `{{workflow.name}}` from the `WorkflowTemplate` |
 | [SDR-0019](../../adr/local/SDR-0019-documentation-publique.md) | Documentation audience: `public` | accepted — superseded by ADR-0008 | 2026-10-17 | Contestability | not applicable — superseded |
 | [SDR-0020](../../adr/local/SDR-0020-readme-en-anglais.md) | The README in English, like those of `regis` and `knock` | accepted — superseded by SDR-0022 | 2026-10-17 | Contestability | not applicable — superseded |
@@ -50,6 +50,8 @@ which is a log and not the list of what is in force.
 | [SDR-0023](../../adr/local/SDR-0023-workflow-github.md) | Off the cluster, a reusable GitHub workflow, and the journal on a branch of the calling repository | accepted | 2026-10-17 | Operability and Contestability, against Thinness | yes — the bench `extra-screen-example.yml` proven on GitHub on 2026-10-17, repair promoted included |
 | [SDR-0024](../../adr/local/SDR-0024-repartition-sans-fusion.md) | A verb that runs both tools, and one Workflow per policy that writes its own journal | accepted | 2026-11-14 | Operability, Contestability, against Thinness | yes — change `journal-stockage-objet` |
 | [SDR-0025](../../adr/local/SDR-0025-journal-en-segments.md) | In the cluster, the journal as immutable segments under a versioned S3 prefix | accepted | 2026-11-14 | Contestability, against Thinness | yes — change `journal-stockage-objet` |
+| [SDR-0026](../../adr/local/SDR-0026-drop-the-shared-ci-socle.md) | No CI socle shared with `regis` and `knock`: `uske` owns its `.github/` | accepted | 2026-12-12 | Operability | yes — `socle-drift` removed |
+| [SDR-0027](../../adr/local/SDR-0027-commit-scopes-without-socle.md) | Commit scopes without `socle` | accepted | 2026-12-12 | Contestability | yes |
 
 ### The ontrack-engineering track
 
@@ -63,7 +65,7 @@ ontrack check` measures it.
 | [ADR-0003](../../adr/ontrack-engineering/ADR-0003-architecture.md) | Software architecture | accepted | 2026-09-20 | **no** — `DEBT-01` |
 | [ADR-0004](../../adr/ontrack-engineering/ADR-0004-languages.md) | Languages | accepted | 2026-09-20 | yes |
 | [ADR-0005](../../adr/ontrack-engineering/ADR-0005-validation.md) | Validation | accepted | 2026-09-20 | **no** — `DEBT-02` |
-| [ADR-0006](../../adr/ontrack-engineering/ADR-0006-commits.md) | Commits | accepted | 2026-12-12 | yes — #91 |
+| [ADR-0006](../../adr/ontrack-engineering/ADR-0006-commits.md) | Commits | accepted — superseded by SDR-0027 | 2026-12-12 | not applicable — superseded |
 | [ADR-0007](../../adr/ontrack-engineering/ADR-0007-tests.md) | Tests | accepted | 2026-09-20 | yes |
 | [ADR-0008](../../adr/ontrack-engineering/ADR-0008-documentation.md) | Documentation | accepted | 2026-10-17 | yes |
 | [ADR-0009](../../adr/ontrack-engineering/ADR-0009-branching.md) | Branching | accepted | 2026-12-12 | yes |
