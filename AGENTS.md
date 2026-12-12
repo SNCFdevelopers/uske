@@ -22,7 +22,9 @@ make security   # pip-audit, blocking from HIGH
 make image      # builds the image and runs it once
 ```
 
-`make lint` needs `kubectl` and `argo` on the `PATH`. `make ci-tools` installs `argo` into `.bin/`, but only on Linux amd64.
+`make lint` needs `kubectl` and `argo` on the `PATH`.
+
+Tools outside the package manager are pinned in `mise.toml` and `mise.lock`. Once per clone, run `mise trust && mise install --locked`, `npm ci`, and `git config core.hooksPath .githooks`: the hooks scan staged changes with gitleaks and check commit messages with commitlint. `make ci-tools` installs `argo` into `.bin/`, but only on Linux amd64.
 
 `uske` owns its `.github/` files; the rules shared with `regis` and `knock` come from the ontrack-engineering ADRs in `docs/adr/ontrack-engineering/`. A workflow specific to `uske` is named `extra-*.yml`.
 
