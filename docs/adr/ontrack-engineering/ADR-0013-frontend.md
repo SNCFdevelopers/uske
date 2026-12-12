@@ -2,21 +2,18 @@
 adr: ADR-0013
 slug: frontend
 title: Frontend
-status: proposed
+status: rejected
 revision: 1
-date:
-authors: []
+date: 2026-12-12
+authors: [Tristan Rivoallan]
 supersedes: []
-traits:
-  frontend:
-    framework:
 ---
 
 # Frontend
 
 ## Status
 
-Proposed
+Rejected
 
 ## Context
 
@@ -74,9 +71,10 @@ than `astro` says why in this ADR's body.
 
 **Departing from a rule** is declared in your own ADR, with its reason.
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001](ADR-0001-record-architecture-decisions.md).
+**Ruling: rejected.** Ruled by Tristan Rivoallan on 2026-12-12: `uske` has no
+frontend application. **What stands in for it**: nothing. uske is a
+command-line tool run by Argo Workflows or a GitHub workflow; its outputs
+are JSON Lines journals and Markdown reports.
 
 ## Consequences
 

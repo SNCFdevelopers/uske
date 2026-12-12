@@ -2,23 +2,23 @@
 adr: ADR-0006
 slug: commits
 title: Commits
-status: proposed
+status: accepted
 revision: 2
-date:
-authors: []
-supersedes: []
+date: 2026-12-12
+authors: [Tristan Rivoallan]
+supersedes: [local/SDR-0017]
 check: npx --no-install ontrack-engineering-check ADR-0006
 traits:
   commits:
-    scopes:
-    tool:
+    scopes: [journal, outcomes, gate, socle, ci, deps]
+    tool: none
 ---
 
 # Commits
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -62,23 +62,16 @@ per area you want to be able to filter on, and not one more. **`[]` is a
 full value**: a single-area repository has nothing to name, and a list
 invented on adoption ages worse than no list.
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001](ADR-0001-record-architecture-decisions.md).
-
-**The `check:` line stays.** Once this ADR is `accepted`, `ontrack check`
-runs it from your repository's root, and it reads the keys you ruled:
-
-- with `commitlint`, it runs your repository's commitlint on the commits
-  between `origin/HEAD` and `HEAD`, with the Conventional Commits rules and
-  your scopes (`[]` refuses any scope). Install `@commitlint/cli` and
-  `@commitlint/config-conventional` as dev dependencies; without them, the
-  check fails and names the missing one. In a new repository with no
-  `origin` remote yet, it reads every commit. If your CI checkout has no
-  `origin/HEAD`, append the base you compare to, as in
-  `check: npx --no-install ontrack-engineering-check ADR-0006 --from origin/main`;
-- with `hook` or `none`, it prints that there is nothing to check, and
-  passes.
+**Ruling, and where it departs from the recommendation.** Ruled by Tristan Rivoallan on 2026-12-12.
+This ADR supersedes [SDR-0017](../local/SDR-0017-socle-commun.md) for
+commits, which ruled free scopes and `commitlint`. `tool: none` instead of
+`commitlint`, as `regis` rules it: no commitlint and no hook. The format is
+held by the shared `pr-title.yml` workflow (required check `pr-title`) on
+the pull request title, which becomes the squashed commit's message
+(`squash_merge_commit_title: PR_TITLE`); intermediate commits are not
+checked, since they disappear at squash. `scopes` is observed: the scopes the
+history of `main` already uses, except `main`, which Release Please writes
+itself.
 
 ## Consequences
 

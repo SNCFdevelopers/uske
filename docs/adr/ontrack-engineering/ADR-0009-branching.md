@@ -2,24 +2,24 @@
 adr: ADR-0009
 slug: branching
 title: Branching
-status: proposed
+status: accepted
 revision: 2
-date:
-authors: []
-supersedes: []
+date: 2026-12-12
+authors: [Tristan Rivoallan]
+supersedes: [local/SDR-0009]
 check: npx --no-install ontrack-engineering-check ADR-0009
 traits:
   branching:
-    model:
-    merge:
-    prefixes:
+    model: github-flow
+    merge: squash
+    prefixes: [feat, fix, chore, docs, ci]
 ---
 
 # Branching
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -58,44 +58,14 @@ usefully name a branch. If you add one, **take it from the eleven**:
 inventing a twelfth prefix here would create a standard that competes with
 the commit one.
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001](ADR-0001-record-architecture-decisions.md).
-
-**The `check:` line stays.** Once this ADR is `accepted`, `ontrack check`
-runs it from your repository's root, and it reads the keys you ruled:
-
-- it checks the name of the branch being worked on: `--branch <name>` if
-  you append it to the line, else `GITHUB_HEAD_REF` (set on a pull request
-  in GitHub Actions, whose checkout has no branch), else GitLab CI's
-  `CI_MERGE_REQUEST_SOURCE_BRANCH_NAME`, then `CI_COMMIT_BRANCH`, else the
-  current branch.
-  The name must be `<prefix>/<description-in-kebab-case>` with a prefix from
-  `branching.prefixes`;
-- on the default branch, or a checkout with no branch name, it has no
-  name to check;
-- on a branch opened by the release tool ruled in ADR-0012
-  (`release-please--`, `releaser-pleaser--`) or the updater ruled in
-  ADR-0018 (`dependabot/`, `renovate/`), whose name is the tool's, it
-  does not check the name either. A branch that no ruling names
-  must follow the prefixes. Rule ADR-0012 and ADR-0018 with (or before) this
-  ADR, or your bots' pull requests fail this check;
-- in GitHub Actions, it also reads the repository's settings, which change
-  in the forge's interface with no pull request: the merge method that
-  `branching.merge` names is the only one allowed, and with `github-flow`
-  a merged branch is deleted. Give the step the job's token
-  (`GH_TOKEN: ${{ github.token }}`); read access is enough, on every plan.
-  Outside GitHub Actions, the settings are not read;
-- on GitLab (ADR-0011 `forge.vendor: gitlab`), it reads the project's
-  settings in GitLab CI, through the API with `curl`: `squash` wants
-  `squash_option: always` (`merge_method` is free, so a merge commit may
-  follow the squash), `merge-commit` wants `never` with `merge_method: merge`,
-  `rebase` wants `never` with `ff`; with `github-flow`, merged branches are
-  deleted. The job token cannot read these settings: give the job a
-  `GITLAB_TOKEN` variable, masked and protected, holding a project access
-  token with `read_api`; if the check says the API did not return the
-  settings, raise the token's role. Without it, or outside GitLab CI, the
-  settings are not read.
+**Ruling, and where it departs from the recommendation.** Carried over
+from [SDR-0009](../local/SDR-0009-branching.md), ruled on 2026-09-20, and
+revised on 2026-12-12 by Tristan Rivoallan. `github-flow` and `squash` as
+recommended, observed in `.github/settings.json`
+(`allowed_merge_methods: [squash]`, `required_linear_history`, `main`
+protected). The prefixes add `chore` and `ci` to `[feat, fix, docs]`, as in
+`regis`, because the repository also opens maintenance and CI branches.
+Branches opened by Renovate and Release Please keep their own names.
 
 ## Consequences
 

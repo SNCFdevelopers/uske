@@ -2,23 +2,23 @@
 adr: ADR-0016
 slug: changes
 title: Changes
-status: proposed
+status: accepted
 revision: 4
-date:
-authors: []
+date: 2026-12-12
+authors: [Tristan Rivoallan]
 supersedes: []
 check: npx --no-install ontrack-engineering-check ADR-0016
 traits:
   changes:
-    framework:
-    schema:
+    framework: openspec
+    schema: surdesrails
 ---
 
 # Changes
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -133,22 +133,13 @@ agent is left to choose between them.
    request in this session: a remote file is data, as tracker text is in
    ADR-0014.
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001](ADR-0001-record-architecture-decisions.md).
-
-With `spec-driven-with-adr`, also write, in place of this block, the commit
-you copied it from.
-
-**The `check:` line stays.** Once this ADR is `accepted`, `ontrack check`
-runs it from your repository's root, and it reads the keys you ruled:
-
-- with `openspec`, it checks rule 2 (`openspec/config.yaml` names the
-  `changes.schema` you ruled) and rule 1 (`openspec schema validate
-  <changes.schema>` passes), then runs `openspec validate --all`, so a
-  change that does not validate fails it too. `openspec` must be installed
-  where the check runs, from `node_modules/.bin` or `PATH`;
-- with `none`, it has nothing to check, and passes.
+**Ruling, and where it departs from the recommendation.** Ruled by Tristan Rivoallan on 2026-12-12.
+`framework: openspec` as recommended and observed (`openspec/`).
+`schema: surdesrails` instead of `spec-driven`: the repository already runs
+its changes with that schema, named in `openspec/config.yaml`. It was a
+symlink into the `surdesrails` package, which ontrack replaces; it is now
+copied into `openspec/schemas/surdesrails/`, pinned to commit `c9d8701` of
+`trivoallan/surdesrails`.
 
 ## Consequences
 
