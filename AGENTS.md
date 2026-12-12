@@ -93,7 +93,7 @@ validation:
 ```yaml
 commits:
   scopes: [journal, outcomes, gate, socle, ci, deps]
-  tool: none
+  tool: commitlint
 ```
 
 ### Tests (ontrack-engineering/ADR-0007-tests)

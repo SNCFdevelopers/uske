@@ -11,7 +11,7 @@ check: npx --no-install ontrack-engineering-check ADR-0006
 traits:
   commits:
     scopes: [journal, outcomes, gate, socle, ci, deps]
-    tool: none
+    tool: commitlint
 ---
 
 # Commits
@@ -64,14 +64,13 @@ invented on adoption ages worse than no list.
 
 **Ruling, and where it departs from the recommendation.** Ruled by Tristan Rivoallan on 2026-12-12.
 This ADR supersedes [SDR-0017](../local/SDR-0017-socle-commun.md) for
-commits, which ruled free scopes and `commitlint`. `tool: none` instead of
-`commitlint`, as `regis` rules it: no commitlint and no hook. The format is
-held by the shared `pr-title.yml` workflow (required check `pr-title`) on
-the pull request title, which becomes the squashed commit's message
-(`squash_merge_commit_title: PR_TITLE`); intermediate commits are not
-checked, since they disappear at squash. `scopes` is observed: the scopes the
-history of `main` already uses, except `main`, which Release Please writes
-itself.
+commits. `tool: commitlint` as recommended, as SDR-0017 already ruled:
+release-please derives versions from the squashed commit messages. Today
+the format is held by the shared `pr-title.yml` workflow (required check
+`pr-title`) on the pull request title, which becomes the squashed commit's
+message; commitlint itself is not wired yet. `scopes` departs from
+SDR-0017's empty list: it is observed, the scopes the history of `main`
+already uses, except `main`, which Release Please writes itself.
 
 ## Consequences
 
