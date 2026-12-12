@@ -688,9 +688,9 @@ has been.
 **An `accepted` ADR is not corrected**: its body is frozen
 ([`SDR-0001`](../adr/local/SDR-0001-record-architecture-decisions.md)). To go back on a decision, a new
 ADR names it in its `supersedes:`; the old one stays in the directory, which is a log and not the
-list of what is in force. To date, six supersede others: `SDR-0017` supersedes `SDR-0006` and
+list of what is in force. To date, seven supersede others: `SDR-0017` supersedes `SDR-0006` and
 `SDR-0010`, `SDR-0019` supersedes `SDR-0008`, `SDR-0020` supersedes `SDR-0002`, `SDR-0022`
-supersedes `SDR-0020`, `SDR-0024` supersedes `SDR-0021`, and `SDR-0026` supersedes `SDR-0017`.
+supersedes `SDR-0020`, `SDR-0024` supersedes `SDR-0021`, `SDR-0026` supersedes `SDR-0017`, and `SDR-0027` supersedes `ADR-0006`.
 
 ## Decision Log
 
@@ -718,6 +718,7 @@ supersedes `SDR-0020`, `SDR-0024` supersedes `SDR-0021`, and `SDR-0026` supersed
 | [SDR-0024](../adr/local/SDR-0024-repartition-sans-fusion.md) | A verb that runs both tools, and one Workflow per policy that writes its own journal | accepted | 2026-11-14 | Operability, Contestability, against Thinness | yes — change `journal-stockage-objet` |
 | [SDR-0025](../adr/local/SDR-0025-journal-en-segments.md) | In the cluster, the journal as immutable segments under a versioned S3 prefix | accepted | 2026-11-14 | Contestability, against Thinness | yes — change `journal-stockage-objet` |
 | [SDR-0026](../adr/local/SDR-0026-drop-the-shared-ci-socle.md) | No CI socle shared with `regis` and `knock`: `uske` owns its `.github/` | accepted | 2026-12-12 | Operability | yes — `socle-drift` removed |
+| [SDR-0027](../adr/local/SDR-0027-commit-scopes-without-socle.md) | Commit scopes without `socle` | accepted | 2026-12-12 | Contestability | yes |
 
 ## Open gaps
 
