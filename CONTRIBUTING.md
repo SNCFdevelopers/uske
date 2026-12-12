@@ -9,7 +9,7 @@ Apache 2.0 license, as section 5 of the [LICENSE](LICENSE) states. No CLA or
 - Once per clone, install the pinned tools and enable the hooks: `mise trust && mise install --locked`,
   `npm ci`, then `git config core.hooksPath .githooks`. They scan staged changes for secrets and check
   commit messages.
-- Run `make lint test security` on your machine. CI runs the same targets.
+- Run `mise run lint`, `mise run test` and `mise run security` on your machine. CI runs the same tasks.
 - Title the pull request in [Conventional Commits](https://www.conventionalcommits.org/)
   format (`feat: …`, `fix: …`), in English. The title becomes the merged commit, and the
   version and the changelog are derived from it.
@@ -21,16 +21,16 @@ Conventions and architecture notes for this repository are in [AGENTS.md](AGENTS
 ## Test
 
 ```bash
-make test       # pytest, branch coverage, fails under 90 %
-make lint       # ruff, then the manifests rendered by kustomize and checked by argo lint
-make security   # pip-audit, fails from HIGH
-make image      # build the image and run it once
+mise run test       # pytest, branch coverage, fails under 90 %
+mise run lint       # ruff, then the manifests rendered by kustomize and checked by argo lint
+mise run security   # pip-audit, fails from HIGH
+mise run image      # build the image and run it once
 ```
 
-The CI's build steps call these targets and nothing else; it also installs the tools
-(`make ci-tools`) and runs three repository checks of its own: no tracked nanopm data, actions
-pinned by SHA, and a self-test of the settings script. `make lint` needs `kubectl` and `argo`
-on the `PATH`.
+The CI's build steps call these tasks and nothing else; it also installs the tools
+with mise and runs three repository checks of its own: no tracked nanopm data, actions
+pinned by SHA, and a self-test of the settings script. `mise run lint` needs `kubectl`
+on the `PATH`; mise installs `argo`.
 
 [`tests/fixtures/repo`](tests/fixtures/repo) is a frozen copy of a policy repository — playbooks, one
 policy and its refusal journal — so the tests do not depend on a checkout next door.

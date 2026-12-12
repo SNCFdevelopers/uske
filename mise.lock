@@ -2,6 +2,35 @@
 
 lockfile_version = 5
 
+[[tools.argo]]
+version = "4.1.4"
+backend = "aqua:argoproj/argo-workflows"
+specifiers = ["4.1.4"]
+
+[tools.argo."platforms.linux-arm64"]
+checksum = "sha256:f95eb2f6c3b3481724a76f5f90269d09a8be3a4529ee08eb9287adaab3622192"
+checksum_source = "mise-versions"
+url = "https://github.com/argoproj/argo-workflows/releases/download/v4.1.4/argo-linux-arm64.gz"
+url_api = "https://api.github.com/repos/argoproj/argo-workflows/releases/assets/572345418"
+
+[tools.argo."platforms.linux-x64"]
+checksum = "sha256:2c8ef41d53593f2ee64d85fb69b631c89a0fc2c57e6ce011422caa525a97ec58"
+checksum_source = "mise-versions"
+url = "https://github.com/argoproj/argo-workflows/releases/download/v4.1.4/argo-linux-amd64.gz"
+url_api = "https://api.github.com/repos/argoproj/argo-workflows/releases/assets/572345429"
+
+[tools.argo."platforms.macos-arm64"]
+checksum = "sha256:7dc8d83e3524d1b603bc1749ea6e2919624a4ada2b9ad8dbb28c428e32749fe4"
+checksum_source = "mise-versions"
+url = "https://github.com/argoproj/argo-workflows/releases/download/v4.1.4/argo-darwin-amd64.gz"
+url_api = "https://api.github.com/repos/argoproj/argo-workflows/releases/assets/572345423"
+
+[tools.argo."platforms.macos-x64"]
+checksum = "sha256:7dc8d83e3524d1b603bc1749ea6e2919624a4ada2b9ad8dbb28c428e32749fe4"
+checksum_source = "mise-versions"
+url = "https://github.com/argoproj/argo-workflows/releases/download/v4.1.4/argo-darwin-amd64.gz"
+url_api = "https://api.github.com/repos/argoproj/argo-workflows/releases/assets/572345423"
+
 [[tools.gitleaks]]
 version = "8.30.1"
 backend = "aqua:gitleaks/gitleaks"

@@ -10,5 +10,4 @@ node_modules
 # No trailing slash: to git, a link is a file, and `.nanopm/` would not ignore it.
 .nanopm
 /CONTEXT.md
-.bin/
 .coverage

@@ -13,18 +13,18 @@ are in the ontrack block below, generated from `docs/adr/` by
 
 ## Commands
 
-CI only calls these `Makefile` targets; the contract is the same in `regis`, `knock` and `uske`.
+CI only calls these mise tasks (`mise tasks` lists them), the same names in `regis`, `knock` and `uske`.
 
 ```bash
-make test       # pytest with branch coverage, blocking under 90 %
-make lint       # ruff, then the manifests rendered by kustomize and validated by argo lint
-make security   # pip-audit, blocking from HIGH
-make image      # builds the image and runs it once
+mise run test       # pytest with branch coverage, blocking under 90 %
+mise run lint       # ruff, then the manifests rendered by kustomize and validated by argo lint
+mise run security   # pip-audit, blocking from HIGH
+mise run image      # builds the image and runs it once
 ```
 
-`make lint` needs `kubectl` and `argo` on the `PATH`.
+`mise run lint` needs `kubectl` on the `PATH`; mise installs `argo`.
 
-Tools outside the package manager are pinned in `mise.toml` and `mise.lock`. Once per clone, run `mise trust && mise install --locked`, `npm ci`, and `git config core.hooksPath .githooks`: the hooks scan staged changes with gitleaks and check commit messages with commitlint. `make ci-tools` installs `argo` into `.bin/`, but only on Linux amd64.
+Tools outside the package manager are pinned in `mise.toml` and `mise.lock`. Once per clone, run `mise trust && mise install --locked`, `npm ci`, and `git config core.hooksPath .githooks`: the hooks scan staged changes with gitleaks and check commit messages with commitlint.
 
 `uske` owns its `.github/` files; the rules shared with `regis` and `knock` come from the ontrack-engineering ADRs in `docs/adr/ontrack-engineering/`. A workflow specific to `uske` is named `extra-*.yml`.
 
