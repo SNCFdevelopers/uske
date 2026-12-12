@@ -688,9 +688,9 @@ has been.
 **An `accepted` ADR is not corrected**: its body is frozen
 ([`SDR-0001`](../adr/local/SDR-0001-record-architecture-decisions.md)). To go back on a decision, a new
 ADR names it in its `supersedes:`; the old one stays in the directory, which is a log and not the
-list of what is in force. To date, five supersede others: `SDR-0017` supersedes `SDR-0006` and
+list of what is in force. To date, seven supersede others: `SDR-0017` supersedes `SDR-0006` and
 `SDR-0010`, `SDR-0019` supersedes `SDR-0008`, `SDR-0020` supersedes `SDR-0002`, `SDR-0022`
-supersedes `SDR-0020`, and `SDR-0024` supersedes `SDR-0021`.
+supersedes `SDR-0020`, `SDR-0024` supersedes `SDR-0021`, `SDR-0026` supersedes `SDR-0017`, and `SDR-0027` supersedes `ADR-0006`.
 
 ## Decision Log
 
@@ -708,7 +708,7 @@ supersedes `SDR-0020`, and `SDR-0024` supersedes `SDR-0021`.
 | [SDR-0010](../adr/local/SDR-0010-forge-and-ci.md) | Forge, CI pipeline, and what a red build blocks | accepted — superseded by SDR-0017 | 2026-09-20 | Operability | not applicable — superseded |
 | [SDR-0011](../adr/local/SDR-0011-delivery.md) | Environments served, and what produces a release | accepted | 2026-09-20 | Contestability | yes — release-please connected on 2026-10-16 |
 | [SDR-0016](../adr/local/SDR-0016-journal-et-transit.md) | Journal vocabulary for a rebuild, and mandatory transit | accepted | 2026-10-10 | Safety, Contestability | yes — first decision specific to `uske` |
-| [SDR-0017](../adr/local/SDR-0017-socle-commun.md) | Common foundation: title format enforced by CI, blocking CI | accepted | 2026-10-16 | Contestability, Operability | yes |
+| [SDR-0017](../adr/local/SDR-0017-socle-commun.md) | Common foundation: title format enforced by CI, blocking CI | accepted — superseded by SDR-0026 | 2026-10-16 | Contestability, Operability | not applicable — superseded |
 | [SDR-0018](../adr/local/SDR-0018-journal-run.md) | A journal line names the screening that wrote it (`run` key) | accepted | 2026-10-16 | Contestability, Operability | yes — `classify --run` receives `{{workflow.name}}` from the `WorkflowTemplate` |
 | [SDR-0019](../adr/local/SDR-0019-documentation-publique.md) | Documentation audience: `public` | accepted | 2026-10-17 | Contestability | yes — pages reviewed on 2026-10-17 |
 | [SDR-0020](../adr/local/SDR-0020-readme-en-anglais.md) | The README in English, like those of `regis` and `knock` | accepted — superseded by SDR-0022 | 2026-10-17 | Contestability | not applicable — superseded |
@@ -717,6 +717,8 @@ supersedes `SDR-0020`, and `SDR-0024` supersedes `SDR-0021`.
 | [SDR-0023](../adr/local/SDR-0023-workflow-github.md) | Off the cluster, a reusable GitHub workflow, and the journal on a branch of the calling repository | accepted | 2026-10-17 | Operability and Contestability, against Thinness | yes — the bench `extra-screen-example.yml` proven on GitHub on 2026-10-17, repair promoted included |
 | [SDR-0024](../adr/local/SDR-0024-repartition-sans-fusion.md) | A verb that runs both tools, and one Workflow per policy that writes its own journal | accepted | 2026-11-14 | Operability, Contestability, against Thinness | yes — change `journal-stockage-objet` |
 | [SDR-0025](../adr/local/SDR-0025-journal-en-segments.md) | In the cluster, the journal as immutable segments under a versioned S3 prefix | accepted | 2026-11-14 | Contestability, against Thinness | yes — change `journal-stockage-objet` |
+| [SDR-0026](../adr/local/SDR-0026-drop-the-shared-ci-socle.md) | No CI socle shared with `regis` and `knock`: `uske` owns its `.github/` | accepted | 2026-12-12 | Operability | yes — `socle-drift` removed |
+| [SDR-0027](../adr/local/SDR-0027-commit-scopes-without-socle.md) | Commit scopes without `socle` | accepted | 2026-12-12 | Contestability | yes |
 
 ## Open gaps
 

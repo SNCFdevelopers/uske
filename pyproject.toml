@@ -26,11 +26,9 @@ dev = [
 ]
 
 [tool.ruff]
-# `.github` : le Python du socle (`pip-audit-gate.py`) est copié à l'identique depuis regis, qui le
-# lint avec ses propres règles ; socle-drift échoue si uske le reformate.
-# `*.md` : ruff >= 0.16 formate les blocs Python des fichiers Markdown. Ceux des changes OpenSpec
-# archivés sont des extraits figés, pas du code qui tourne.
-extend-exclude = [".github", "*.md"]
+# `*.md`: ruff >= 0.16 formats Python blocks in Markdown files. Those of archived OpenSpec
+# changes are frozen excerpts, not code that runs.
+extend-exclude = ["*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
