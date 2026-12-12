@@ -62,7 +62,7 @@ Ce socle contredit deux réponses que ce dépôt avait données :
 **L'expression régulière, et une chaîne bloquante.**
 
 Le titre de la PR est vérifié par le workflow `pr-title` du socle
-([`.github/workflows/pr-title.yml`](../../.github/workflows/pr-title.yml)) : les onze types de
+([`.github/workflows/pr-title.yml`](../../../.github/workflows/pr-title.yml)) : les onze types de
 Conventional Commits, une portée facultative et la syntaxe de rupture. Sous `squash`
 ([`SDR-0009`](SDR-0009-branching.md)), ce titre devient le message du commit sur `main`, et c'est
 lui que lit release-please ([`SDR-0011`](SDR-0011-delivery.md)). `commits.scopes` reste `[]`,
@@ -70,9 +70,9 @@ comme dans `SDR-0006`. L'expression régulière accepte une portée facultative,
 soit : `commits.scopes: []` n'est donc tenu que par la relecture.
 
 La chaîne est `bloquante` : le ruleset versionné dans
-[`.github/settings.json`](../../.github/settings.json) exige cinq checks de statut, `lint`,
+[`.github/settings.json`](../../../.github/settings.json) exige cinq checks de statut, `lint`,
 `test`, `security`, `image` et `pr-title`, avant toute fusion sur `main`. Les quatre premiers
-viennent de [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), qui n'appelle que les
+viennent de [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml), qui n'appelle que les
 cibles du `Makefile`. Le même ruleset porte une règle `code_scanning` : une alerte CodeQL bloque
 la fusion à partir de `critical`. `forge.host` et `ci.tool` ne changent pas.
 
@@ -107,7 +107,7 @@ Le coût : `uske` ne choisit plus seul sa CI. Un changement dans un fichier du s
 ## More Information
 
 Les fichiers du socle sont listés dans
-[`.github/workflows/socle-drift.yml`](../../.github/workflows/socle-drift.yml).
+[`.github/workflows/socle-drift.yml`](../../../.github/workflows/socle-drift.yml).
 
 ```bash
 ( cd docs/adr && npx @jackchuka/mdschema@0.15.1 check '*.md' )
