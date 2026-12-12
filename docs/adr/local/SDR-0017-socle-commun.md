@@ -107,7 +107,7 @@ Le coût : `uske` ne choisit plus seul sa CI. Un changement dans un fichier du s
 ## More Information
 
 Les fichiers du socle sont listés dans
-[`.github/workflows/socle-drift.yml`](../../../.github/workflows/socle-drift.yml).
+[`.github/workflows/socle-drift.yml`](https://github.com/SNCFdevelopers/uske/blob/a08a16815c95ccb2b3ded9043b0bec3a88522e79/.github/workflows/socle-drift.yml).
 
 ```bash
 ( cd docs/adr && npx @jackchuka/mdschema@0.15.1 check '*.md' )
