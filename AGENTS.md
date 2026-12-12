@@ -24,7 +24,7 @@ make image      # builds the image and runs it once
 
 `make lint` needs `kubectl` and `argo` on the `PATH`. `make ci-tools` installs `argo` into `.bin/`, but only on Linux amd64.
 
-The `.github/` files listed in `.github/workflows/socle-drift.yml` are the common foundation: they are changed in `regis`, then copied here unchanged. A workflow specific to `uske` is named `extra-*.yml`.
+`uske` owns its `.github/` files; the rules shared with `regis` and `knock` come from the ontrack-engineering ADRs in `docs/adr/ontrack-engineering/`. A workflow specific to `uske` is named `extra-*.yml`.
 
 ## gstack (recommended)
 
