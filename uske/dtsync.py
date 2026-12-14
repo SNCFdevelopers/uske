@@ -34,6 +34,9 @@ MANAGED_TAG = (
 )
 DIGEST_GROUP, DIGEST_NAME = "oci", "digest"
 CYCLONEDX = "https://cyclonedx.org/bom"
+CYCLONEDX_MEDIA_TYPE = "application/vnd.cyclonedx+json"
+# marks, in Dependency-Track, a version whose SBOM nobody signed (issue 97)
+UNVERIFIED_TAG = "sbom:non-verifie"
 
 
 class SyncError(Exception):
@@ -43,9 +46,15 @@ class SyncError(Exception):
 # --- the diff -----------------------------------------------------------------------------------
 
 
-def placed(audit: dict) -> list[dict]:
+def registry_host(ref: str) -> str:
+    return ref.split("/", 1)[0]
+
+
+def placed(audit: dict, unverified_registry: str | None = None) -> list[dict]:
     """knock audit's outcomes that are stamped, signed and carry an SBOM. Another report version,
-    or a missing field, fails: better no send than a wrong one."""
+    or a missing field, fails: better no send than a wrong one.
+
+    An unsigned image is kept, flagged `unverified`, only from the host `unverified_registry`."""
     if (
         not isinstance(audit, dict)
         or (audit.get("apiVersion"), audit.get("kind")) != AUDIT_API
@@ -68,8 +77,12 @@ def placed(audit: dict) -> list[dict]:
             raise SyncError(
                 f"knock audit: {outcome.get('image_ref', '?')} lacks {', '.join(missing)}"
             )
-        if outcome["covered"] and outcome["signed"] and outcome["sbom"]:
+        if not (outcome["covered"] and outcome["sbom"]):
+            continue
+        if outcome["signed"]:
             fleet.append(outcome)
+        elif registry_host(outcome["image_ref"]) == unverified_registry:
+            fleet.append({**outcome, "unverified": True})
     return fleet
 
 
@@ -127,16 +140,18 @@ def plan(fleet: list[dict], policies: dict[str, Policy], tracked: list[dict]) ->
         known = by_key.get((project, version))
         if known and known["digest"] == image["digest"] and known["active"]:
             continue
-        send.append(
-            {
-                "ref": repository,
-                "digest": image["digest"],
-                "project": project,
-                "version": version,
-                "tags": tags(image["policy"], policy),
-                "uuid": known["uuid"] if known else None,
-            }
-        )
+        item = {
+            "ref": repository,
+            "digest": image["digest"],
+            "project": project,
+            "version": version,
+            "tags": tags(image["policy"], policy),
+            "uuid": known["uuid"] if known else None,
+        }
+        if image.get("unverified"):
+            item["unverified"] = True
+            item["tags"].append(UNVERIFIED_TAG)
+        send.append(item)
     retire = [
         {"uuid": t["uuid"], "project": t["project"], "version": t["version"]}
         for t in tracked
@@ -253,7 +268,7 @@ class DependencyTrack:
         self.call("PATCH", f"/v1/project/{uuid}", {"active": False})
 
 
-# --- cosign -------------------------------------------------------------------------------------
+# --- cosign and regctl --------------------------------------------------------------------------
 
 Runner = Callable[[list[str]], subprocess.CompletedProcess]
 
@@ -290,3 +305,33 @@ def verified_bom(
         )
     line = verify.stdout.strip().splitlines()[0]
     return json.loads(base64.b64decode(json.loads(line)["payload"]))["predicate"]
+
+
+def unverified_bom(ref: str, run: Runner = _run) -> dict:
+    """The raw CycloneDX referrer of `ref` (pinned by digest): nothing proves who wrote it.
+    Registry credentials are regctl's own (`regctl registry login`, or Docker's)."""
+    try:
+        got = run(
+            [
+                "regctl",
+                "artifact",
+                "get",
+                "--subject",
+                ref,
+                "--filter-artifact-type",
+                CYCLONEDX_MEDIA_TYPE,
+            ]
+        )
+    except FileNotFoundError as exc:
+        raise SyncError("regctl is not on the PATH") from exc
+    if got.returncode != 0:
+        raise SyncError(
+            f"{ref}: no CycloneDX referrer read: {got.stderr.strip()[-300:]}"
+        )
+    try:
+        bom = json.loads(got.stdout)
+    except json.JSONDecodeError as exc:
+        raise SyncError(f"{ref}: the CycloneDX referrer is not JSON: {exc}") from exc
+    if not isinstance(bom, dict) or bom.get("bomFormat") != "CycloneDX":
+        raise SyncError(f"{ref}: the CycloneDX referrer is not a CycloneDX document")
+    return bom

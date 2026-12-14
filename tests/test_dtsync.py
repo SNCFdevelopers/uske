@@ -97,6 +97,25 @@ class Placed(unittest.TestCase):
             [o["image_ref"] for o in dtsync.placed(report)], [f"{HOST}/shared/app:1.0"]
         )
 
+    def test_unsigned_is_kept_and_flagged_only_from_the_named_registry(self):
+        unsigned = outcome("shared/app:1.0", signed=False)
+        signed = outcome("shared/app:2.0")
+        other = {**unsigned, "image_ref": "other.example/shared/app:1.0"}
+        report = audit(unsigned, signed, other)
+        self.assertEqual(dtsync.placed(report), [signed])
+        self.assertEqual(
+            dtsync.placed(report, HOST), [{**unsigned, "unverified": True}, signed]
+        )
+        # the host is compared whole, port included
+        self.assertEqual(dtsync.placed(report, "registry.example"), [signed])
+
+    def test_unverified_registry_still_requires_stamp_and_sbom(self):
+        report = audit(
+            outcome("shared/app:1.0", signed=False, covered=False),
+            outcome("shared/app:0.9", signed=False, sbom=False),
+        )
+        self.assertEqual(dtsync.placed(report, HOST), [])
+
     def test_missing_field_fails_rather_than_sends(self):
         broken = outcome("shared/app:1.0")
         del broken["digest"]
@@ -218,6 +237,20 @@ class Plan(unittest.TestCase):
             },
         )
 
+    def test_unverified_image_is_flagged_and_tagged(self):
+        fleet = dtsync.placed(
+            audit(
+                outcome("shared-test/app:2.0", signed=False),
+                outcome("shared-test/app:1.0", signed=False, formats=["spdx-json"]),
+            ),
+            HOST,
+        )
+        result = dtsync.plan(fleet, self.policies, [])
+        (item,) = result["send"]
+        self.assertIs(item["unverified"], True)
+        self.assertIn("sbom:non-verifie", item["tags"])
+        self.assertEqual([r["reason"] for r in result["report"]], ["no-cyclonedx"])
+
     def test_identity(self):
         self.assertEqual(
             dtsync.identity("h:5000/a/b/c:1.2"), ("h:5000/a/b/c", "a/b/c", "1.2")
@@ -260,6 +293,43 @@ class VerifiedBom(unittest.TestCase):
         run = mock.Mock(return_value=completed(0, envelope({})))
         dtsync.verified_bom(self.ref, "k.pub", [], run)
         self.assertIn("--insecure-ignore-tlog=true", run.call_args.args[0])
+
+
+class UnverifiedBom(unittest.TestCase):
+    ref = f"{HOST}/shared-test/app@{D1}"
+
+    def test_raw_referrer_is_returned(self):
+        bom = {"bomFormat": "CycloneDX", "components": []}
+        run = mock.Mock(return_value=completed(0, json.dumps(bom)))
+        self.assertEqual(dtsync.unverified_bom(self.ref, run), bom)
+        self.assertEqual(
+            run.call_args.args[0],
+            [
+                "regctl",
+                "artifact",
+                "get",
+                "--subject",
+                self.ref,
+                "--filter-artifact-type",
+                "application/vnd.cyclonedx+json",
+            ],
+        )
+
+    def test_unusable_referrer_raises(self):
+        for result, message in (
+            (completed(1, stderr="no matching referrers"), "no CycloneDX referrer"),
+            (completed(0, ""), "not JSON"),
+            (completed(0, '{"spdxVersion": "SPDX-2.3"}'), "not a CycloneDX document"),
+        ):
+            with (
+                self.subTest(message),
+                self.assertRaisesRegex(dtsync.SyncError, message),
+            ):
+                dtsync.unverified_bom(self.ref, mock.Mock(return_value=result))
+
+    def test_missing_regctl_raises(self):
+        with self.assertRaisesRegex(dtsync.SyncError, "regctl is not on the PATH"):
+            dtsync.unverified_bom(self.ref, mock.Mock(side_effect=FileNotFoundError))
 
 
 class Client(unittest.TestCase):
@@ -336,6 +406,19 @@ class Commands(unittest.TestCase):
                 )
         self.assertEqual(code, 0)
         self.assertEqual([s["version"] for s in result["send"]], ["2.0"])
+
+    def test_dt_plan_keeps_unsigned_only_with_the_option(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "audit.json"
+            report.write_text(
+                json.dumps(audit(outcome("shared-test/app:2.0", signed=False)))
+            )
+            argv = ["dt-plan", "--audit", str(report), "--policies", str(FIXTURES)]
+            with mock.patch.object(dtsync.DependencyTrack, "tracked", return_value=[]):
+                _, default = run(*argv)
+                _, opted_in = run(*argv, "--unverified-registry", HOST)
+        self.assertEqual(default["send"], [])
+        self.assertEqual([s["unverified"] for s in opted_in["send"]], [True])
 
     def test_dt_plan_fails_when_dependency_track_is_down(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -427,6 +510,67 @@ class Commands(unittest.TestCase):
             publish.call_args.args[0]["tags"], ["dt-sync", "owner:group:default/ttc"]
         )
         self.assertEqual(publish.call_args.args[0]["uuid"], "u-1")
+
+    def publish(self, *extra: str, result=None):
+        """dt-publish with every process replaced: exit code, programs started, publish mock."""
+        with (
+            mock.patch.object(
+                dtsync.subprocess, "run", return_value=result or completed(1)
+            ) as process,
+            mock.patch.object(
+                dtsync.DependencyTrack, "publish", return_value="u-1"
+            ) as publish,
+        ):
+            code, _ = run(
+                "dt-publish",
+                "--ref",
+                f"{HOST}/a/b",
+                "--digest",
+                D1,
+                "--project",
+                "a/b",
+                "--version",
+                "1",
+                *extra,
+            )
+        return code, [c.args[0][0] for c in process.call_args_list], publish
+
+    def test_dt_publish_unverified_never_calls_cosign(self):
+        bom = {"bomFormat": "CycloneDX", "components": []}
+        code, programs, publish = self.publish(
+            "--tags",
+            "dt-sync,sbom:non-verifie",
+            "--unverified-registry",
+            HOST,
+            result=completed(0, json.dumps(bom)),
+        )
+        self.assertEqual((code, programs), (0, ["regctl"]))
+        self.assertEqual(publish.call_args.args[1], bom)
+        self.assertIn("sbom:non-verifie", publish.call_args.args[0]["tags"])
+
+    def test_dt_publish_unverified_needs_both_the_option_and_the_flag(self):
+        for extra in (
+            ("--tags", "dt-sync,sbom:non-verifie"),
+            ("--tags", "dt-sync", "--unverified-registry", HOST),
+        ):
+            with self.subTest(extra):
+                code, programs, publish = self.publish(*extra)
+                self.assertEqual((code, programs), (1, ["cosign"]))
+                publish.assert_not_called()
+
+    def test_dt_publish_refuses_another_unverified_registry(self):
+        code, programs, publish = self.publish(
+            "--tags", "sbom:non-verifie", "--unverified-registry", "other.example"
+        )
+        self.assertEqual((code, programs), (1, []))
+        publish.assert_not_called()
+
+    def test_dt_publish_sends_nothing_without_a_cyclonedx_referrer(self):
+        code, programs, publish = self.publish(
+            "--tags", "sbom:non-verifie", "--unverified-registry", HOST
+        )
+        self.assertEqual((code, programs), (1, ["regctl"]))
+        publish.assert_not_called()
 
     def test_dt_retire(self):
         with mock.patch.object(dtsync.DependencyTrack, "retire") as retire:
