@@ -281,7 +281,7 @@ uv run uske dt-publish --ref <ref> --digest <digest> --project <project> --versi
   --tags '<tags, as the JSON array>' --uuid <uuid> --unverified-registry "$HOST"
 ```
 
-- Pass the item's tags unchanged: `sbom:non-verifie` is what makes `dt-publish` read the raw
+- Pass the item's tags unchanged: `sbom:unverified` is what makes `dt-publish` read the raw
   CycloneDX referrer. Without it, the attestation is verified as usual.
 - Another host than the image's fails with exit 1, and nothing is sent.
 - Do not run the plan's `retire` list: it names every tracked version absent from this audit.

@@ -49,6 +49,6 @@ file (`playbooks.py`), and what the playbook decides is read from it, its tier `
 - **Nothing is taken on trust**: the *Tracker sync* verifies the placer's CycloneDX attestation,
   with its public key, before sending an inventory. One exception, never in the deployed workflow:
   `--unverified-registry` sends the unsigned inventories of one named host, tagged
-  `sbom:non-verifie`.
+  `sbom:unverified`.
 - **What `uske` does not protect**: the transit, which the registry must close to consumers
   (RISK-04), and the journal against whoever administers its bucket (RISK-01).

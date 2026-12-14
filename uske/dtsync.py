@@ -36,7 +36,7 @@ DIGEST_GROUP, DIGEST_NAME = "oci", "digest"
 CYCLONEDX = "https://cyclonedx.org/bom"
 CYCLONEDX_MEDIA_TYPE = "application/vnd.cyclonedx+json"
 # marks, in Dependency-Track, a version whose SBOM nobody signed (issue 97)
-UNVERIFIED_TAG = "sbom:non-verifie"
+UNVERIFIED_TAG = "sbom:unverified"
 
 
 class SyncError(Exception):

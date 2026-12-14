@@ -248,7 +248,7 @@ class Plan(unittest.TestCase):
         result = dtsync.plan(fleet, self.policies, [])
         (item,) = result["send"]
         self.assertIs(item["unverified"], True)
-        self.assertIn("sbom:non-verifie", item["tags"])
+        self.assertIn("sbom:unverified", item["tags"])
         self.assertEqual([r["reason"] for r in result["report"]], ["no-cyclonedx"])
 
     def test_identity(self):
@@ -539,18 +539,18 @@ class Commands(unittest.TestCase):
         bom = {"bomFormat": "CycloneDX", "components": []}
         code, programs, publish = self.publish(
             "--tags",
-            "dt-sync,sbom:non-verifie",
+            "dt-sync,sbom:unverified",
             "--unverified-registry",
             HOST,
             result=completed(0, json.dumps(bom)),
         )
         self.assertEqual((code, programs), (0, ["regctl"]))
         self.assertEqual(publish.call_args.args[1], bom)
-        self.assertIn("sbom:non-verifie", publish.call_args.args[0]["tags"])
+        self.assertIn("sbom:unverified", publish.call_args.args[0]["tags"])
 
     def test_dt_publish_unverified_needs_both_the_option_and_the_flag(self):
         for extra in (
-            ("--tags", "dt-sync,sbom:non-verifie"),
+            ("--tags", "dt-sync,sbom:unverified"),
             ("--tags", "dt-sync", "--unverified-registry", HOST),
         ):
             with self.subTest(extra):
@@ -560,14 +560,14 @@ class Commands(unittest.TestCase):
 
     def test_dt_publish_refuses_another_unverified_registry(self):
         code, programs, publish = self.publish(
-            "--tags", "sbom:non-verifie", "--unverified-registry", "other.example"
+            "--tags", "sbom:unverified", "--unverified-registry", "other.example"
         )
         self.assertEqual((code, programs), (1, []))
         publish.assert_not_called()
 
     def test_dt_publish_sends_nothing_without_a_cyclonedx_referrer(self):
         code, programs, publish = self.publish(
-            "--tags", "sbom:non-verifie", "--unverified-registry", HOST
+            "--tags", "sbom:unverified", "--unverified-registry", HOST
         )
         self.assertEqual((code, programs), (1, ["regctl"]))
         publish.assert_not_called()
