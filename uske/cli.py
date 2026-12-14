@@ -566,7 +566,7 @@ def _sync(step):
 
 def cmd_dt_plan(args) -> None:
     def step():
-        fleet = dtsync.placed(read_json(args.audit))
+        fleet = dtsync.placed(read_json(args.audit), args.unverified_registry)
         found, errors = policies.load_dir(args.policies)
         for error in errors:
             print(f"skipped: {error}", file=sys.stderr)
@@ -603,12 +603,20 @@ def _tags(value: str) -> list[str]:
 def cmd_dt_publish(args) -> None:
     def step():
         ref = f"{args.ref}@{args.digest}"  # what is verified is what is sent
-        bom = dtsync.verified_bom(ref, args.key, _registry_flags())
+        tags = _tags(args.tags)
+        host = args.unverified_registry
+        if host is not None and dtsync.registry_host(args.ref) != host:
+            raise dtsync.SyncError(f"{ref}: not on --unverified-registry {host}")
+        # dt-plan's tag is the flag: a signed image of that host is still verified
+        if host is not None and dtsync.UNVERIFIED_TAG in tags:
+            bom = dtsync.unverified_bom(ref)
+        else:
+            bom = dtsync.verified_bom(ref, args.key, _registry_flags())
         item = {
             "project": args.project,
             "version": args.version,
             "digest": args.digest,
-            "tags": _tags(args.tags),
+            "tags": tags,
             "uuid": args.uuid if args.uuid not in (None, "", "null") else None,
         }
         uuid = _dependency_track().publish(item, bom)
@@ -893,6 +901,12 @@ def parser() -> argparse.ArgumentParser:
     )
     s.add_argument("--audit", required=True, help="knock audit --signed --sbom, JSON")
     s.add_argument("--policies", required=True)
+    s.add_argument(
+        "--unverified-registry",
+        metavar="HOST",
+        help="also keep the unsigned images of this registry host, tagged "
+        f"{dtsync.UNVERIFIED_TAG}",
+    )
     s.set_defaults(run=cmd_dt_plan)
 
     s = sub.add_parser(
@@ -905,6 +919,12 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--tags", default="", help="a JSON array or comma-separated")
     s.add_argument("--uuid", help="the version already in Dependency-Track, if any")
     s.add_argument("--key", default="/keys/cosign.pub", help="knock's public key")
+    s.add_argument(
+        "--unverified-registry",
+        metavar="HOST",
+        help="for an item dt-plan flagged unverified on this registry host: read the raw "
+        "CycloneDX referrer with regctl, without verifying it",
+    )
     s.set_defaults(run=cmd_dt_publish)
 
     s = sub.add_parser(

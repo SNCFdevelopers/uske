@@ -266,6 +266,28 @@ announces the bench ready. After a pause of more than 48 hours, refill it by han
 kubectl -n uske create -f deploy/kind/grype-db.yaml
 ```
 
+### Send the unsigned SBOMs of a test registry
+
+By default, `dt-plan` and `dt-publish` accept only what the placer signed. To join, once, the
+inventory of a registry without a signer, name its host on both commands. `regctl` must be on the
+`PATH` and logged in to that registry; the `uske` image does not carry it.
+
+```bash
+HOST=registry.example:5000
+knock audit --signed --sbom > audit.json
+uv run uske dt-plan --audit audit.json --policies policies/ --unverified-registry "$HOST" > plan.json
+jq -c '.send[] | select(.unverified)' plan.json   # then, for each item:
+uv run uske dt-publish --ref <ref> --digest <digest> --project <project> --version <version> \
+  --tags '<tags, as the JSON array>' --uuid <uuid> --unverified-registry "$HOST"
+```
+
+- Pass the item's tags unchanged: `sbom:unverified` is what makes `dt-publish` read the raw
+  CycloneDX referrer. Without it, the attestation is verified as usual.
+- Another host than the image's fails with exit 1, and nothing is sent.
+- Do not run the plan's `retire` list: it names every tracked version absent from this audit.
+- The deployed `dt-sync` never passes the option. If it feeds the same Dependency-Track, its next
+  run makes these versions inactive: use a separate instance, or suspend it for the time of the join.
+
 ### Why was an image not placed?
 
 The journal lives under the S3 prefix of the `results` parameter. Read it from a throwaway pod in

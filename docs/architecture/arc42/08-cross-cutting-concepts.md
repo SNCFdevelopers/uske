@@ -47,6 +47,8 @@ file (`playbooks.py`), and what the playbook decides is read from it, its tier `
   and create and watch the child Workflows (*Deployment View*). The journal's S3 keys reach only
   the steps that read or write it.
 - **Nothing is taken on trust**: the *Tracker sync* verifies the placer's CycloneDX attestation,
-  with its public key, before sending an inventory.
+  with its public key, before sending an inventory. One exception, never in the deployed workflow:
+  `--unverified-registry` sends the unsigned inventories of one named host, tagged
+  `sbom:unverified`.
 - **What `uske` does not protect**: the transit, which the registry must close to consumers
   (RISK-04), and the journal against whoever administers its bucket (RISK-01).
