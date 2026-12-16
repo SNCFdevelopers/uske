@@ -2,7 +2,7 @@
 # from a repository checkout at run time. Build from the repository root:
 #   docker build -t uske .
 # cosign verifies the SBOM attestation knock signed before dt-sync sends it (change dt-sync).
-FROM ghcr.io/sigstore/cosign/cosign:v3.1.1@sha256:6bbe0d281d955c79f85b325f0f7e651c1bcab5a4fa4ad4903d74955178a3b2eb AS cosign
+FROM ghcr.io/sigstore/cosign/cosign:v3.1.6@sha256:7d08ec40d6f6fd9ced81a498c367ee6d4dd90d73218f58a791f78661bdbef769 AS cosign
 
 FROM python:3.13-alpine
 COPY --from=cosign /ko-app/cosign /usr/local/bin/cosign
