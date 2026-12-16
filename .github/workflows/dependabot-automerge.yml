@@ -8,10 +8,16 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # A new push cancels the superseded run of a pull request, never one on main (ADR-0030).
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   automerge:
     if: github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: write
       pull-requests: write

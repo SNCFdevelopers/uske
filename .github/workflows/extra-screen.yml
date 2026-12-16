@@ -67,6 +67,7 @@ env:
 jobs:
   name:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
     outputs:
@@ -111,6 +112,7 @@ jobs:
   screen:
     needs: name
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write
       packages: write
@@ -127,6 +129,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false # trusted job: no cache (ADR-0030)
       # The bench installs uske from the commit under test. The repository is private: `git+https`
       # without a token reads nothing there, actions/checkout uses the run's token.
       - if: inputs.uske-ref != ''
