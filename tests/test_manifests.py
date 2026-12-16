@@ -1,7 +1,7 @@
 """The manifests as kustomize renders them: who mounts the journal, and the two ceilings.
 
 Each test names the scenario of `specs/screening-fan-out/spec.md` (change
-`screen-and-policy-fan-out`) it makes true. Skipped where kubectl is missing; `make lint` runs
+`screen-and-policy-fan-out`) it makes true. Skipped where kubectl is missing; `mise run lint` runs
 it after `argo lint`.
 """
 
