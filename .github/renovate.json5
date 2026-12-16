@@ -1,0 +1,20 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  // Local ADR 0029: Dependabot updates every package manager (ADR-0018). Renovate only updates
+  // the versions written in workflows after a `# renovate: datasource=... depName=...` comment.
+  extends: ["customManagers:githubActionsVersions"],
+  enabledManagers: ["custom.regex"],
+  timezone: "Europe/Paris",
+  schedule: ["before 9am on monday"],
+  labels: ["dependencies"],
+  minimumReleaseAge: "7 days", // as Dependabot's cooldown
+  semanticCommits: "enabled",
+  semanticCommitType: "build",
+  semanticCommitScope: "deps",
+  platformAutomerge: true,
+  platformCommit: "enabled",
+  packageRules: [
+    // As ADR-0018: only patches merge without a person.
+    { matchUpdateTypes: ["patch"], automerge: true },
+  ],
+}

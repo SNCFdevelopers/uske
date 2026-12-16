@@ -1,4 +1,5 @@
-# Dependency updates (ADR-0018). Every ecosystem Renovate covered. Patch updates auto-merge through dependabot-automerge.yml.
+# Dependency updates (ADR-0018). Renovate keeps only the versions written in workflows,
+# which Dependabot cannot read (local ADR 0029). Patch updates auto-merge through dependabot-automerge.yml.
 version: 2
 
 updates:
@@ -14,8 +15,7 @@ updates:
         update-types: [patch]
 
   - package-ecosystem: docker
-    # .github/images/ only holds the images extra-screen.yml pins; a test keeps the two in step.
-    directories: [/, /.github/images]
+    directory: /
     schedule: { interval: weekly, day: monday, time: "07:00", timezone: Europe/Paris }
     cooldown: { default-days: 7 }
     labels: [dependencies]
