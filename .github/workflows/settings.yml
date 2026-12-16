@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: [.github/settings.json, .github/apply-settings.sh]
   schedule:
-    - cron: "17 5 * * 1" # chaque lundi : annule ce qui a été changé à la main
+    - cron: "17 5 * * 1" # every Monday: undoes what was changed by hand
   workflow_dispatch:
 
 permissions:
