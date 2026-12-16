@@ -62,7 +62,7 @@ class LegacyState(unittest.TestCase):
         self.assertEqual(path.read_bytes(), before)
 
     def test_same_decision_as_the_new_name(self):
-        """*Source déjà réparée sous l'ancien nom*: no second order."""
+        """*A source already repaired under the former name*: no second order."""
         for tail, expected in (((), "order"), ((CLOSING,), "refused")):
             with self.subTest(closed=bool(tail)):
                 old = self.decide(

@@ -32,11 +32,10 @@ The options weighed are in [ADR 0030](../../../docs/adr/local/0030-reports-on-th
 
 ### Modified Capabilities
 
-- `github-screening-workflow`: « Le journal vit sur une branche dédiée du dépôt appelant »
-  (created empty), « Le journal est poussé avant le placement qui suit, et encore à la fin » (with
-  its reports), and « Les rapports partent en archive attachée au run », renamed « Les rapports cités sont
-  commités avec la ligne qui les cite ». The delta stays in French, like the spec it amends: an
-  English delta would drop its scenarios at archive.
+- `github-screening-workflow`: *The journal lives on a dedicated branch of the calling repository*
+  (created empty), *The journal is pushed before the next placement, and again at the end* (with
+  its reports), and *The reports go into an archive attached to the run*, renamed *The cited reports
+  are committed with the line that cites them*. The delta is in English, like the spec it amends.
 
 ## Impact
 

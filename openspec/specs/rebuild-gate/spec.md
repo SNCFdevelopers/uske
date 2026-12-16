@@ -1,290 +1,290 @@
 # rebuild-gate Specification
 
 ## Purpose
-Ce qu'un screening garantit d'une image que le placeur construit : elle est retenue dans un
-transit et jugée par sa propre empreinte avant toute destination, promue seulement sur un
-placement direct, et sa reconstruction n'est tentée qu'une fois par empreinte source quand elle
-est refusée. Chacune de ces décisions est consignée au journal, qui n'avance que vers l'avant.
+What a screening guarantees about an image that the placer builds: it is held in a
+transit and judged by its own digest before any destination, promoted only on a
+direct placement, and its rebuild is attempted only once per source digest when it
+is refused. Each of these decisions is recorded in the journal, which only moves forward.
 
 ## Requirements
 
-### Requirement: Une source à réparer n'est rendue au placeur que s'il dit qu'il la reconstruira
+### Requirement: A source to repair is handed back to the placer only if it says it will rebuild it
 
-Le screening MUST NOT rendre au placeur une opération dont l'empreinte source est en
-`remediation-required`, sauf si le plan du placeur déclare que cette opération sera
-reconstruite et que le screening a nommé un transit au filtrage. Une opération que le plan ne déclare pas reconstruite MUST être tenue pour une
-copie. Une source en `direct-placement` reste rendue, reconstruite ou non. `uske` ne déduit jamais
-lui-même, de la politique, ce qui sera reconstruit.
+The screening MUST NOT hand back to the placer an operation whose source digest is in
+`remediation-required`, unless the placer's plan declares that this operation will be
+rebuilt and the screening named a transit at filtering. An operation that the plan does not declare rebuilt MUST be held to be a
+copy. A source in `direct-placement` is still handed back, rebuilt or not. `uske` never infers
+by itself, from the policy, what will be rebuilt.
 
-#### Scenario: Une source à réparer, que le placeur reconstruira
+#### Scenario: A source to repair, that the placer will rebuild
 
-- **GIVEN** une empreinte source dont le dernier état au journal est `remediation-required`
-- **AND** un plan dont l'opération sur cette empreinte est déclarée reconstruite
-- **WHEN** le plan est filtré
-- **THEN** l'opération figure dans le plan rendu au placeur
+- **GIVEN** a source digest whose last state in the journal is `remediation-required`
+- **AND** a plan whose operation on that digest is declared rebuilt
+- **WHEN** the plan is filtered
+- **THEN** the operation is in the plan handed back to the placer
 
-#### Scenario: Une source à réparer, que le placeur copierait
+#### Scenario: A source to repair, that the placer would copy
 
-- **GIVEN** une empreinte source dont le dernier état au journal est `remediation-required`
-- **AND** un plan dont l'opération sur cette empreinte est déclarée non reconstruite
-- **WHEN** le plan est filtré
-- **THEN** l'opération est retirée du plan rendu au placeur
+- **GIVEN** a source digest whose last state in the journal is `remediation-required`
+- **AND** a plan whose operation on that digest is declared not rebuilt
+- **WHEN** the plan is filtered
+- **THEN** the operation is removed from the plan handed back to the placer
 
-#### Scenario: Un plan qui ne dit rien de la reconstruction
+#### Scenario: A plan that says nothing about the rebuild
 
-- **GIVEN** une empreinte source dont le dernier état au journal est `remediation-required`
-- **AND** un plan écrit par un placeur qui ne déclare pas ce qu'il reconstruit
-- **WHEN** le plan est filtré
-- **THEN** l'opération est retirée du plan rendu au placeur
+- **GIVEN** a source digest whose last state in the journal is `remediation-required`
+- **AND** a plan written by a placer that does not declare what it rebuilds
+- **WHEN** the plan is filtered
+- **THEN** the operation is removed from the plan handed back to the placer
 
-#### Scenario: Un screening qui ne nomme pas de transit
+#### Scenario: A screening that names no transit
 
-- **GIVEN** une empreinte source dont le dernier état au journal est `remediation-required`
-- **AND** un plan dont l'opération sur cette empreinte est déclarée reconstruite
-- **WHEN** le plan est filtré sans qu'un transit soit nommé
-- **THEN** l'opération est retirée du plan rendu au placeur
+- **GIVEN** a source digest whose last state in the journal is `remediation-required`
+- **AND** a plan whose operation on that digest is declared rebuilt
+- **WHEN** the plan is filtered without a transit being named
+- **THEN** the operation is removed from the plan handed back to the placer
 
-#### Scenario: Une source saine sur une politique qui reconstruit
+#### Scenario: A sound source on a policy that rebuilds
 
-- **GIVEN** une empreinte source dont le dernier état au journal est `direct-placement`
-- **AND** un plan dont l'opération sur cette empreinte est déclarée reconstruite
-- **WHEN** le plan est filtré
-- **THEN** l'opération figure dans le plan rendu au placeur
+- **GIVEN** a source digest whose last state in the journal is `direct-placement`
+- **AND** a plan whose operation on that digest is declared rebuilt
+- **WHEN** the plan is filtered
+- **THEN** the operation is in the plan handed back to the placer
 
-### Requirement: Tout ce que le placeur construit est retenu dans le transit
+### Requirement: Everything the placer builds is held in the transit
 
-À chaque application d'un plan, pour toute politique, le screening SHALL nommer au placeur un
-transit où retenir ce qu'il construit, et lui demander la liste des images retenues. Le screening
-MUST NOT appliquer un plan sans transit : un déploiement qui n'en déclare pas ne place rien. Une
-image copiée n'est pas retenue : ses couches sont celles de la source déjà jugée.
+At each apply of a plan, for any policy, the screening SHALL name to the placer a
+transit in which to hold what it builds, and ask it for the list of held images. The screening
+MUST NOT apply a plan without a transit: a deployment that declares none places nothing. A
+copied image is not held: its layers are those of the source already judged.
 
-#### Scenario: Une politique qui reconstruit
+#### Scenario: A policy that rebuilds
 
-- **GIVEN** une politique qui déclare une transformation, et une opération approuvée
-- **WHEN** le plan filtré est appliqué
-- **THEN** l'image construite se trouve dans le transit et figure dans la liste des images retenues
-- **AND** la destination est inchangée
+- **GIVEN** a policy that declares a transformation, and an approved operation
+- **WHEN** the filtered plan is applied
+- **THEN** the built image is in the transit and is in the list of held images
+- **AND** the destination is unchanged
 
-#### Scenario: Une politique en voie copie
+#### Scenario: A policy on the copy path
 
-- **GIVEN** une politique qui ne déclare aucune transformation, et une opération approuvée
-- **WHEN** le plan filtré est appliqué
-- **THEN** l'image est placée dans sa destination comme avant ce change
-- **AND** la liste des images retenues est vide, et rien n'est promu
+- **GIVEN** a policy that declares no transformation, and an approved operation
+- **WHEN** the filtered plan is applied
+- **THEN** the image is placed in its destination as before this change
+- **AND** the list of held images is empty, and nothing is promoted
 
-#### Scenario: Un déploiement sans transit
+#### Scenario: A deployment without a transit
 
-- **GIVEN** un déploiement dont la liste de registres du placeur ne déclare pas le transit nommé
-- **WHEN** un plan filtré non vide est appliqué
-- **THEN** l'application échoue, et aucune image n'est placée ni retenue
+- **GIVEN** a deployment whose placer registry list does not declare the named transit
+- **WHEN** a non-empty filtered plan is applied
+- **THEN** the apply fails, and no image is placed or held
 
-### Requirement: Une image retenue n'atteint sa destination que sur son propre verdict
+### Requirement: A held image reaches its destination only on its own verdict
 
-Chaque image retenue encore due d'une décision SHALL être jugée par sa propre empreinte, dans le
-transit, avec le jeu de règles que le régime de la politique appelle. Le fichier rendu au placeur
-pour la promotion MUST NOT nommer une image retenue dont le dernier état n'est pas
-`direct-placement`. Un verdict absent, illisible ou non concluant vaut refus de promotion.
+Each held image still due a decision SHALL be judged by its own digest, in the
+transit, with the playbook that the policy's track calls for. The file handed back to the placer
+for promotion MUST NOT name a held image whose last state is not
+`direct-placement`. A missing, unreadable or inconclusive verdict counts as a refusal to promote.
 
-#### Scenario: La reconstruction a réparé
+#### Scenario: The rebuild repaired
 
-- **GIVEN** une image retenue dont le verdict est `direct-placement`
-- **WHEN** la liste des images retenues est filtrée
-- **THEN** son entrée figure dans le fichier rendu au placeur pour la promotion
+- **GIVEN** a held image whose verdict is `direct-placement`
+- **WHEN** the list of held images is filtered
+- **THEN** its entry is in the file handed back to the placer for promotion
 
-#### Scenario: La reconstruction n'a pas suffi
+#### Scenario: The rebuild was not enough
 
-- **GIVEN** une image retenue dont le verdict est `remediation-required` ou `quarantine`
-- **WHEN** la liste des images retenues est filtrée
-- **THEN** son entrée est retirée du fichier rendu au placeur
-- **AND** la destination est inchangée
+- **GIVEN** a held image whose verdict is `remediation-required` or `quarantine`
+- **WHEN** the list of held images is filtered
+- **THEN** its entry is removed from the file handed back to the placer
+- **AND** the destination is unchanged
 
-#### Scenario: Le juge ne conclut pas
+#### Scenario: The judge does not conclude
 
-- **GIVEN** une image retenue dont le jugement échoue ou ne rend aucun verdict lisible
-- **WHEN** la liste des images retenues est filtrée
-- **THEN** son entrée est retirée du fichier rendu au placeur
+- **GIVEN** a held image whose judging fails or returns no readable verdict
+- **WHEN** the list of held images is filtered
+- **THEN** its entry is removed from the file handed back to the placer
 
-#### Scenario: Une image retenue déjà décidée
+#### Scenario: A held image already decided
 
-- **GIVEN** une image retenue dont l'empreinte porte déjà un état décidé au journal
-- **WHEN** les images retenues encore dues sont listées
-- **THEN** elle n'y figure pas, et le juge n'est pas appelé pour elle
+- **GIVEN** a held image whose digest already carries a decided state in the journal
+- **WHEN** the held images still due are listed
+- **THEN** it is not among them, and the judge is not called for it
 
-### Requirement: Le verdict d'une image retenue est consigné, avec la source dont elle vient
+### Requirement: A held image's verdict is recorded, with the source it comes from
 
-Chaque image retenue jugée SHALL laisser une ligne au journal, sous sa propre empreinte, avec les
-clés de toute ligne de décision — date, référence, état, jeu de règles, raison, rapport — et une
-clé `source` qui porte l'empreinte de sa source. Cette ligne s'ajoute et ne se réécrit jamais. Le
-rapport qu'elle désigne MUST survivre au screening.
+Each judged held image SHALL leave a line in the journal, under its own digest, with the
+keys of any decision line (date, reference, state, ruleset, reason, report) and a
+`source` key that carries its source's digest. This line is appended and never rewritten. The
+report it names MUST outlive the screening.
 
-#### Scenario: Partir de la source pour retrouver l'image reconstruite
+#### Scenario: Starting from the source to find the rebuilt image
 
-- **GIVEN** un journal où une image retenue a été jugée
-- **WHEN** une personne cherche les lignes dont la clé `source` vaut l'empreinte de la source
-- **THEN** elle trouve la ligne de l'image retenue, son état, sa raison et son rapport
+- **GIVEN** a journal where a held image was judged
+- **WHEN** a person looks for the lines whose `source` key is the source's digest
+- **THEN** they find the held image's line, its state, its reason and its report
 
-#### Scenario: Rejouer la seconde porte
+#### Scenario: Replaying the second gate
 
-- **GIVEN** un screening dont les images retenues ont déjà été consignées
-- **WHEN** l'étape de consignation est rejouée sur les mêmes lignes
-- **THEN** aucune ligne n'est ajoutée au journal
+- **GIVEN** a screening whose held images have already been recorded
+- **WHEN** the recording step is replayed on the same lines
+- **THEN** no line is added to the journal
 
-### Requirement: Une reconstruction refusée clôt sa source, et n'est tentée qu'une fois
+### Requirement: A refused rebuild closes its source, and is attempted only once
 
-Quand une image retenue reçoit un verdict décidé autre que `direct-placement`, le screening SHALL
-ajouter au journal, après la ligne de l'image retenue, une ligne sur l'empreinte source :
-`state: quarantine`, `reason: uske/rebuild-refused`, la référence de la source, le jeu de règles
-qui a jugé l'image retenue, son rapport, et une clé `rebuilt` qui porte son empreinte. Une source
-ainsi close MUST NOT être rendue au placeur ni rejugée aux screenings suivants, quelles que soient
-les lignes rejouées : le journal MUST NOT accepter une ligne dont la date précède la dernière
-ligne du même digest. Cette clôture dit que la reconstruction a été refusée ; elle n'est pas une
-quarantaine prononcée par le juge sur la source. Un verdict non concluant ne clôt rien : la source
-reste approuvable.
+When a held image receives a decided verdict other than `direct-placement`, the screening SHALL
+append to the journal, after the held image's line, a line on the source digest:
+`state: quarantine`, `reason: uske/rebuild-refused`, the source's reference, the ruleset
+that judged the held image, its report, and a `rebuilt` key that carries its digest. A source
+closed this way MUST NOT be handed back to the placer nor judged again at later screenings, whatever
+lines are replayed: the journal MUST NOT accept a line whose date precedes the last
+line of the same digest. This closure says that the rebuild was refused; it is not a
+quarantine pronounced by the judge on the source. An inconclusive verdict closes nothing: the source
+stays approvable.
 
-#### Scenario: Le refus s'écrit deux fois
+#### Scenario: The refusal is written twice
 
-- **GIVEN** une image retenue dont le verdict est `remediation-required` ou `quarantine`
-- **WHEN** ce verdict est consigné
-- **THEN** le journal gagne la ligne de l'image retenue, puis une ligne `quarantine` de raison
-  `uske/rebuild-refused` sur l'empreinte source
+- **GIVEN** a held image whose verdict is `remediation-required` or `quarantine`
+- **WHEN** that verdict is recorded
+- **THEN** the journal gains the held image's line, then a `quarantine` line with reason
+  `uske/rebuild-refused` on the source digest
 
-#### Scenario: Le screening suivant ne retente pas
+#### Scenario: The next screening does not try again
 
-- **GIVEN** une empreinte source close par une ligne `uske/rebuild-refused`
-- **AND** un plan qui porte de nouveau une opération reconstruite sur cette empreinte
-- **WHEN** le screening suivant tourne
-- **THEN** le juge n'est pas appelé pour cette empreinte, et l'opération est retirée du plan rendu
-  au placeur
+- **GIVEN** a source digest closed by a `uske/rebuild-refused` line
+- **AND** a plan that again carries a rebuilt operation on that digest
+- **WHEN** the next screening runs
+- **THEN** the judge is not called for that digest, and the operation is removed from the plan handed back
+  to the placer
 
-#### Scenario: La ligne de première porte est rejouée après la clôture
+#### Scenario: The first-gate line is replayed after the closure
 
-- **GIVEN** une empreinte source close par une ligne `uske/rebuild-refused`
-- **WHEN** l'étape de consignation de la première porte est rejouée, avec la ligne d'origine de
-  la source
-- **THEN** aucune ligne n'est ajoutée sur l'empreinte source, qui reste close
+- **GIVEN** a source digest closed by a `uske/rebuild-refused` line
+- **WHEN** the first-gate recording step is replayed, with the source's original
+  line
+- **THEN** no line is added on the source digest, which stays closed
 
-#### Scenario: Une source saine dont la reconstruction est refusée
+#### Scenario: A sound source whose rebuild is refused
 
-- **GIVEN** une empreinte source en `direct-placement`, dont une variante est copiée et une autre
-  reconstruite
-- **WHEN** l'image retenue de la variante reconstruite est refusée
-- **THEN** la source est close par une ligne `uske/rebuild-refused`
-- **AND** la copie déjà placée reste en service
+- **GIVEN** a source digest in `direct-placement`, one variant of which is copied and another
+  rebuilt
+- **WHEN** the held image of the rebuilt variant is refused
+- **THEN** the source is closed by a `uske/rebuild-refused` line
+- **AND** the copy already placed stays in service
 
-#### Scenario: Un verdict non concluant se rejoue
+#### Scenario: An inconclusive verdict is replayed
 
-- **GIVEN** une image retenue dont le verdict est `inconclusive`
-- **WHEN** ce verdict est consigné, puis que le screening suivant tourne
-- **THEN** aucune ligne n'est écrite sur l'empreinte source
-- **AND** l'opération sur cette source est de nouveau rendue au placeur
+- **GIVEN** a held image whose verdict is `inconclusive`
+- **WHEN** that verdict is recorded, then the next screening runs
+- **THEN** no line is written on the source digest
+- **AND** the operation on that source is handed back to the placer again
 
-#### Scenario: Une règle que le juge n'a pas su lire ne clôt rien
+#### Scenario: A rule the judge could not read closes nothing
 
-- **GIVEN** une image retenue dont aucune règle critique n'échoue, et dont une règle est restée
-  incomplète
-- **WHEN** ce verdict est consigné
-- **THEN** l'image retenue est consignée `inconclusive`, avec cette règle pour raison
-- **AND** aucune ligne n'est écrite sur l'empreinte source
+- **GIVEN** a held image for which no critical rule fails, and one rule stayed
+  incomplete
+- **WHEN** that verdict is recorded
+- **THEN** the held image is recorded `inconclusive`, with that rule as the reason
+- **AND** no line is written on the source digest
 
-#### Scenario: Une réparation réussie ne clôt rien
+#### Scenario: A successful repair closes nothing
 
-- **GIVEN** une image retenue dont le verdict est `direct-placement`
-- **WHEN** ce verdict est consigné
-- **THEN** le journal ne gagne que la ligne de l'image retenue
+- **GIVEN** a held image whose verdict is `direct-placement`
+- **WHEN** that verdict is recorded
+- **THEN** the journal gains only the held image's line
 
-### Requirement: Les essais sans verdict sont bornés, et une ligne rouvre une source
+### Requirement: Attempts without a verdict are bounded, and a line reopens a source
 
-Le screening MUST NOT rendre au placeur une opération reconstruite dont l'empreinte source compte
-déjà trois lignes d'images retenues non concluantes, écrites depuis la dernière ligne sur cette
-empreinte source. Il n'écrit alors rien. Une image retenue jugée saine ne compte pas. Une ligne `state: inconclusive`, `reason: uske/reopened`, ajoutée sur une
-empreinte source, SHALL la rendre due de nouveau, qu'elle ait été close ou bornée, et remettre le
-compte à zéro.
+The screening MUST NOT hand back to the placer a rebuilt operation whose source digest already counts
+three inconclusive held-image lines, written since the last line on that
+source digest. It then writes nothing. A held image judged sound does not count. A `state: inconclusive`, `reason: uske/reopened` line appended on a
+source digest SHALL make it due again, whether it was closed or bounded, and reset the
+count to zero.
 
-#### Scenario: Le juge reste muet trois screenings de suite
+#### Scenario: The judge stays silent three screenings in a row
 
-- **GIVEN** une empreinte source dont trois images retenues successives ont reçu `inconclusive`
-- **WHEN** le plan du screening suivant est filtré
-- **THEN** l'opération sur cette source est retirée du plan rendu au placeur
-- **AND** aucune ligne n'est écrite sur l'empreinte source
+- **GIVEN** a source digest three successive held images of which received `inconclusive`
+- **WHEN** the next screening's plan is filtered
+- **THEN** the operation on that source is removed from the plan handed back to the placer
+- **AND** no line is written on the source digest
 
-#### Scenario: Trois variantes réparées n'épuisent pas leur source
+#### Scenario: Three repaired variants do not exhaust their source
 
-- **GIVEN** une empreinte source dont trois images retenues ont reçu `direct-placement`
-- **WHEN** un plan porte de nouveau une opération reconstruite sur cette source
-- **THEN** l'opération est rendue au placeur
+- **GIVEN** a source digest three held images of which received `direct-placement`
+- **WHEN** a plan again carries a rebuilt operation on that source
+- **THEN** the operation is handed back to the placer
 
-#### Scenario: Rouvrir une source close
+#### Scenario: Reopening a closed source
 
-- **GIVEN** une empreinte source close par une ligne `uske/rebuild-refused`
-- **WHEN** une ligne `inconclusive` de raison `uske/reopened`, datée du geste, est ajoutée sur
-  cette empreinte
-- **THEN** le screening suivant la fait rejuger
-- **AND** si elle ressort à réparer, son opération reconstruite est de nouveau rendue au placeur
+- **GIVEN** a source digest closed by a `uske/rebuild-refused` line
+- **WHEN** an `inconclusive` line with reason `uske/reopened`, dated at the time of the action, is appended on
+  that digest
+- **THEN** the next screening has it judged again
+- **AND** if it comes out to repair, its rebuilt operation is handed back to the placer again
 
-### Requirement: Une panne n'emporte pas ce qui a réussi
+### Requirement: A failure does not take down what succeeded
 
-Une opération en échec MUST NOT empêcher de juger ni de promouvoir les images que le placeur a
-retenues malgré elle. Le screening d'une politique dont une application ou une promotion a échoué
-SHALL finir en échec, pour que la panne se voie. Une panne MUST NOT écrire de décision au
-journal : seul un verdict en écrit.
+A failed operation MUST NOT prevent judging or promoting the images that the placer
+held despite it. The screening of a policy one of whose applies or promotions failed
+SHALL end in failure, so that the failure shows. A failure MUST NOT write a decision to the
+journal: only a verdict writes one.
 
-#### Scenario: Une construction casse, les autres sont retenues
+#### Scenario: One build breaks, the others are held
 
-- **GIVEN** un plan filtré de deux opérations reconstruites, dont l'une échoue à l'application
-- **WHEN** le screening se poursuit
-- **THEN** l'image retenue de l'autre est jugée et, si elle est saine, promue
-- **AND** le screening de la politique finit en échec
+- **GIVEN** a filtered plan of two rebuilt operations, one of which fails at apply
+- **WHEN** the screening goes on
+- **THEN** the other's held image is judged and, if it is sound, promoted
+- **AND** the policy's screening ends in failure
 
-#### Scenario: Une promotion échoue
+#### Scenario: A promotion fails
 
-- **GIVEN** une image retenue en `direct-placement` dont la promotion échoue
-- **WHEN** le screening se termine, puis que le suivant tourne
-- **THEN** aucune ligne n'a été écrite sur son empreinte source
-- **AND** l'opération sur cette source est de nouveau rendue au placeur
+- **GIVEN** a held image in `direct-placement` whose promotion fails
+- **WHEN** the screening ends, then the next one runs
+- **THEN** no line was written on its source digest
+- **AND** the operation on that source is handed back to the placer again
 
-#### Scenario: Aucune liste d'images retenues
+#### Scenario: No list of held images
 
-- **GIVEN** un screening où le placeur n'a écrit aucune liste d'images retenues
-- **WHEN** les images retenues encore dues sont listées, puis filtrées
-- **THEN** aucune n'est due, et le fichier rendu au placeur pour la promotion ne nomme rien
+- **GIVEN** a screening where the placer wrote no list of held images
+- **WHEN** the held images still due are listed, then filtered
+- **THEN** none is due, and the file handed back to the placer for promotion names nothing
 
-### Requirement: Une réparation se renouvelle sur le tag qu'elle a réparé
+### Requirement: A remediation is renewed on the tag it repaired
 
-Quand le plan du placeur marque une opération `remediated: true` (le tag de destination qu'elle
-remplace porte une réparation), le screening SHALL la rendre au placeur avec un ordre de
-remédiation sous l'epoch du screening, même si la source est en `direct-placement`. Sans transit
-nommé, cette opération MUST être retirée du plan rendu au placeur, et sa source consignée
-`inconclusive`, raison `uske/no-transit` : la placer sans ordre déferait la réparation. Une source
-refusée, close ou dont les essais sont épuisés reste retirée, comme sans la marque. Une opération
-sans la clé `remediated` MUST être tenue pour non marquée. Le screening ne déduit jamais lui-même,
-de la destination, qu'un tag a été réparé.
+When the placer's plan marks an operation `remediated: true` (the destination tag it
+replaces carries a remediation), the screening SHALL hand it back to the placer with a
+remediation order under the screening's epoch, even if the source is in `direct-placement`. Without a named
+transit, this operation MUST be removed from the plan handed back to the placer, and its source recorded
+`inconclusive`, reason `uske/no-transit`: placing it without an order would undo the remediation. A source
+that is refused, closed or whose attempts are exhausted stays removed, as without the mark. An operation
+without the `remediated` key MUST be held to be unmarked. The screening never infers by itself,
+from the destination, that a tag was repaired.
 
-#### Scenario: Un correctif amont sur un tag réparé
+#### Scenario: An upstream fix on a repaired tag
 
-- **GIVEN** une source en `direct-placement`, et un plan dont l'opération sur cette source porte
+- **GIVEN** a source in `direct-placement`, and a plan whose operation on that source carries
   `remediated: true`
-- **WHEN** le plan est filtré avec un transit nommé
-- **THEN** l'opération figure dans le plan rendu au placeur avec `remediate: {epoch: <epoch du
-  screening>}`
+- **WHEN** the plan is filtered with a named transit
+- **THEN** the operation is in the plan handed back to the placer with `remediate: {epoch: <screening
+  epoch>}`
 
-#### Scenario: Un tag réparé, sans transit
+#### Scenario: A repaired tag, without a transit
 
-- **GIVEN** une source en `direct-placement`, et un plan dont l'opération sur cette source porte
+- **GIVEN** a source in `direct-placement`, and a plan whose operation on that source carries
   `remediated: true`
-- **WHEN** le plan est filtré sans transit
-- **THEN** l'opération est retirée du plan rendu au placeur
-- **AND** le journal gagne une ligne `inconclusive` de raison `uske/no-transit` sur la source
+- **WHEN** the plan is filtered without a transit
+- **THEN** the operation is removed from the plan handed back to the placer
+- **AND** the journal gains an `inconclusive` line with reason `uske/no-transit` on the source
 
-#### Scenario: Un tag jamais réparé
+#### Scenario: A tag never repaired
 
-- **GIVEN** une source en `direct-placement`, et un plan dont l'opération ne porte pas
+- **GIVEN** a source in `direct-placement`, and a plan whose operation does not carry
   `remediated`
-- **WHEN** le plan est filtré avec un transit nommé
-- **THEN** l'opération figure dans le plan rendu au placeur, sans ordre de remédiation
+- **WHEN** the plan is filtered with a named transit
+- **THEN** the operation is in the plan handed back to the placer, without a remediation order
 
-#### Scenario: Un tag réparé dont la nouvelle source est refusée
+#### Scenario: A repaired tag whose new source is refused
 
-- **GIVEN** une source en `quarantine`, et un plan dont l'opération sur cette source porte
+- **GIVEN** a source in `quarantine`, and a plan whose operation on that source carries
   `remediated: true`
-- **WHEN** le plan est filtré avec un transit nommé
-- **THEN** l'opération est retirée du plan rendu au placeur
+- **WHEN** the plan is filtered with a named transit
+- **THEN** the operation is removed from the plan handed back to the placer

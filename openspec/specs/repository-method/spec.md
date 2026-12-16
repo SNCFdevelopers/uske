@@ -1,128 +1,128 @@
 # repository-method Specification
 
 ## Purpose
-L'état que le dépôt tient depuis qu'il est entré dans la méthode : une découverte aux objectifs
-qualité ordonnés, des ADR hérités qui portent chacun un verdict vérifiable et la provenance de
-leurs valeurs, et un document d'architecture que l'ADR d'architecture désigne.
+The state the repository holds since it entered the method: a discovery with ordered quality
+goals, inherited ADRs that each carry a verifiable verdict and the provenance of their values,
+and an architecture document that the architecture ADR names.
 
 ## Requirements
 
-### Requirement: La découverte déclare des objectifs qualité ordonnés
+### Requirement: The discovery declares ordered quality goals
 
-Le dépôt MUST porter un fichier `openspec/discovery.md` dont la section `## Objectifs qualité`
-liste de trois à cinq objectifs, numérotés dans l'ordre où ils l'emportent en cas de conflit.
-Chaque objectif MUST dire ce à quoi il fait renoncer. La section MUST NOT nommer de technologie.
+The repository MUST hold an `openspec/discovery.md` file whose `## Quality goals` section
+lists three to five goals, numbered in the order in which they win in a conflict.
+Each goal MUST say what it makes us give up. The section MUST NOT name a technology.
 
-#### Scenario: Deux objectifs se contredisent
+#### Scenario: Two goals contradict each other
 
-- **GIVEN** un change dont deux objectifs qualité appellent des choix opposés
-- **WHEN** une personne ou un agent lit `openspec/discovery.md`
-- **THEN** le rang des objectifs désigne celui qui l'emporte, sans autre source à consulter
+- **GIVEN** a change for which two quality goals call for opposite choices
+- **WHEN** a person or an agent reads `openspec/discovery.md`
+- **THEN** the rank of the goals names the one that wins, with no other source to consult
 
-#### Scenario: Un objectif ne coûte rien
+#### Scenario: A goal costs nothing
 
-- **GIVEN** un objectif qualité écrit sans renoncement
-- **WHEN** la découverte est relue
-- **THEN** l'objectif est refusé tant qu'il ne dit pas ce qu'il fait abandonner
+- **GIVEN** a quality goal written without a trade-off
+- **WHEN** the discovery is reviewed
+- **THEN** the goal is refused until it says what it gives up
 
-### Requirement: Aucun verdict sans réponse reçue
+### Requirement: No verdict without an answer received
 
-Un ADR hérité MUST NOT passer de `proposed` à `accepted` ou `rejected` sans qu'une personne ait
-répondu, y compris quand chacune de ses valeurs est prouvée par un fichier du dépôt. Une
-inférence — l'historique, le silence, l'état du dépôt — MUST NOT tenir lieu de réponse.
+An inherited ADR MUST NOT move from `proposed` to `accepted` or `rejected` until a person has
+answered, including when each of its values is proved by a file in the repository. An
+inference (the history, silence, the state of the repository) MUST NOT stand in for an answer.
 
-#### Scenario: Un ADR entièrement prouvé par le dépôt
+#### Scenario: An ADR entirely proved by the repository
 
-- **GIVEN** un ADR hérité `proposed` dont toutes les valeurs se lisent dans des fichiers du dépôt
-- **WHEN** les verdicts sont conduits
-- **THEN** les preuves sont affichées et une confirmation est demandée
-- **AND** le statut ne change qu'après cette confirmation
+- **GIVEN** a `proposed` inherited ADR whose values can all be read in files of the repository
+- **WHEN** the verdicts are conducted
+- **THEN** the evidence is shown and a confirmation is asked for
+- **AND** the status changes only after that confirmation
 
-#### Scenario: Une question reste sans réponse
+#### Scenario: A question stays unanswered
 
-- **GIVEN** un ADR hérité `proposed` pour lequel aucune réponse n'a été reçue
-- **WHEN** les verdicts sont conduits
-- **THEN** l'ADR reste `proposed`, son fichier n'est pas modifié
-- **AND** il figure au tableau final avec la mention *sans réponse*
+- **GIVEN** a `proposed` inherited ADR for which no answer was received
+- **WHEN** the verdicts are conducted
+- **THEN** the ADR stays `proposed`, and its file is not changed
+- **AND** it appears in the final table marked *unanswered*
 
-### Requirement: Chaque valeur statuée porte sa provenance
+### Requirement: Each ruled value carries its provenance
 
-Un ADR hérité qui reçoit le verdict `accepted` MUST écrire chaque valeur dans le bloc `traits:`
-de son frontmatter, et MUST dire dans son corps d'où vient chacune : *constatée*, avec le
-fichier qui la fixe, ou *répondue*, avec la date de la réponse. Il MUST renseigner `date:` et
-`authors:`, écrire ses conséquences, et ne plus contenir le mode d'emploi du verdict.
+An inherited ADR that receives the `accepted` verdict MUST write each value in the `traits:` block
+of its frontmatter, and MUST say in its body where each one comes from: *observed*, with the
+file that sets it, or *answered*, with the date of the answer. It MUST fill in `date:` and
+`authors:`, write its consequences, and no longer contain the instructions for the verdict.
 
-#### Scenario: Retrouver d'où vient une valeur
+#### Scenario: Finding where a value comes from
 
-- **GIVEN** un ADR hérité `accepted`
-- **WHEN** une personne conteste une valeur de son bloc `traits:` des semaines plus tard
-- **THEN** le corps de l'ADR dit si la valeur a été constatée, et dans quel fichier, ou répondue, et à quelle date
+- **GIVEN** an `accepted` inherited ADR
+- **WHEN** a person disputes a value of its `traits:` block weeks later
+- **THEN** the body of the ADR says whether the value was observed, and in which file, or answered, and on which date
 
-#### Scenario: Une valeur écrite seulement en prose
+#### Scenario: A value written only in prose
 
-- **GIVEN** un ADR hérité dont la décision figure dans le corps mais dont une clé de `traits:` est vide
-- **WHEN** la vérification du répertoire `docs/adr/` est lancée
-- **THEN** elle nomme ce fichier et la clé restée vide
+- **GIVEN** an inherited ADR whose decision is in the body but one of whose `traits:` keys is empty
+- **WHEN** the check of the `docs/adr/` directory runs
+- **THEN** it names that file and the empty key
 
-### Requirement: Un verdict rejected dit ce qui en tient lieu
+### Requirement: A rejected verdict says what stands in its place
 
-Un ADR hérité qui reçoit le verdict `rejected` MUST retirer son bloc `traits:` en entier et MUST
-écrire dans son corps ce qui tient lieu de la décision dans ce dépôt.
+An inherited ADR that receives the `rejected` verdict MUST remove its whole `traits:` block and MUST
+write in its body what stands in for the decision in this repository.
 
-#### Scenario: La question ne se pose pas dans ce dépôt
+#### Scenario: The question does not arise in this repository
 
-- **GIVEN** un ADR hérité dont la question est sans objet pour le dépôt
-- **WHEN** il reçoit le verdict `rejected`
-- **THEN** son frontmatter ne contient plus aucune clé `traits:`
-- **AND** son corps dit à quoi un agent doit s'en tenir à la place
-- **AND** la vérification du répertoire `docs/adr/` passe pour ce fichier
+- **GIVEN** an inherited ADR whose question does not apply to the repository
+- **WHEN** it receives the `rejected` verdict
+- **THEN** its frontmatter no longer contains any `traits:` key
+- **AND** its body says what an agent must follow instead
+- **AND** the check of the `docs/adr/` directory passes for that file
 
-### Requirement: Les verdicts se vérifient mécaniquement
+### Requirement: Verdicts are checked mechanically
 
-La vérification du répertoire `docs/adr/` contre son schéma MUST passer pour tout ADR qui porte
-un verdict. Les seuls fichiers qu'elle nomme MUST être ceux qui figurent au tableau final avec
-la mention *sans réponse*.
+The check of the `docs/adr/` directory against its schema MUST pass for every ADR that carries
+a verdict. The only files it names MUST be those that appear in the final table marked
+*unanswered*.
 
-#### Scenario: Tous les ADR ont reçu une réponse
+#### Scenario: All ADRs received an answer
 
-- **GIVEN** dix ADR hérités ayant chacun reçu un verdict
-- **WHEN** la vérification du répertoire `docs/adr/` est lancée
-- **THEN** elle ne nomme aucun fichier
+- **GIVEN** ten inherited ADRs that each received a verdict
+- **WHEN** the check of the `docs/adr/` directory runs
+- **THEN** it names no file
 
-#### Scenario: Un ADR est resté sans réponse
+#### Scenario: An ADR stayed unanswered
 
-- **GIVEN** un ADR hérité resté `proposed` faute de réponse
-- **WHEN** la vérification du répertoire `docs/adr/` est lancée
-- **THEN** elle nomme ce fichier, et lui seul
-- **AND** ce fichier figure au tableau final avec la mention *sans réponse*
+- **GIVEN** an inherited ADR that stayed `proposed` for lack of an answer
+- **WHEN** the check of the `docs/adr/` directory runs
+- **THEN** it names that file, and that file only
+- **AND** that file appears in the final table marked *unanswered*
 
-### Requirement: Un tableau final rend compte des verdicts
+### Requirement: A final table reports the verdicts
 
-La conduite des verdicts MUST se terminer par un tableau à quatre colonnes — l'ADR en lien, son
-thème, les décisions prises, son statut — qui liste tous les ADR hérités, statués ou non.
+Conducting the verdicts MUST end with a four-column table (the ADR as a link, its
+topic, the decisions taken, its status) that lists every inherited ADR, ruled or not.
 
-#### Scenario: Lire l'état des décisions d'un coup d'œil
+#### Scenario: Reading the state of the decisions at a glance
 
-- **GIVEN** les verdicts conduits
-- **WHEN** une personne lit le tableau final
-- **THEN** elle y trouve chaque ADR hérité, avec son statut et ses valeurs, ou la mention *sans réponse*
+- **GIVEN** the verdicts conducted
+- **WHEN** a person reads the final table
+- **THEN** they find every inherited ADR in it, with its status and its values, or the mark *unanswered*
 
-### Requirement: L'ADR d'architecture désigne le document d'architecture
+### Requirement: The architecture ADR names the architecture document
 
-Le dépôt MUST porter un document d'architecture à `docs/architecture/arc42.md`, et le trait
-`architecture.document` de l'ADR hérité d'architecture MUST le désigner. Le document MUST
-contenir une introduction dont les objectifs qualité sont ceux de `openspec/discovery.md`, dans
-le même ordre, et une section des décisions qui renvoie à chaque ADR portant un verdict.
-Il MUST NOT présenter comme décidée une technologie qu'aucun ADR statué ne décide.
+The repository MUST hold an architecture document at `docs/architecture/arc42.md`, and the
+`architecture.document` trait of the inherited architecture ADR MUST name it. The document MUST
+contain an introduction whose quality goals are those of `openspec/discovery.md`, in the
+same order, and a decisions section that links to each ADR carrying a verdict.
+It MUST NOT present as decided a technology that no ruled ADR decides.
 
-#### Scenario: Les objectifs du document et de la découverte divergent
+#### Scenario: The goals of the document and of the discovery diverge
 
-- **GIVEN** un document d'architecture dont les objectifs qualité diffèrent de ceux de la découverte, par leur contenu ou leur ordre
-- **WHEN** le document est relu
-- **THEN** l'écart est relevé comme un constat critique et corrigé avant la fin du change
+- **GIVEN** an architecture document whose quality goals differ from those of the discovery, in content or order
+- **WHEN** the document is reviewed
+- **THEN** the gap is raised as a critical finding and fixed before the change ends
 
-#### Scenario: Un ADR resté sans réponse
+#### Scenario: An ADR that stayed unanswered
 
-- **GIVEN** un ADR hérité resté `proposed`
-- **WHEN** la section des décisions est rédigée
-- **THEN** elle ne le présente pas comme une décision prise
+- **GIVEN** an inherited ADR that stayed `proposed`
+- **WHEN** the decisions section is written
+- **THEN** it does not present it as a decision taken

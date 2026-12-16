@@ -43,8 +43,8 @@ def git(*args: str, cwd: Path | None = None) -> str:
 
 
 class Scripts(unittest.TestCase):
-    """Creation of the branch and the journal hook (requirements « branche dédiée » and
-    « poussé avant le placement qui suit »)."""
+    """Creation of the branch and the journal hook (requirements *dedicated branch* and
+    *pushed before the next placement*)."""
 
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
@@ -340,7 +340,7 @@ class Name(unittest.TestCase):
 
 class Tools(unittest.TestCase):
     """BuildKit starts even without transit: `transform:` rebuilds without remediating anything
-    (requirement « la reconstruction est disponible sur un runner hébergé »)."""
+    (requirement *Rebuilding is available on a hosted runner*)."""
 
     def test_buildkit_starts_without_a_transit(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -434,7 +434,7 @@ class Shape(unittest.TestCase):
         return line
 
     def test_the_package_mirrors_reach_the_placer_by_name(self) -> None:
-        # Requirement « la reconstruction est disponible sur un runner hébergé ».
+        # Requirement *Rebuilding is available on a hosted runner*.
         call = self.workflow[True]["workflow_call"]
         self.assertEqual(call["inputs"]["package-mirrors"]["type"], "string")
         self.assertEqual(call["inputs"]["package-mirrors"]["default"], "")
@@ -509,7 +509,7 @@ class Shape(unittest.TestCase):
             return {k: shlex.split(v) for k, v in pairs if k.endswith("_CMD")}
 
     def test_keyless_promotion_verifies_the_called_workflow(self) -> None:
-        # Scenario « une image réparée promue sans clé »: the backslashes survive.
+        # Scenario *A repaired image promoted keyless*: the backslashes survive.
         knock = self.composed("")["USKE_KNOCK_CMD"]
         for flag in (
             "KNOCK_ATTEST_SIGNER=keyless",
@@ -586,7 +586,7 @@ class Shape(unittest.TestCase):
         )
 
     def test_the_grype_db_is_saved_before_the_screening(self) -> None:
-        # Requirement « la base grype est partagée d'un run à l'autre, même après un échec ».
+        # Requirement *The grype database is shared from one run to the next, even after a failure*.
         steps = self.screen["steps"]
         uses = [s.get("uses", "").split("@")[0] for s in steps]
         self.assertNotIn("actions/cache", uses)
@@ -674,7 +674,7 @@ class Example(unittest.TestCase):
 
 
 class MovingTag(unittest.TestCase):
-    """Requirement « une étiquette mobile suit chaque version »."""
+    """Requirement *A moving tag follows each version*."""
 
     def tag_for(self, version: str) -> str:
         script = step(load(MAJOR_TAG), "tag", "name")["run"]

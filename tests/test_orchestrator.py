@@ -934,14 +934,14 @@ class Rebuild(Workdir):
                 )
 
     def test_a_regime_without_curable_rules_orders_nothing(self):
-        """*Même règle, régimes différents* : `curable` vit dans le playbook du régime."""
+        """*Same rule, different tracks*: `curable` lives in the track's playbook."""
         self.assertNotIn(
             "repairable", self.classify(LIGHT, self.SOURCE, D1, self.REPAIR)
         )
         self.assertTrue(self.classify(FULL, self.SOURCE, D1, self.REPAIR)["repairable"])
 
     def test_remediated_tag_upstream_fix_renews_the_order(self):
-        """Un correctif amont sur un tag réparé (D11)."""
+        """An upstream fix on a repaired tag (D11)."""
         self.judge_source(D1, report("Direct placement"))
         value = plan(self.NAME, [("1.0", D1)], remediated=True)
         result, tags = self.approve(
@@ -955,7 +955,7 @@ class Rebuild(Workdir):
         )
 
     def test_remediated_tag_without_transit_is_withheld_inconclusive(self):
-        """Un tag réparé, sans transit."""
+        """A repaired tag, without a transit."""
         self.judge_source(D1, report("Direct placement"))
         out = self.tmp / "approve-lines.json"
         result, tags = self.approve(
@@ -970,7 +970,7 @@ class Rebuild(Workdir):
         )
 
     def test_remediated_tag_whose_new_source_is_refused_is_withheld(self):
-        """Un tag réparé dont la nouvelle source est refusée."""
+        """A repaired tag whose new source is refused."""
         self.judge_source(D1, report("Quarantine", [SECRET_FAILED]))
         result, tags = self.approve(
             plan(self.NAME, [("1.0", D1)], remediated=True), "--transit", "t"
@@ -979,7 +979,7 @@ class Rebuild(Workdir):
         self.assertEqual(result["discarded"], {"refused": 1})
 
     def test_never_remediated_tag_is_handed_back_without_order(self):
-        """Un tag jamais réparé: no key, or the key set false, counts as unmarked."""
+        """A tag never repaired: no key, or the key set false, counts as unmarked."""
         self.judge_source(D1, report("Direct placement"))
         for remediated in (None, False):
             with self.subTest(remediated=remediated):

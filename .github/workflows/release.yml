@@ -4,18 +4,18 @@ name: release
 on:
   push:
     branches: [main]
-  # Re-signe des images déjà publiées (copies d'un autre espace de noms, par exemple),
-  # sans rien construire : la signature garde l'identité de ce workflow sur main.
+  # Re-signs images already published (copies from another namespace, for example),
+  # without building anything: the signature keeps this workflow's identity on main.
   workflow_dispatch:
     inputs:
       digests:
-        description: "Digests de ghcr.io/<owner>/<repo> à re-signer (sha256:…), séparés par des espaces"
+        description: "Digests of ghcr.io/<owner>/<repo> to re-sign (sha256:…), separated by spaces"
         required: true
 
 permissions:
   contents: read
 
-# Un groupe ne garde qu'un run en attente : la re-signature a le sien, pour ne jamais annuler une release en attente.
+# A group keeps only one pending run: re-signing has its own, so it never cancels a pending release.
 concurrency: ${{ github.event_name == 'workflow_dispatch' && 'resign' || 'release' }}
 
 jobs:
@@ -38,12 +38,12 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
           permission-issues: write
-          permission-workflows: write # la branche de release suit main, dont les workflows changent
+          permission-workflows: write # the release branch follows main, whose workflows change
       - id: release
         uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848 # v5.0.1
         with:
           token: ${{ steps.app.outputs.token }}
-      - name: Récupérer la branche de la PR de release
+      - name: Check out the release PR's branch
         if: steps.release.outputs.pr
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -51,7 +51,7 @@ jobs:
           persist-credentials: false
       - if: steps.release.outputs.pr
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - name: Resynchroniser uv.lock sur la version montée
+      - name: Resync uv.lock to the bumped version
         if: steps.release.outputs.pr
         env:
           TOKEN: ${{ steps.app.outputs.token }}
@@ -61,7 +61,7 @@ jobs:
           git diff --quiet uv.lock && exit 0
           git config user.name "oci-ci-ttc[bot]"
           git config user.email "343409626+oci-ci-ttc[bot]@users.noreply.github.com"
-          git commit -am "chore(deps): resynchroniser uv.lock sur la version montée"
+          git commit -am "chore(deps): resync uv.lock to the bumped version"
           git push "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${BRANCH}"
 
   images:
@@ -83,10 +83,10 @@ jobs:
     needs: [release-please, images]
     runs-on: ubuntu-latest
     permissions:
-      contents: write # joindre les SBOM à la release (étape « Joindre les SBOM »)
+      contents: write # attach the SBOMs to the release (step "Attach the SBOMs")
       packages: write
       id-token: write # signature cosign keyless, attestation de provenance
-      attestations: write # attestation de provenance (étapes « Attester »)
+      attestations: write # provenance attestation ("Attest" steps)
     strategy:
       fail-fast: false
       matrix:
@@ -103,7 +103,7 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Nom de l'image (GHCR exige des minuscules)
+      - name: Image name (GHCR requires lowercase)
         id: name
         run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - id: meta
@@ -132,7 +132,7 @@ jobs:
           cache-from: type=gha,scope=img${{ matrix.image.suffix }}
           cache-to: type=gha,mode=max,scope=img${{ matrix.image.suffix }}
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-      - name: Signer l'image (keyless)
+      - name: Sign the image (keyless)
         env:
           IMAGE: ${{ steps.name.outputs.image }}
           DIGEST: ${{ steps.build.outputs.digest }}
@@ -142,7 +142,7 @@ jobs:
           version: 2026.12.6
           install: false # the smoke test needs no tool: nothing installed in a publishing job
           cache: false
-      - name: Smoke test de l'image publiée
+      - name: Smoke test the published image
         env:
           IMAGE: ${{ steps.name.outputs.image }}
           DIGEST: ${{ steps.build.outputs.digest }}
@@ -174,21 +174,21 @@ jobs:
             jq -e '.bomFormat == "CycloneDX"' "$out" > /dev/null || { echo "::error::no SBOM for $platform"; exit 1; }
             cosign attest --yes --type cyclonedx --predicate "$out" "$IMAGE@$digest"
           done <<< "$manifests"
-      # La provenance signée (SLSA Build 2) n'est offerte qu'aux dépôts publics sur le plan de l'organisation.
-      - name: Attester la provenance de l'image
+      # Signed provenance (SLSA Build 2) is offered only to public repositories on the organization's plan.
+      - name: Attest the image's provenance
         if: needs.release-please.outputs.release_created == 'true' && github.event.repository.visibility == 'public'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ steps.name.outputs.image }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
-      - name: Attester la provenance des SBOM
+      - name: Attest the SBOMs' provenance
         if: needs.release-please.outputs.release_created == 'true' && github.event.repository.visibility == 'public'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: sbom/*.cdx.json
-      # Sans --clobber : un SBOM joint à une release publiée ne se remplace jamais.
-      - name: Joindre les SBOM à la release
+      # No --clobber: an SBOM attached to a published release is never replaced.
+      - name: Attach the SBOMs to the release
         if: needs.release-please.outputs.release_created == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -203,14 +203,14 @@ jobs:
       packages: write
       id-token: write # signature cosign keyless
     steps:
-      - name: Refuser une autre branche que main
-        # L'identité de signature porte la ref : depuis une autre branche, elle ne serait plus celle de release.
+      - name: Refuse any branch but main
+        # The signing identity carries the ref: from another branch, it would no longer be the release identity.
         run: |
           if [ "$GITHUB_REF" != refs/heads/main ]; then
-            echo "::error::re-signature refusée depuis $GITHUB_REF : seule refs/heads/main porte l'identité de release"
+            echo "::error::re-signing refused from $GITHUB_REF: only refs/heads/main carries the release identity"
             exit 1
           fi
-      - name: Vérifier les digests
+      - name: Check the digests
         env:
           DIGESTS: ${{ inputs.digests }}
         run: |

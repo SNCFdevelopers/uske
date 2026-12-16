@@ -41,7 +41,7 @@ class Resolve(Directory):
         self.assertEqual(playbooks.resolve("derogation", self.root), path.resolve())
 
     def test_new_regime_needs_no_code(self):
-        """*Nouveau régime*."""
+        """*New track*."""
         path = self.write("experimental.yaml", playbook())
         self.assertEqual(playbooks.resolve("experimental", self.root), path.resolve())
 
@@ -51,7 +51,7 @@ class Resolve(Directory):
                 self.assertIsNone(playbooks.resolve(track, self.root))
 
     def test_a_regime_is_never_a_path(self):
-        """*Tentative de sortie du répertoire*."""
+        """*Attempt to leave the directory*."""
         outside = self.root.parent / "x.yaml"
         outside.write_text("kind: Playbook\n")
         self.addCleanup(outside.unlink)
@@ -76,7 +76,7 @@ class Check(Directory):
         self.assertRefused("standard.yaml", "Quarantine")
 
     def test_an_unknown_or_reserved_id(self):
-        """*Identifiant inconnu*, *Identifiant réservé*."""
+        """*Unknown identifier*, *Reserved identifier*."""
         for tier_id in ("reject", "inconclusive"):
             with self.subTest(tier_id=tier_id):
                 self.write("standard.yaml", playbook(tier("T", tier_id)))
@@ -122,7 +122,7 @@ class Curable(unittest.TestCase):
         self.assertEqual(playbooks.curable(doc), {"cve-critical"})
 
     def test_the_fixture_regimes(self):
-        """*Même règle, régimes différents*."""
+        """*Same rule, different tracks*."""
         load = lambda name: yaml.safe_load((FIXTURES / name).read_text())
         self.assertEqual(
             playbooks.curable(load("standard.yaml")), {"cve-critical-os-fixable"}
@@ -135,7 +135,7 @@ class TierId(unittest.TestCase):
         return outcomes.classify({"playbooks": [{"rules": [], **result}]}, {})
 
     def test_the_name_is_never_read(self):
-        """*Libellé traduit*."""
+        """*Translated label*."""
         self.assertEqual(
             self.classify({"tier": "Quarantine", "tier_id": "quarantine"})[0],
             outcomes.Outcome.QUARANTINE,

@@ -1,140 +1,140 @@
 # journal-storage Specification
 
 ## Purpose
-Ce que garantit le support du journal, dans un répertoire comme sous un préfixe S3 : les mêmes
-lignes dans le même ordre ; sous S3, des segments immuables qu'aucune écriture ne réécrit, dans un
-bucket versionné ; une ligne écrite par un autre `run` depuis le début de celui-ci qui l'emporte
-avant tout placement, sauf sur une ligne de placement, qui constate un fait ; et les lignes écrites
-à la main, qui n'entrent que par le dépôt des politiques.
+What the journal's storage guarantees, in a directory as under an S3 prefix: the same
+lines in the same order; under S3, immutable segments that no write rewrites, in a
+versioned bucket; a line written by another `run` since the start of this one wins
+before any placement, except over a placement line, which records a fact; and the lines written
+by hand, which come in only through the policy repository.
 
 ## Requirements
 
-### Requirement: Le journal vit dans un répertoire ou en segments sous un préfixe S3
+### Requirement: The journal lives in a directory or in segments under an S3 prefix
 
-Toute sous-commande qui prend `--results` SHALL accepter un répertoire ou un préfixe
-`s3://<bucket>/<préfixe>`. Dans un répertoire, le journal d'une politique SHALL être le fichier
-`<politique>.jsonl`. Sous un préfixe S3, il SHALL être l'ensemble des segments
-`<politique>/<clé>.jsonl`, lus dans l'ordre de leur clé et mis bout à bout ; la clé SHALL commencer
-par l'horodatage UTC de l'écriture, à la microseconde, puis porter le `run` et un aléa. Les
-rapports SHALL vivre à `reports/<politique>/<empreinte>/<nom>.<ext>` sur les deux supports, et une
-ligne SHALL citer son rapport par un chemin relatif à `--results`. Les identifiants et le point
-d'accès S3 SHALL se lire dans les variables d'environnement standard du client S3
-(`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL`). Les deux supports MUST rendre
-les mêmes lignes dans le même ordre pour les mêmes écritures.
+Every subcommand that takes `--results` SHALL accept a directory or an
+`s3://<bucket>/<prefix>` prefix. In a directory, a policy's journal SHALL be the file
+`<policy>.jsonl`. Under an S3 prefix, it SHALL be the set of segments
+`<policy>/<key>.jsonl`, read in the order of their key and joined end to end; the key SHALL start
+with the UTC timestamp of the write, to the microsecond, then carry the `run` and a random part. The
+reports SHALL live at `reports/<policy>/<digest>/<name>.<ext>` on both storages, and a
+line SHALL cite its report by a path relative to `--results`. The S3 credentials and endpoint
+SHALL be read from the S3 client's standard environment variables
+(`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL`). Both storages MUST return
+the same lines in the same order for the same writes.
 
-#### Scenario: Le même screening sur les deux supports
+#### Scenario: The same screening on both storages
 
-- **GIVEN** la même politique, les mêmes verdicts et le même `--epoch`
-- **WHEN** `uske screen` tourne une fois avec `--results <répertoire>`, une fois avec
+- **GIVEN** the same policy, the same verdicts and the same `--epoch`
+- **WHEN** `uske screen` runs once with `--results <directory>`, once with
   `--results s3://uske/results`
-- **THEN** les lignes du journal lues sur les deux supports sont les mêmes, dans le même ordre, et
-  chaque `report` cité existe sous le support où il est cité
+- **THEN** the journal lines read on both storages are the same, in the same order, and
+  each cited `report` exists under the storage where it is cited
 
-### Requirement: Une écriture ajoute un segment et n'en réécrit aucun
+### Requirement: A write adds a segment and rewrites none
 
-Une écriture au journal d'une politique SHALL lire le journal en entier, calculer les lignes à
-ajouter par la règle d'ajout de toujours (ajout seul ; une ligne qui répète le dernier état d'une
-empreinte, ou qui précède sa dernière ligne, n'est pas écrite), puis, sous S3, écrire ces lignes en
-un **nouveau** segment avec `If-None-Match: *`, et dans un répertoire, les ajouter au fichier sous
-un verrou de fichier. Une écriture qui ne garde aucune ligne MUST NOT créer de segment. `uske` MUST
-NOT réécrire ni supprimer un segment existant. Un `PUT` refusé (segment déjà présent, ou stockage
-injoignable) MUST faire sortir la commande avec le code 1, et MUST NOT laisser placer ce que ces
-lignes approuvaient.
+A write to a policy's journal SHALL read the whole journal, compute the lines to
+add by the usual append rule (append only; a line that repeats a digest's last state,
+or that precedes its last line, is not written), then, under S3, write these lines as
+a **new** segment with `If-None-Match: *`, and in a directory, append them to the file under
+a file lock. A write that keeps no line MUST NOT create a segment. `uske` MUST
+NOT rewrite or delete an existing segment. A refused `PUT` (segment already present, or storage
+unreachable) MUST make the command exit with code 1, and MUST NOT let what these
+lines approved be placed.
 
-#### Scenario: Deux écritures, deux segments
+#### Scenario: Two writes, two segments
 
-- **GIVEN** un journal sous S3 qui porte un segment
-- **WHEN** une étape `record` puis une étape `approve` du même enfant écrivent chacune une ligne
-- **THEN** le préfixe de la politique porte trois segments, le premier inchangé, et le journal lu
-  rend les trois lignes dans l'ordre des écritures
+- **GIVEN** a journal under S3 that holds one segment
+- **WHEN** a `record` step then an `approve` step of the same child each write a line
+- **THEN** the policy's prefix holds three segments, the first unchanged, and the journal read
+  returns the three lines in the order of the writes
 
-#### Scenario: Le stockage refuse l'écriture
+#### Scenario: The storage refuses the write
 
-- **GIVEN** un stockage injoignable
-- **WHEN** `uske screen` consigne le verdict sain d'une empreinte
-- **THEN** la commande sort avec le code 1, et le placeur ne reçoit aucun `--apply-plan`
+- **GIVEN** an unreachable storage
+- **WHEN** `uske screen` records the sound verdict of a digest
+- **THEN** the command exits with code 1, and the placer receives no `--apply-plan`
 
-#### Scenario: Rejouer une étape
+#### Scenario: Replaying a step
 
-- **GIVEN** une étape `record` qui a déjà écrit ses lignes
-- **WHEN** elle est rejouée par `argo retry` sur les mêmes entrées
-- **THEN** aucune ligne n'est gardée, et aucun segment n'est créé
+- **GIVEN** a `record` step that has already written its lines
+- **WHEN** it is replayed by `argo retry` on the same inputs
+- **THEN** no line is kept, and no segment is created
 
-### Requirement: Une ligne écrite par un autre run depuis son début l'emporte
+### Requirement: A line written by another run since its start wins
 
-Une commande qui écrit pour un `run` SHALL connaître l'heure de début de ce `run` : `--since`, que
-le parent d'un screening fixe une fois et passe à chaque enfant, ou, pour `uske screen`, l'heure à
-laquelle la commande démarre. Sans `--since`, une sous-commande d'étape qui écrit pour un `run` MUST
-échouer plutôt que la deviner. Une ligne du journal dont le `ts` est postérieur à ce début, sans
-`run` ou d'un autre `run`, SHALL l'emporter : l'écriture MUST NOT ajouter les lignes de ce `run` sur
-cette empreinte ; elle SHALL nommer sur sa sortie d'erreur chacune d'elles avec la politique,
-l'empreinte, l'état, la raison et la date de la ligne qui l'emporte ; elle SHALL écrire les autres
-lignes, puis MUST sortir avec le code 1. Les lignes d'un même `run`, celles que `uske import` écrit
-pour lui comprises, ne sont jamais un conflit entre elles. Une ligne de placement (qui porte
-`placed`) constate un fait, le placeur ayant déjà placé l'image : elle MUST être écrite même quand
-une autre ligne l'emporte sur son empreinte, pour que le journal reste fidèle au registre.
+A command that writes for a `run` SHALL know that `run`'s start time: `--since`, which
+the parent of a screening sets once and passes to each child, or, for `uske screen`, the time
+at which the command starts. Without `--since`, a step subcommand that writes for a `run` MUST
+fail rather than guess it. A journal line whose `ts` is later than that start, without
+a `run` or from another `run`, SHALL win: the write MUST NOT add this `run`'s lines on
+that digest; it SHALL name each of them on its error output with the policy,
+the digest, the state, the reason and the date of the line that wins; it SHALL write the other
+lines, then MUST exit with code 1. The lines of one `run`, those `uske import` writes
+for it included, are never a conflict with each other. A placement line (which carries
+`placed`) records a fact, the placer having already placed the image: it MUST be written even when
+another line wins on its digest, so that the journal stays true to the registry.
 
-#### Scenario: Une quarantaine écrite pendant le jugement
+#### Scenario: A quarantine written during the judging
 
-- **GIVEN** un enfant du `run` R commencé à 05:00, puis une ligne `quarantine` sur l'empreinte D
-  écrite sans `run` à 05:10
-- **WHEN** l'enfant consigne à 05:20 un verdict sain sur D et un sur l'empreinte E
-- **THEN** la ligne sur E est écrite, celle sur D ne l'est pas, la sortie d'erreur nomme D et la
-  quarantaine, et la commande sort avec le code 1 avant tout placement
+- **GIVEN** a child of `run` R started at 05:00, then a `quarantine` line on digest D
+  written without a `run` at 05:10
+- **WHEN** the child records at 05:20 a sound verdict on D and one on digest E
+- **THEN** the line on E is written, the one on D is not, the error output names D and the
+  quarantine, and the command exits with code 1 before any placement
 
-#### Scenario: Deux étapes du même run
+#### Scenario: Two steps of the same run
 
-- **GIVEN** une étape `record` du `run` R qui a écrit sur D
-- **WHEN** une étape suivante du même `run` écrit une ligne de placement sur D
-- **THEN** la ligne est écrite
+- **GIVEN** a `record` step of `run` R that wrote on D
+- **WHEN** a later step of the same `run` writes a placement line on D
+- **THEN** the line is written
 
-#### Scenario: Un placement constaté après une ligne qui l'emporte
+#### Scenario: A placement recorded after a line that wins
 
-- **GIVEN** un enfant du `run` R commencé à 05:00, une ligne `quarantine` sur D écrite sans `run`
-  à 05:10, et le placeur qui a déjà placé D
-- **WHEN** l'étape `record-applied` écrit à 05:20 la ligne de placement de D
-- **THEN** la ligne de placement est écrite, et aucune ligne n'est refusée pour elle
+- **GIVEN** a child of `run` R started at 05:00, a `quarantine` line on D written without a `run`
+  at 05:10, and the placer having already placed D
+- **WHEN** the `record-applied` step writes D's placement line at 05:20
+- **THEN** the placement line is written, and no line is refused for it
 
-#### Scenario: Une étape sans début
+#### Scenario: A step without a start
 
-- **GIVEN** une étape `record` lancée avec `--run R` et sans `--since`
-- **WHEN** elle doit écrire une ligne
-- **THEN** elle sort avec le code 1 sans rien écrire
+- **GIVEN** a `record` step run with `--run R` and without `--since`
+- **WHEN** it has to write a line
+- **THEN** it exits with code 1 without writing anything
 
-### Requirement: Sur S3, le bucket est versionné
+### Requirement: On S3, the bucket is versioned
 
-Avant sa première écriture sous un préfixe S3, une commande SHALL vérifier que le versionnement du
-bucket est activé, et MUST échouer avec `error:` et le code 1, sans rien écrire, s'il ne l'est pas
-ou si la vérification est refusée. `uske` ne réécrit aucun segment : une version de plus n'apparaît
-que si un autre que `uske` a écrasé ou supprimé un segment, et elle le rend visible.
+Before its first write under an S3 prefix, a command SHALL check that the bucket's
+versioning is enabled, and MUST fail with `error:` and code 1, writing nothing, if it is not
+or if the check is refused. `uske` rewrites no segment: an extra version appears
+only if something other than `uske` overwrote or deleted a segment, and it makes that visible.
 
-#### Scenario: Un bucket sans versionnement
+#### Scenario: A bucket without versioning
 
-- **GIVEN** un bucket dont le versionnement est suspendu
-- **WHEN** `uske screen --results s3://<ce bucket>/results` doit consigner un verdict
-- **THEN** la commande écrit `error:` en nommant le bucket et le versionnement, sort avec le
-  code 1, et n'écrit ni rapport ni ligne
+- **GIVEN** a bucket whose versioning is suspended
+- **WHEN** `uske screen --results s3://<that bucket>/results` has to record a verdict
+- **THEN** the command writes `error:` naming the bucket and versioning, exits with
+  code 1, and writes neither a report nor a line
 
-### Requirement: Les lignes écrites à la main entrent par le dépôt des politiques
+### Requirement: Lines written by hand come in through the policy repository
 
-`uske import --policies <dépôt> --results <support>` SHALL lire, pour chaque politique, les lignes
-du fichier `<politique>.journal.jsonl` placé à côté d'elle dans le dépôt, et les verser au journal
-de cette politique, en un seul segment. Chaque ligne importée SHALL recevoir comme `ts`
-l'heure de l'import, le `run` passé à `uske import`, et garder son horodatage d'origine dans `ts_origin`. Une ligne dont l'empreinte,
-l'état, la raison et le `ts_origin` sont déjà au journal MUST NOT être importée de nouveau.
-`uske import` MUST NOT lire ni écrire autre chose que ces fichiers et le journal ; elle ne connaît
-pas git, et lit le dépôt tel qu'il est extrait.
+`uske import --policies <repository> --results <storage>` SHALL read, for each policy, the lines
+of the `<policy>.journal.jsonl` file placed next to it in the repository, and pour them into the journal
+of that policy, as a single segment. Each imported line SHALL receive as its `ts`
+the time of the import, the `run` passed to `uske import`, and keep its original timestamp in `ts_origin`. A line whose digest,
+state, reason and `ts_origin` are already in the journal MUST NOT be imported again.
+`uske import` MUST NOT read or write anything but these files and the journal; it does not know
+git, and reads the repository as it is checked out.
 
-#### Scenario: Une clôture approuvée pendant un screening
+#### Scenario: A closure approved during a screening
 
-- **GIVEN** une ligne d'abandon sur D, au `ts` de 09:00, fusionnée dans le dépôt à 09:30, et une
-  ligne `quarantine` sur D écrite par un screening à 09:10
-- **WHEN** le screening suivant importe à 10:00
-- **THEN** la ligne d'abandon est au journal avec `ts` 10:00 et `ts_origin` 09:00, et c'est le
-  dernier état de D
+- **GIVEN** an abandonment line on D, with a `ts` of 09:00, merged into the repository at 09:30, and a
+  `quarantine` line on D written by a screening at 09:10
+- **WHEN** the next screening imports at 10:00
+- **THEN** the abandonment line is in the journal with `ts` 10:00 and `ts_origin` 09:00, and it is
+  D's last state
 
-#### Scenario: Importer deux fois
+#### Scenario: Importing twice
 
-- **GIVEN** un import déjà fait au même commit
-- **WHEN** `uske import` est relancée
-- **THEN** aucune ligne n'est ajoutée
+- **GIVEN** an import already done at the same commit
+- **WHEN** `uske import` is run again
+- **THEN** no line is added
