@@ -302,7 +302,6 @@ writing:
 
 ### Not yet decided
 
-- mise tasks as the task runner (local/SDR-0028-mise-as-task-runner)
 - Reading load (ontrack-engineering/ADR-0029-reading-load)
 - Pipeline optimization (ontrack-engineering/ADR-0030-pipeline-optimization)
 - Task runner (ontrack-engineering/ADR-0031-task-runner)
