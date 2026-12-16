@@ -15,7 +15,7 @@ lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64", "macos-x64"]
 argo = "4.1.4"
 # ADR-0015, secrets.guard: the pre-commit hook and `ontrack check`.
 gitleaks = "8.30.1"
-# ADR-0011, forge.audit: `make audit` and the CI audit job.
+# ADR-0011, forge.audit: `mise run audit` and the CI audit job.
 zizmor = "1.32.0"
 # ADR-0028, writing: the reading-time budgets, run by extra-vale.yml.
 vale = "3.29.0"
