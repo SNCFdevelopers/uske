@@ -1,4 +1,5 @@
-# Self-hosted Renovate, no third-party app.
+# Self-hosted Renovate, no third-party app. Only for the versions written in workflows,
+# which Dependabot cannot read (local ADR 0029); renovate.json5 enables nothing else.
 name: renovate
 
 on:
@@ -15,7 +16,7 @@ concurrency:
 
 env:
   # renovate: datasource=docker depName=ghcr.io/renovatebot/renovate
-  RENOVATE_VERSION: 44.131.3 # publiée le 2026-10-01, volontairement vieille de deux semaines
+  RENOVATE_VERSION: 44.131.3 # released 2026-10-01, two weeks old on purpose
 
 jobs:
   renovate:
