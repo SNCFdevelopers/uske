@@ -1,146 +1,146 @@
 # screening-fan-out Specification
 
 ## Purpose
-Ce que garantit le screening réparti dans le cluster : un Workflow enfant par politique, toutes
-jugées sur le même commit, le même epoch et le même `run` ; aucun volume partagé, le travail passant
-par artefacts ; une décision durable avant le placement qu'elle permet ; une fusion seule à écrire le
-journal, rejouable, qui laisse le dernier mot à un verdict écrit à la main ; et une panne qui reste
-dans sa politique et se voit.
+What the screening spread across the cluster guarantees: one child Workflow per policy, all
+judged on the same commit, the same epoch and the same `run`; no shared volume, the work going
+through artifacts; a decision made durable before the placement it allows; a merge that alone writes the
+journal, can be replayed, and leaves the last word to a verdict written by hand; and a failure that stays
+within its policy and shows.
 
 ## Requirements
 
-### Requirement: Une politique, un Workflow enfant
+### Requirement: One policy, one child Workflow
 
-Le Workflow d'un screening SHALL lister les politiques, puis créer, pour chacune, un Workflow
-enfant tiré du `WorkflowTemplate` `uske-policy`, qui porte les étapes d'une politique telles
-qu'avant ce change, chacune dans l'image de son outil, avec la répartition des jugements par
-empreinte. L'enfant SHALL porter le nom de sa politique dans un label et le parent comme
-propriétaire : supprimer le parent supprime ses enfants. Un enfant SHALL pouvoir être relancé seul,
-avec les paramètres que le parent lui a passés.
+A screening's Workflow SHALL list the policies, then create, for each one, a child
+Workflow from the `uske-policy` `WorkflowTemplate`, which holds the steps of a policy as
+before this change, each in its tool's image, with the judgments spread by
+digest. The child SHALL carry its policy's name in a label and the parent as
+owner: deleting the parent deletes its children. A child SHALL be able to be resubmitted alone,
+with the parameters the parent passed to it.
 
-#### Scenario: Trois politiques
+#### Scenario: Three policies
 
-- **GIVEN** un dépôt de trois politiques actives
-- **WHEN** un screening tourne
-- **THEN** trois Workflows enfants existent, chacun avec le label de sa politique et le parent pour
-  propriétaire
+- **GIVEN** a repository of three active policies
+- **WHEN** a screening runs
+- **THEN** three child Workflows exist, each with its policy's label and the parent as
+  owner
 
-#### Scenario: Rejouer une politique
+#### Scenario: Replaying a policy
 
-- **GIVEN** un enfant en échec
-- **WHEN** la responsable plateforme le resoumet avec les mêmes paramètres
-- **THEN** seule cette politique est rejouée, ses lignes rejoignent son journal, et le journal des
-  autres est inchangé
+- **GIVEN** a failed child
+- **WHEN** the platform owner resubmits it with the same parameters
+- **THEN** only that policy is replayed, its lines join its journal, and the journal of the
+  others is unchanged
 
-### Requirement: Un screening, un commit, un epoch, un nom
+### Requirement: One screening, one commit, one epoch, one name
 
-Le parent SHALL fixer, une fois par screening, le commit du dépôt des politiques, l'epoch des
-ordres de remédiation et l'identifiant `run` écrit sur les lignes du journal ; il SHALL passer ces
-trois valeurs à chaque enfant. Chaque enfant MUST extraire le dépôt à ce commit, pas à la tête de
-sa branche.
+The parent SHALL set, once per screening, the commit of the policy repository, the epoch of the
+remediation orders and the `run` identifier written on the journal lines; it SHALL pass these
+three values to each child. Each child MUST check the repository out at that commit, not at the head of
+its branch.
 
-#### Scenario: Le dépôt avance pendant le screening
+#### Scenario: The repository moves during the screening
 
-- **GIVEN** un screening dont le parent a fixé le commit C
-- **WHEN** un commit D est poussé avant que le dernier enfant extraie le dépôt
-- **THEN** cet enfant juge avec les politiques et les jeux de règles de C
+- **GIVEN** a screening whose parent set commit C
+- **WHEN** a commit D is pushed before the last child checks the repository out
+- **THEN** that child judges with the policies and playbooks of C
 
-#### Scenario: Les lignes d'un screening se reconnaissent
+#### Scenario: A screening's lines can be recognized
 
-- **GIVEN** un screening de deux politiques
-- **WHEN** leurs journaux sont lus
-- **THEN** toutes les lignes écrites par ce screening portent le même `run`, le nom du parent
+- **GIVEN** a screening of two policies
+- **WHEN** their journals are read
+- **THEN** all the lines written by that screening carry the same `run`, the parent's name
 
-### Requirement: Aucun volume partagé entre les pods d'un screening
+### Requirement: No shared volume between the pods of a screening
 
-Aucun pod d'un Workflow enfant MUST NOT monter un volume persistant ni un volume que monte un
-autre pod. Ce qui passe d'une étape de l'enfant à la suivante SHALL passer par les artefacts Argo,
-dans le dépôt d'artefacts que l'overlay déclare. Le parent ne SHALL monter que son volume de travail
-éphémère (`volumeClaimTemplates`), pour l'extraction du dépôt, la liste des politiques et l'import.
-Aucun template MUST NOT monter `uske-results` : le journal et les rapports SHALL vivre sous le
-préfixe S3 que l'overlay déclare.
+No pod of a child Workflow MUST mount a persistent volume or a volume that another
+pod mounts. What passes from one step of the child to the next SHALL go through Argo artifacts,
+in the artifact repository the overlay declares. The parent SHALL mount only its ephemeral working
+volume (`volumeClaimTemplates`), for the repository checkout, the list of policies and the import.
+No template MUST mount `uske-results`: the journal and the reports SHALL live under the
+S3 prefix the overlay declares.
 
-#### Scenario: Le rendu des manifestes
+#### Scenario: Rendering the manifests
 
-- **WHEN** `deploy/base` est rendu par kustomize
-- **THEN** aucun template ne monte `uske-results`, aucun template de `uske-policy` ne déclare de
-  volume persistant, et le seul volume persistant du parent est celui de son
+- **WHEN** `deploy/base` is rendered by kustomize
+- **THEN** no template mounts `uske-results`, no `uske-policy` template declares a
+  persistent volume, and the parent's only persistent volume is that of its
   `volumeClaimTemplates`
-- **AND** aucun template n'écrit le jeton du dépôt dans une URL
+- **AND** no template writes the repository token in a URL
 
-### Requirement: Deux plafonds, posés par l'overlay
+### Requirement: Two caps, set by the overlay
 
-Le nombre d'enfants actifs à la fois et le nombre de jugements à la fois dans un enfant SHALL être
-deux réglages distincts, posés par l'overlay. La base MUST les poser à 1 et à 1, et l'overlay
-`kind` aussi.
+The number of children active at once and the number of judgments at once in a child SHALL be
+two separate settings, set by the overlay. The base MUST set them to 1 and 1, and so MUST the
+`kind` overlay.
 
-#### Scenario: La base et le banc
+#### Scenario: The base and the bench
 
-- **WHEN** `deploy/base` et `deploy/kind` sont rendus par kustomize
-- **THEN** les deux plafonds valent 1
+- **WHEN** `deploy/base` and `deploy/kind` are rendered by kustomize
+- **THEN** both caps are 1
 
-### Requirement: Une panne reste dans sa politique, et se voit
+### Requirement: A failure stays within its policy, and shows
 
-L'échec d'un enfant MUST NOT empêcher le parent de créer ni d'attendre les autres enfants. Le parent
-SHALL finir en échec si au moins un enfant a fini en échec ou en erreur, et SHALL nommer ces
-politiques dans sa sortie. Un enfant SHALL garder la conduite d'aujourd'hui : un verdict non
-concluant est une issue métier, une application qui échoue laisse juger et promouvoir ce qui a été
-retenu, puis fait échouer l'enfant.
+A child's failure MUST NOT prevent the parent from creating or waiting for the other children. The parent
+SHALL end in failure if at least one child ended in failure or error, and SHALL name those
+policies in its output. A child SHALL keep today's behaviour: an inconclusive verdict
+is a business outcome, and a failed apply lets what was kept be judged and promoted,
+then makes the child fail.
 
-#### Scenario: Une politique sur trois échoue
+#### Scenario: One policy in three fails
 
-- **GIVEN** trois politiques, dont l'application de la deuxième échoue
-- **WHEN** le screening tourne
-- **THEN** la première et la troisième sont conduites jusqu'à leur placement, et leurs lignes sont
-  au journal
-- **AND** le parent finit en échec et sa sortie nomme la deuxième politique
+- **GIVEN** three policies, the apply of the second of which fails
+- **WHEN** the screening runs
+- **THEN** the first and the third are carried through to their placement, and their lines are
+  in the journal
+- **AND** the parent ends in failure and its output names the second policy
 
-### Requirement: Un enfant lit et écrit le journal de sa politique sous le préfixe S3
+### Requirement: A child reads and writes its policy's journal under the S3 prefix
 
-Chaque enfant SHALL lire et écrire le journal de sa seule politique sous le préfixe S3 que l'overlay
-déclare, par l'écriture en segments de `journal-storage`, et y copier les rapports qu'il cite.
-Ses étapes (`pending`, `record`, `approve`) SHALL lire ce journal tel qu'il est au moment de la
-lecture. Aucune archive de lignes n'est produite.
+Each child SHALL read and write the journal of its own policy only under the S3 prefix the overlay
+declares, through the segment writing of `journal-storage`, and copy there the reports it cites.
+Its steps (`pending`, `record`, `approve`) SHALL read that journal as it is at the time of
+reading. No archive of lines is produced.
 
-#### Scenario: Une décision de la première porte pèse sur l'approbation
+#### Scenario: A first-gate decision weighs on the approval
 
-- **GIVEN** une source due, jugée saine dans l'enfant
-- **WHEN** l'étape `approve` de l'enfant lit le journal de sa politique
-- **THEN** elle voit le verdict que `record` vient d'y écrire, et rend l'opération au placeur
+- **GIVEN** a due source, judged sound in the child
+- **WHEN** the child's `approve` step reads its policy's journal
+- **THEN** it sees the verdict `record` just wrote there, and hands the operation back to the placer
 
-### Requirement: Le parent importe les lignes écrites à la main avant de créer les enfants
+### Requirement: The parent imports the lines written by hand before creating the children
 
-La première étape du parent, après avoir fixé le commit, SHALL lancer `uske import` sur le dépôt
-extrait à ce commit. Un import qui échoue MUST faire échouer le parent avant qu'il crée un enfant :
-aucun enfant ne juge sans les clôtures approuvées.
+The parent's first step, after setting the commit, SHALL run `uske import` on the repository
+checked out at that commit. An import that fails MUST make the parent fail before it creates a child:
+no child judges without the approved closures.
 
-#### Scenario: Un import en échec
+#### Scenario: A failed import
 
-- **GIVEN** un stockage injoignable au moment de l'import
-- **WHEN** le `CronWorkflow` lance un screening
-- **THEN** le parent échoue avant de créer un enfant, et sa sortie nomme l'import
+- **GIVEN** a storage unreachable at the time of the import
+- **WHEN** the `CronWorkflow` starts a screening
+- **THEN** the parent fails before creating a child, and its output names the import
 
-### Requirement: Une décision est au journal avant le placement qu'elle permet
+### Requirement: A decision is in the journal before the placement it allows
 
-Le placeur MUST NOT recevoir `--apply-plan` ni `promote` avant que les lignes de verdict qui
-approuvent cette opération soient écrites au journal, sous le préfixe S3. Un stockage injoignable,
-ou une écriture refusée, MUST faire échouer l'enfant avant tout placement.
+The placer MUST NOT receive `--apply-plan` or `promote` before the verdict lines that
+approve that operation are written to the journal, under the S3 prefix. An unreachable storage,
+or a refused write, MUST make the child fail before any placement.
 
-#### Scenario: Le stockage refuse l'écriture
+#### Scenario: The storage refuses the write
 
-- **GIVEN** un enfant dont l'étape `record` ne peut pas écrire le journal de sa politique
-- **WHEN** l'enfant se poursuit
-- **THEN** l'étape `place` ne démarre pas, et l'enfant finit en échec
+- **GIVEN** a child whose `record` step cannot write its policy's journal
+- **WHEN** the child goes on
+- **THEN** the `place` step does not start, and the child ends in failure
 
-### Requirement: Un seul Workflow par politique à la fois
+### Requirement: One Workflow per policy at a time
 
-Deux Workflows MUST NOT travailler en même temps sur une même politique : le verrou par politique
-de l'enfant SHALL s'appliquer à travers tous les screenings du namespace, et le `CronWorkflow`
-SHALL interdire deux screenings simultanés. Ces verrous sont la seule garantie qu'un journal n'a
-qu'un écrivain : l'écriture en segments de `journal-storage` ne refuse pas un second écrivain.
+Two Workflows MUST NOT work at the same time on the same policy: the child's per-policy lock
+SHALL apply across all the screenings of the namespace, and the `CronWorkflow`
+SHALL forbid two simultaneous screenings. These locks are the only guarantee that a journal has
+only one writer: the segment writing of `journal-storage` does not refuse a second writer.
 
-#### Scenario: Une politique rejouée à la main pendant un screening
+#### Scenario: A policy replayed by hand during a screening
 
-- **GIVEN** un enfant de la politique P en cours dans un screening
-- **WHEN** la responsable plateforme resoumet un enfant de P
-- **THEN** le second attend la fin du premier avant sa première étape
+- **GIVEN** a child of policy P running in a screening
+- **WHEN** the platform owner resubmits a child of P
+- **THEN** the second waits for the first to end before its first step

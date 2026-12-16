@@ -113,7 +113,7 @@ class Manifests(unittest.TestCase):
         )
 
     def test_the_journal_is_imported_then_written_by_each_child(self) -> None:
-        """*Un import en échec*, *Le stockage refuse l'écriture*: no snapshot, no merge."""
+        """*A failed import*, *The storage refuses the write*: no snapshot, no merge."""
         parent = {
             t["name"]: t for t in self.base["uske-screening"]["spec"]["templates"]
         }

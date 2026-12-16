@@ -1,52 +1,52 @@
-# Proposition — les suites de la revue finale du workflow réutilisable
+# Proposal: the follow-ups of the reusable workflow's final review
 
-Suites du change `github-action` (archivé le 2026-10-17), relevées par sa revue finale. Objectifs
-qualité : **Contestability** (rang 2) pour les points 2 et 4, **Operability** (rang 3) pour les
-autres.
+Follow-ups of the `github-action` change (archived on 2026-10-17), raised by its final review. Quality
+goals: **Contestability** (rank 2) for points 2 and 4, **Operability** (rank 3) for the
+others.
 
 ## Why
 
-Le workflow `extra-screen.yml` est fusionné (trivoallan/uske#59) et éprouvé sur le banc en mode
-sans clé. La revue finale l'a jugé prêt, en laissant six points :
+The `extra-screen.yml` workflow is merged (trivoallan/uske#59) and proven on the bench in keyless
+mode. The final review judged it ready, leaving six points:
 
-1. Le mode clé (`cosign-key`, `cosign-password`) n'a jamais tourné de bout en bout (`RISK-11`).
-2. `RESULTS` vaut `$GITHUB_WORKSPACE/results` : un dépôt appelant qui suit un répertoire
-   `results/` fait échouer le clone de la branche du journal, avant tout screening.
-3. `actions/cache` ne sauve la base grype qu'en fin de job réussi : un screening qui échoue la
-   fait retélécharger au run suivant (environ 530 Mo).
-4. Au rejeu d'un job, `upload-artifact` (v4 et plus) refuse un nom d'archive déjà pris dans le
-   run. Le nom ne porte que la politique.
-5. `uv tool install git+…` n'honore pas `uv.lock` : les dépendances transitives d'`uske` ne sont
-   pas épinglées.
-6. `examples/github/playbooks/admission/playbook.yaml` n'est lu par rien : `uske` ne lit que les
-   fichiers à la racine du répertoire des playbooks.
+1. Key mode (`cosign-key`, `cosign-password`) never ran end to end (`RISK-11`).
+2. `RESULTS` is `$GITHUB_WORKSPACE/results`: a calling repository that tracks a
+   `results/` directory makes the clone of the journal branch fail, before any screening.
+3. `actions/cache` saves the grype database only at the end of a successful job: a failed screening
+   makes the next run download it again (about 530 MB).
+4. When a job is re-run, `upload-artifact` (v4 and later) refuses an archive name already taken in the
+   run. The name carries only the policy.
+5. `uv tool install git+…` does not honour `uv.lock`: `uske`'s transitive dependencies are not
+   pinned.
+6. `examples/github/playbooks/admission/playbook.yaml` is read by nothing: `uske` reads only the
+   files at the root of the playbooks directory.
 
 ## What Changes
 
-- **Banc en mode clé** : `extra-screen-example.yml` gagne une entrée `signer` (`keyless` par
-  défaut, ou `key`) ; en `key`, il passe les secrets `BENCH_COSIGN_KEY` et
-  `BENCH_COSIGN_PASSWORD`, une clé jetable. Un run `workflow_dispatch` en `key` éprouve `RISK-11`.
-- **Résultats hors de l'espace de travail** : `RESULTS` vaut `$RUNNER_TEMP/uske-results`. Seul
-  `--work` est monté dans les conteneurs ; `RESULTS` ne l'était pas et ne l'est toujours pas.
-- **Cache grype sauvé tôt** : `actions/cache/restore`, puis `actions/cache/save` juste après le
-  remplissage, sur un manque de cache seulement. La base est sauvée avant le screening, donc même
-  si le job échoue ensuite.
-- **Archive au rejeu** : vérifié par une sonde sur la PR (2026-10-17). Rejouer un job ne heurte
-  aucun nom, mais **supprime l'archive de la tentative précédente**, quel que soit son nom : un
-  suffixe `run_attempt` ne la garde pas. Le nom ne change donc pas. La perte des rapports cités par
-  la tentative rejouée est consignée (`RISK-13`), et le guide dit de lancer un nouveau run plutôt
-  que de rejouer un job qui a jugé. Garder les rapports hors de l'archive du run est une suite.
-- **Dépendances d'`uske`** : accepté et consigné. `uske` n'a qu'une dépendance, `pyyaml>=6.0.2`,
-  sans dépendance propre ; l'épingler demanderait de reconstruire `uv.lock` côté appelant pour un
-  seul paquet.
-- **Exemple** : `examples/github/playbooks/admission/` est retiré ; un test vérifie que le
-  répertoire n'a que des fichiers de piste.
+- **Bench in key mode**: `extra-screen-example.yml` gains a `signer` input (`keyless` by
+  default, or `key`); in `key`, it passes the `BENCH_COSIGN_KEY` and
+  `BENCH_COSIGN_PASSWORD` secrets, a throwaway key. A `workflow_dispatch` run in `key` proves `RISK-11`.
+- **Results outside the workspace**: `RESULTS` is `$RUNNER_TEMP/uske-results`. Only
+  `--work` is mounted in the containers; `RESULTS` was not and still is not.
+- **Grype cache saved early**: `actions/cache/restore`, then `actions/cache/save` right after
+  filling it, on a cache miss only. The database is saved before the screening, so even
+  if the job fails afterwards.
+- **Archive on re-run**: checked by a probe on the PR (2026-10-17). Re-running a job collides with
+  no name, but **deletes the previous attempt's archive**, whatever its name: a
+  `run_attempt` suffix does not keep it. So the name does not change. The loss of the reports cited by
+  the re-run attempt is recorded (`RISK-13`), and the guide says to start a new run rather
+  than re-run a job that judged. Keeping the reports outside the run's archive is a follow-up.
+- **`uske`'s dependencies**: accepted and recorded. `uske` has one dependency, `pyyaml>=6.0.2`,
+  with no dependency of its own; pinning it would require rebuilding `uv.lock` on the caller's side for a
+  single package.
+- **Example**: `examples/github/playbooks/admission/` is removed; a test checks that the
+  directory holds only track files.
 
 ## Impact
 
 - `.github/workflows/extra-screen.yml`, `.github/workflows/extra-screen-example.yml`,
   `tests/test_screen_workflow.py`, `examples/github/playbooks/`.
-- Docs : `docs/how-to/screen-from-github.md`, `docs/reference/screen-workflow.md`,
-  `docs/architecture/arc42.md` (sections 7 et 11).
-- Interface publique : rien ne change, ni entrée ni nom d'archive.
-- Secrets du dépôt `uske` : deux secrets de banc, créés avec l'accord de Tristan.
+- Docs: `docs/how-to/screen-from-github.md`, `docs/reference/screen-workflow.md`,
+  `docs/architecture/arc42.md` (sections 7 and 11).
+- Public interface: nothing changes, neither input nor archive name.
+- `uske` repository secrets: two bench secrets, created with Tristan's agreement.

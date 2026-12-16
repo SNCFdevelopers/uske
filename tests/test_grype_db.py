@@ -36,7 +36,7 @@ class GrypeDb(unittest.TestCase):
         cls.script = "\n".join(cls.template["container"]["args"])
 
     def test_the_cron_runs_the_refresh_every_six_hours_one_at_a_time(self) -> None:
-        """*Le rafraîchissement planifié distribue une nouvelle base*."""
+        """*The scheduled refresh distributes a new database*."""
         cron = self.by_kind["CronWorkflow"]
         self.assertEqual(cron["metadata"]["name"], "grype-db")
         self.assertEqual(cron["spec"]["concurrencyPolicy"], "Forbid")
@@ -53,7 +53,7 @@ class GrypeDb(unittest.TestCase):
         self.assertEqual(self.template["container"]["command"], ["sh", "-c"])
 
     def test_the_pointer_in_is_optional_and_the_outputs_stay_in_place(self) -> None:
-        """*Aucune base nouvelle n'est publiée*: nothing uploaded, the keys do not move."""
+        """*No new database is published*: nothing uploaded, the keys do not move."""
         (pointer,) = self.template["inputs"]["artifacts"]
         self.assertEqual(pointer["path"], "/tmp/in/current.json")
         self.assertTrue(pointer["optional"])
@@ -78,7 +78,7 @@ class GrypeDb(unittest.TestCase):
     def test_the_archive_is_packed_in_staging_and_renamed_before_the_pointer(
         self,
     ) -> None:
-        """*Un téléchargement interrompu*: nothing is ever written under `out/` half-done."""
+        """*An interrupted download*: nothing is ever written under `out/` half-done."""
         for line in self.script.splitlines():
             if "tarfile.open(" in line:
                 self.assertNotIn("/out", line)
@@ -216,7 +216,7 @@ class Script(unittest.TestCase):
 
     @needs_zstd
     def test_a_new_database_is_published(self) -> None:
-        """*Le rafraîchissement planifié distribue une nouvelle base*."""
+        """*The scheduled refresh distributes a new database*."""
         proc, work, _ = self.run_script(pointer=json.dumps(OLD))
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertPublished(work)
@@ -228,14 +228,14 @@ class Script(unittest.TestCase):
         self.assertPublished(work)
 
     def test_no_newer_database_publishes_nothing(self) -> None:
-        """*Aucune base nouvelle n'est publiée*: success, no output, no download."""
+        """*No new database is published*: success, no output, no download."""
         proc, work, calls = self.run_script(pointer=json.dumps(NEW))
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(list((work / "out").iterdir()), [])
         self.assertNotIn("update", calls)
 
     def test_a_failed_download_publishes_nothing(self) -> None:
-        """*Un téléchargement interrompu*."""
+        """*An interrupted download*."""
         proc, work, _ = self.run_script(pointer=json.dumps(OLD), FAKE_UPDATE_FAIL="1")
         self.assertNotEqual(proc.returncode, 0)
         self.assertEqual(list((work / "out").iterdir()), [])
@@ -293,7 +293,7 @@ class RegisAnalyze(unittest.TestCase):
     script = container["args"][0]
 
     def test_the_database_comes_in_as_an_optional_artifact(self) -> None:
-        """*Aucune base distribuée*: the step starts without it."""
+        """*No distributed database*: the step starts without it."""
         (db,) = [
             a
             for a in self.template["inputs"]["artifacts"]
@@ -306,7 +306,7 @@ class RegisAnalyze(unittest.TestCase):
         self.assertEqual(db["s3"], {"key": ARCHIVE})
 
     def test_no_download_and_a_database_at_most_two_days_old(self) -> None:
-        """*Une évaluation ne télécharge pas de base*."""
+        """*An evaluation does not download a database*."""
         env = {e["name"]: e["value"] for e in self.container["env"]}
         self.assertEqual(
             env,
@@ -405,7 +405,7 @@ class RegisAnalyze(unittest.TestCase):
         self.assertIn("regis analyze", (root / "calls").read_text().replace("'", ""))
 
     def test_without_an_archive_regis_still_runs(self) -> None:
-        """*Aucune base distribuée*: regis reports the missing database itself."""
+        """*No distributed database*: regis reports the missing database itself."""
         proc, root = self.run_step(None)
         self.assertRegisRan(proc, root)
         self.assertFalse((root / "grype" / "db").exists())
@@ -429,7 +429,7 @@ class RegisAnalyze(unittest.TestCase):
 
     @needs_zstd
     def test_a_valid_archive_is_unpacked_then_deleted_before_regis(self) -> None:
-        """*Deux évaluations entre deux rafraîchissements jugent avec la même base*."""
+        """*Two evaluations between two refreshes judge with the same database*."""
         proc, root = self.run_step(self.pack())
         self.assertRegisRan(proc, root)
         self.assertTrue((root / "grype" / "db" / "6" / "vulnerability.db").exists())

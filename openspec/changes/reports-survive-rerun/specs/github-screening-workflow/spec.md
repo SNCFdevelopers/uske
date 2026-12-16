@@ -1,114 +1,114 @@
 ## RENAMED Requirements
 
-- FROM: `### Requirement: Les rapports partent en archive attachée au run`
-- TO: `### Requirement: Les rapports cités sont commités avec la ligne qui les cite`
+- FROM: `### Requirement: The reports go into an archive attached to the run`
+- TO: `### Requirement: The cited reports are committed with the line that cites them`
 
 ## MODIFIED Requirements
 
-### Requirement: Le journal vit sur une branche dédiée du dépôt appelant
+### Requirement: The journal lives on a dedicated branch of the calling repository
 
-Le workflow SHALL lire et écrire le journal sur la branche `journal-branch` du dépôt appelant,
-extraite comme répertoire de résultats d'`uske` avant le screening, hors de l'espace de travail du
-dépôt appelant. Si la branche est absente, le workflow SHALL la faire naître orpheline, par un
-commit vide. Le workflow MUST NOT écrire sur aucune autre branche.
+The workflow SHALL read and write the journal on the `journal-branch` branch of the calling repository,
+checked out as `uske`'s results directory before the screening, outside the calling
+repository's workspace. If the branch is missing, the workflow SHALL create it as an orphan, with an
+empty commit. The workflow MUST NOT write to any other branch.
 
-#### Scenario: Premier run
+#### Scenario: First run
 
-- **GIVEN** un dépôt sans branche `uske-journal`
-- **WHEN** le workflow crible une politique dont une empreinte est due
-- **THEN** la branche `uske-journal` existe, sans ancêtre commun avec la branche par défaut
-- **AND** elle porte le journal de la politique et les rapports que citent ses lignes
+- **GIVEN** a repository without an `uske-journal` branch
+- **WHEN** the workflow screens a policy one of whose digests is due
+- **THEN** the `uske-journal` branch exists, with no common ancestor with the default branch
+- **AND** it carries the policy's journal and the reports its lines cite
 
-#### Scenario: Deux premiers runs simultanés
+#### Scenario: Two simultaneous first runs
 
-- **GIVEN** un dépôt sans branche `uske-journal`, et deux runs qui la font naître en même temps
-- **WHEN** le push de naissance du second est refusé parce que la branche existe désormais
-- **THEN** le second jette sa racine locale, clone la branche du premier, et poursuit son screening
-- **AND** si la branche n'existe toujours pas, il échoue avant de rien placer
+- **GIVEN** a repository without an `uske-journal` branch, and two runs that create it at the same time
+- **WHEN** the second one's creation push is refused because the branch now exists
+- **THEN** the second throws away its local root, clones the first one's branch, and goes on with its screening
+- **AND** if the branch still does not exist, it fails before placing anything
 
-#### Scenario: Une empreinte déjà décidée
+#### Scenario: A digest already decided
 
-- **GIVEN** une branche `uske-journal` dont le journal porte déjà une décision pour une empreinte
-- **WHEN** le workflow crible la même politique, et que le plan porte la même empreinte
-- **THEN** le juge n'est pas appelé pour cette empreinte
+- **GIVEN** an `uske-journal` branch whose journal already carries a decision for a digest
+- **WHEN** the workflow screens the same policy, and the plan carries the same digest
+- **THEN** the judge is not called for that digest
 
-#### Scenario: La branche par défaut reste intacte
+#### Scenario: The default branch stays intact
 
-- **GIVEN** un dépôt dont `main` est protégée
-- **WHEN** le workflow crible une politique
-- **THEN** `main` ne reçoit aucun commit, et le run réussit
+- **GIVEN** a repository whose `main` is protected
+- **WHEN** the workflow screens a policy
+- **THEN** `main` receives no commit, and the run succeeds
 
-#### Scenario: Un dépôt appelant qui suit `results/`
+#### Scenario: A calling repository that tracks `results/`
 
-- **GIVEN** un dépôt appelant qui suit un répertoire `results/` sur sa branche par défaut
-- **WHEN** le workflow crible une politique
-- **THEN** la branche du journal est extraite sans heurter ce répertoire, et le screening a lieu
+- **GIVEN** a calling repository that tracks a `results/` directory on its default branch
+- **WHEN** the workflow screens a policy
+- **THEN** the journal branch is checked out without colliding with that directory, and the screening takes place
 
-### Requirement: Le journal est poussé avant le placement qui suit, et encore à la fin
+### Requirement: The journal is pushed before the next placement, and again at the end
 
-Après chaque écriture au journal, le workflow SHALL commiter le journal de la politique et les
-rapports de la politique, puis les pousser sur `journal-branch`. Si le push est refusé, il SHALL
-rejouer sur rebase, trois fois au plus. Un échec au-delà MUST arrêter la politique, sans rien
-placer de plus, et faire échouer le job. À la fin du job, que le screening ait réussi ou non, le
-workflow SHALL commiter et pousser de nouveau le journal et les rapports de la politique, et MUST
-faire échouer le job si ce dernier push échoue.
+After each journal write, the workflow SHALL commit the policy's journal and the
+policy's reports, then push them to `journal-branch`. If the push is refused, it SHALL
+retry on a rebase, three times at most. A failure beyond that MUST stop the policy, placing
+nothing more, and make the job fail. At the end of the job, whether the screening succeeded or not, the
+workflow SHALL commit and push the policy's journal and reports again, and MUST
+make the job fail if this last push fails.
 
-#### Scenario: Un push concurrent
+#### Scenario: A concurrent push
 
-- **GIVEN** un autre run qui a poussé le journal d'une autre politique entre deux écritures
-- **WHEN** le workflow pousse son journal
-- **THEN** le push réussit après un rebase, et les deux journaux sont sur la branche
+- **GIVEN** another run that pushed another policy's journal between two writes
+- **WHEN** the workflow pushes its journal
+- **THEN** the push succeeds after a rebase, and both journals are on the branch
 
-#### Scenario: Le push échoue avant un placement
+#### Scenario: The push fails before a placement
 
-- **GIVEN** une branche `journal-branch` sur laquelle le jeton ne peut pas pousser
-- **WHEN** le screening écrit sa première ligne de verdict
-- **THEN** le job échoue, et le placeur n'a reçu aucun `--apply-plan`
+- **GIVEN** a `journal-branch` branch the token cannot push to
+- **WHEN** the screening writes its first verdict line
+- **THEN** the job fails, and the placer received no `--apply-plan`
 
-#### Scenario: Le push échoue après un placement
+#### Scenario: The push fails after a placement
 
-- **GIVEN** un placement fait, et un push de la ligne `placed` refusé par le crochet
-- **WHEN** le job se termine
-- **THEN** l'étape finale repousse le journal, et la ligne `placed` est sur la branche
-- **AND** si ce dernier push échoue aussi, le job échoue
+- **GIVEN** a placement done, and a push of the `placed` line refused by the hook
+- **WHEN** the job ends
+- **THEN** the final step pushes the journal again, and the `placed` line is on the branch
+- **AND** if that last push fails too, the job fails
 
-### Requirement: Les rapports cités sont commités avec la ligne qui les cite
+### Requirement: The cited reports are committed with the line that cites them
 
-Le workflow SHALL commiter les rapports qu'`uske` a gardés pour la politique sous
-`reports/<metadata.name>/`, sur `journal-branch`, dans le commit qui porte la première ligne qui
-les cite, au chemin exact qu'elle cite. Il MUST NOT commiter les rapports d'une autre politique.
-Il SHALL aussi publier ceux que le run a écrits, et eux seuls, sous la forme d'une archive
-attachée au run, nommée d'après le `metadata.name` de la politique, même quand le job échoue, avec la rétention de l'entrée
-`report-retention-days`.
+The workflow SHALL commit the reports that `uske` kept for the policy under
+`reports/<metadata.name>/`, on `journal-branch`, in the commit that carries the first line that
+cites them, at the exact path it cites. It MUST NOT commit another policy's reports.
+It SHALL also publish those the run wrote, and only those, as an archive
+attached to the run, named after the policy's `metadata.name`, even when the job fails, with the retention of the
+`report-retention-days` input.
 
-#### Scenario: Un refus
+#### Scenario: A refusal
 
-- **GIVEN** une politique dont une empreinte est refusée
-- **WHEN** le run se termine
-- **THEN** la branche `journal-branch` porte le rapport que cite la ligne de refus, au chemin exact
-  qu'elle cite, `sha256:` compris, dans le commit qui porte cette ligne
-- **AND** l'archive du run le contient au même chemin
+- **GIVEN** a policy one of whose digests is refused
+- **WHEN** the run ends
+- **THEN** the `journal-branch` branch carries the report cited by the refusal line, at the exact path
+  it cites, `sha256:` included, in the commit that carries that line
+- **AND** the run's archive contains it at the same path
 
-#### Scenario: Un job rejoué
+#### Scenario: A re-run job
 
-- **GIVEN** une première tentative qui a poussé une ligne de refus et son rapport
-- **WHEN** le job est rejoué, et que GitHub supprime l'archive de la première tentative
-- **THEN** le rapport que cite la ligne reste sur la branche
+- **GIVEN** a first attempt that pushed a refusal line and its report
+- **WHEN** the job is re-run, and GitHub deletes the first attempt's archive
+- **THEN** the report cited by the line stays on the branch
 
-#### Scenario: L'archive ne reprend pas la branche
+#### Scenario: The archive does not copy the branch
 
-- **GIVEN** une branche `journal-branch` qui porte déjà les rapports d'un run précédent
-- **WHEN** le run juge une empreinte nouvelle
-- **THEN** l'archive du run ne contient que le rapport de cette empreinte
+- **GIVEN** a `journal-branch` branch that already carries the reports of a previous run
+- **WHEN** the run judges a new digest
+- **THEN** the run's archive contains only that digest's report
 
-#### Scenario: Une branche née avant ce change
+#### Scenario: A branch created before this change
 
-- **GIVEN** une branche `journal-branch` dont le `.gitignore` écarte `reports/`
-- **WHEN** le workflow pousse une ligne qui cite un rapport
-- **THEN** le rapport est commité quand même
+- **GIVEN** a `journal-branch` branch whose `.gitignore` excludes `reports/`
+- **WHEN** the workflow pushes a line that cites a report
+- **THEN** the report is committed all the same
 
-#### Scenario: Une panne après un jugement
+#### Scenario: A failure after a judgment
 
-- **GIVEN** un juge qui a rendu son rapport, puis un placeur qui échoue
-- **WHEN** le job échoue
-- **THEN** l'étape finale commite et pousse le rapport, et l'archive est publiée quand même
+- **GIVEN** a judge that returned its report, then a placer that fails
+- **WHEN** the job fails
+- **THEN** the final step commits and pushes the report, and the archive is published all the same

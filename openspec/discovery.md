@@ -1,234 +1,235 @@
-# Discovery : uske
+# Discovery: uske
 
 > Status: complete
 > Created: 2026-09-20 · Last revised: 2026-09-20
 
-> Plan de version produit par la skill discovery. Reprendre ou réviser en relançant la skill.
-> Pour construire : lancer `/opsx:propose` et lui demander la prochaine story non cochée ci-dessous.
-> Une story = un change OpenSpec (proposition ≈ 200 mots). Une à la fois.
+> Release plan produced by the discovery skill. Resume or revise it by running the skill again.
+> To build: run `/opsx:propose` and ask it for the next unchecked story below.
+> One story = one OpenSpec change (proposal ≈ 200 words). One at a time.
 
 ## Sources
 
-- 2026-09-20 — Pas de PRD. Entrées : le `README.md` du dépôt, la lecture du code (`uske/`,
-  `deploy/`), et trois passes de questions conduites dans le change `onboarding`
-  (office-hours, puis discovery). Réponses reçues le 2026-09-20.
+- 2026-09-20: No PRD. Inputs: the repository's `README.md`, a reading of the code (`uske/`,
+  `deploy/`), and three rounds of questions conducted in the `onboarding` change
+  (office-hours, then discovery). Answers received on 2026-09-20.
 
-## Périmètre
+## Scope
 
-`uske` joue ensemble un outil qui juge une image et un outil qui la place : sur planification,
-pour chaque politique active, il conduit un **screening** et consigne chaque décision. Il ne juge
-rien et ne place rien.
+`uske` plays a tool that judges an image and a tool that places it together: on a schedule,
+for each active policy, it conducts a **screening** and records each decision. It judges
+nothing and places nothing.
 
-**Hors périmètre** : devenir une colle générique pour d'autres juges ou d'autres placeurs ;
-toute interface graphique.
+**Out of scope**: becoming generic glue for other judges or other placers;
+any graphical interface.
 
-**Prémisses tenues**
+**Premises held**
 
-- `uske` reste une colle non générique : il connaît ses deux voisins par leur ligne de commande.
-- Le premier utilisateur réel est l'auteur, sur un seul registre.
+- `uske` stays non-generic glue: it knows its two neighbours by their command line.
+- The first real user is the author, on a single registry.
 
-**Prémisse rejetée** — « le mal est d'abord l'impossibilité de contester une décision après
-coup ». Réponse reçue : le mal est d'abord **l'absence d'automatisation** ; aujourd'hui des
-scripts et des chaînes d'intégration maison, écrits par équipe, mêlent jugement et placement.
-La contestabilité vient ensuite.
+**Premise rejected**: "the harm is first that a decision cannot be disputed after
+the fact". Answer received: the harm is first **the lack of automation**; today home-made
+scripts and integration pipelines, written by each team, mix judging and placing.
+Disputability comes next.
 
-## Objectifs qualité
+## Quality goals
 
-Ordonnés : en cas de conflit, le rang le plus haut l'emporte.
+Ordered: in a conflict, the higher rank wins.
 
-1. **Sûreté** — dans le doute, ne rien placer. Un verdict absent, illisible ou non concluant
-   vaut refus de placement. *Renonce à* la fraîcheur : une image saine peut attendre un
-   screening de plus.
-2. **Contestabilité** — toute décision est consignée, jamais réécrite, et se retrouve des
-   semaines plus tard avec la règle et la raison. *Renonce à* la compacité du journal et à
-   toute correction en place d'une ligne fausse : on ajoute, on ne rature pas.
-3. **Opérabilité** — un screening qui échoue se diagnostique et se rejoue sans dégât, par une
-   seule personne. *Renonce à* la vitesse d'exécution : les étapes restent séparées, lisibles
-   et rejouables plutôt que fondues.
-4. **Minceur** — `uske` ne juge ni ne place, et ne grossit pas. *Renonce à* la commodité d'un
-   outil qui ferait tout. Dernière du rang : quand la sûreté exige que `uske` vérifie
-   lui-même quelque chose, il grossit.
+1. **Safety**: when in doubt, place nothing. A missing, unreadable or inconclusive verdict
+   counts as a refusal to place. *Gives up* freshness: a sound image can wait one more
+   screening.
+2. **Disputability**: every decision is recorded, never rewritten, and can be found weeks
+   later with its rule and reason. *Gives up* a compact journal and any in-place
+   correction of a wrong line: we append, we do not cross out.
+3. **Operability**: a failed screening can be diagnosed and replayed without damage, by a
+   single person. *Gives up* execution speed: the steps stay separate, readable
+   and replayable rather than merged.
+4. **Thinness**: `uske` neither judges nor places, and does not grow. *Gives up* the convenience of a
+   tool that would do everything. Last in rank: when safety requires `uske` to check
+   something itself, it grows.
 
 ## Personas
 
-### Responsable plateforme (principale)
+### Platform owner (primary)
 
-- **Who** : tient le registre d'images ; c'est elle qu'on appelle quand une image manque ou
-  qu'une image douteuse est passée.
-- **Goal** : que les images entrent seules, selon des règles déclarées, sans qu'elle y passe
-  ses journées.
-- **Pain today** : des scripts maison par équipe, où jugement et placement sont mêlés ; rien
-  n'est planifié de façon uniforme, rien n'est contestable après coup.
-- **Success looks like** : un screening tourne sur planification sans elle ; rien de douteux
-  n'entre ; un refus vieux de trois semaines se retrouve et s'explique en une minute.
+- **Who**: runs the image registry; they are the one called when an image is missing or
+  a doubtful image got through.
+- **Goal**: images come in on their own, under declared rules, without them spending
+  their days on it.
+- **Pain today**: home-made scripts per team, where judging and placing are mixed; nothing
+  is scheduled uniformly, nothing can be disputed after the fact.
+- **Success looks like**: a screening runs on a schedule without them; nothing doubtful
+  comes in; a three-week-old refusal is found and explained in a minute.
 
-### Équipe applicative (secondaire)
+### Application team (secondary)
 
-- **Who** : attend une image dans le registre pour livrer.
-- **Goal** : savoir pourquoi son image n'est pas arrivée, et quoi faire.
-- **Pain today** : un refus est un silence ; il faut trouver la bonne personne pour l'expliquer.
-- **Success looks like** : la raison du refus et la règle appliquée lui sont communiquées sans
-  archéologie.
+- **Who**: waits for an image in the registry to deliver.
+- **Goal**: know why its image did not arrive, and what to do.
+- **Pain today**: a refusal is silence; the right person has to be found to explain it.
+- **Success looks like**: the reason for the refusal and the rule applied reach it without
+  archaeology.
 
-### Auditeur sécurité / conformité (secondaire)
+### Security / compliance auditor (secondary)
 
-- **Who** : doit prouver ce qui a été admis, refusé, et selon quelle règle.
-- **Goal** : lire un journal qui fait foi.
-- **Pain today** : aucune trace uniforme ; la preuve se reconstitue à la main.
-- **Success looks like** : pour une image et une date, le journal donne la décision, le jeu de
-  règles et la raison, et il est établi qu'aucune ligne n'a été réécrite.
+- **Who**: must prove what was admitted, refused, and under which rule.
+- **Goal**: read a journal that is authoritative.
+- **Pain today**: no uniform trace; the evidence is rebuilt by hand.
+- **Success looks like**: for an image and a date, the journal gives the decision, the
+  ruleset and the reason, and it is established that no line was rewritten.
 
 ## Journey Map
 
-Parcours de la responsable plateforme :
+The platform owner's journey:
 
 ```
- Déclarer ─► Planifier ─► Juger ─► Placer ─► Mettre à ─► Enregistrer ─► Retrouver ─► Mesurer le
- politique   screening    le dû    l'admis   l'écart     la décision    un refus     contournement
+ Declare ──► Schedule ──► Judge ──► Place ───► Set aside ──► Record ────► Find a ───► Measure
+ policy      screening    what's    what's     what's        the          refusal     bypass
+                          due       admitted   refused       decision
     │           │           │         │          │            │             │             │
  supported   partial    supported  partial      gap       supported        gap        supported
 ```
 
-1. **Déclarer une politique** — les politiques vivent dans un dépôt à part, extrait à chaque
-   screening (`uske/policies.py`, `uske list`) — supported
-2. **Planifier le screening** — les manifestes existent (`deploy/base/`), rien n'est déployé
-   ailleurs que dans le banc local (`deploy/kind/`) — partial
-3. **Juger ce qui est dû** — `prepare`, `pending`, `resolve`, `classify` (`uske/gate.py`,
-   `uske/outcomes.py`, `uske/playbooks.py`) — supported
-4. **Placer ce qui est admis** — `approve` retire du plan les opérations refusées ; deux issues
-   sur quatre agissent : `direct-placement`, et `transformation-required` quand le placeur
-   reconstruit, sa sortie étant jugée dans un transit avant d'être promue (`uske/gate.py`) —
-   supported sur le banc, pas encore déployé
-5. **Mettre à l'écart ce qui est refusé** — l'issue `quarantine` est consignée et ne fait rien
-   — gap
-6. **Enregistrer la décision** — une ligne par décision, ajoutée, jamais réécrite
-   (`uske/results.py`, `uske record`) — supported
-7. **Retrouver et expliquer un refus** — aucune sous-commande ne lit le journal pour un
-   humain ; il faut ouvrir le fichier — gap
-8. **Mesurer le contournement** — `census` (`uske/census.py`) — supported
+1. **Declare a policy**: policies live in a separate repository, checked out at each
+   screening (`uske/policies.py`, `uske list`): supported
+2. **Schedule the screening**: the manifests exist (`deploy/base/`), nothing is deployed
+   anywhere but the local bench (`deploy/kind/`): partial
+3. **Judge what is due**: `prepare`, `pending`, `resolve`, `classify` (`uske/gate.py`,
+   `uske/outcomes.py`, `uske/playbooks.py`): supported
+4. **Place what is admitted**: `approve` removes the refused operations from the plan; two outcomes
+   out of four act: `direct-placement`, and `transformation-required` when the placer
+   rebuilds, its output being judged in a transit before it is promoted (`uske/gate.py`):
+   supported on the bench, not yet deployed
+5. **Set aside what is refused**: the `quarantine` outcome is recorded and does nothing:
+   gap
+6. **Record the decision**: one line per decision, appended, never rewritten
+   (`uske/results.py`, `uske record`): supported
+7. **Find and explain a refusal**: no subcommand reads the journal for a
+   human; the file has to be opened: gap
+8. **Measure the bypass**: `census` (`uske/census.py`): supported
 
 ## MoSCoW
 
 ### Must
 
-- Un screening planifié qui tourne pour de vrai — c'est l'automatisation qui manque d'abord à
-  la responsable plateforme (étape 2).
-- Retrouver et expliquer un refus — sans cela ni l'équipe applicative ni l'auditeur n'ont
-  rien (étape 7).
-- L'issue quarantaine agit — un refus qui ne met rien à l'écart n'est pas un refus ; la sûreté
-  est l'objectif de rang 1 (étape 5).
+- A scheduled screening that runs for real: automation is what the platform owner lacks
+  first (step 2).
+- Find and explain a refusal: without it neither the application team nor the auditor has
+  anything (step 7).
+- The quarantine outcome acts: a refusal that sets nothing aside is not a refusal; safety
+  is the rank 1 goal (step 5).
 
 ### Should
 
-- L'issue « transformation requise » agit — étape 4, deuxième des trois issues muettes.
-- L'issue « non concluante » agit — rejouer plutôt que laisser en suspens ; sert l'opérabilité.
+- The "transformation required" outcome acts: step 4, the second of the three silent outcomes.
+- The "inconclusive" outcome acts: replay rather than leave pending; serves operability.
 
 ### Could
 
-- Recensement planifié, avec son relevé consigné — l'auditeur le lira, mais `census` se lance
-  déjà à la main.
-- Circuit de contestation — l'équipe applicative conteste, une personne tranche, la décision
-  s'ajoute au journal.
+- A scheduled census, with its recorded summary: the auditor will read it, but `census` can already
+  be run by hand.
+- A dispute circuit: the application team disputes, a person decides, the decision
+  is appended to the journal.
 
 ### Won't (this release)
 
-- Colle générique pour d'autres juges ou placeurs — prémisse tenue : `uske` connaît ses voisins.
-- Interface graphique — le journal et la ligne de commande suffisent à trois personas qui
-  lisent du texte.
+- Generic glue for other judges or placers: premise held, `uske` knows its neighbours.
+- Graphical interface: the journal and the command line are enough for three personas who
+  read text.
 
 ## Stories
 
-Liste ordonnée. Une story = un change OpenSpec (proposition ≈ 200 mots).
-Chaque story est une tranche verticale fine — de bout en bout et démontrable.
+Ordered list. One story = one OpenSpec change (proposal ≈ 200 words).
+Each story is a thin vertical slice: end to end and demonstrable.
 
-- [ ] 1. `premier-screening-deploye` — un screening tourne sur planification, hors du banc local
-  - **Persona served** : responsable plateforme
-  - **Journey segment** : 2 (planifier), traversant 3, 4, 6
-  - **MoSCoW** : Must
-  - **Why this story / why now** : squelette marchant ; le mal premier est l'absence
-    d'automatisation, et rien n'est déployé nulle part.
-  - **Depends on** : nothing
-  - **Scope** : in — une surcouche de déploiement pour une cible réelle ; une politique, un
-    registre ; placement direct seul ; la ligne de résultat écrite et relue après le premier
-    passage. out — les trois autres issues ; plusieurs registres.
-  - **Relevant code** : `deploy/base/`, `deploy/kind/` (modèle de surcouche), `uske/cli.py`,
+- [ ] 1. `premier-screening-deploye`: a screening runs on a schedule, outside the local bench
+  - **Persona served**: platform owner
+  - **Journey segment**: 2 (schedule), crossing 3, 4, 6
+  - **MoSCoW**: Must
+  - **Why this story / why now**: walking skeleton; the first harm is the lack of
+    automation, and nothing is deployed anywhere.
+  - **Depends on**: nothing
+  - **Scope**: in: a deployment overlay for a real target; one policy, one
+    registry; direct placement only; the result line written and read back after the first
+    run. out: the three other outcomes; several registries.
+  - **Relevant code**: `deploy/base/`, `deploy/kind/` (overlay model), `uske/cli.py`,
     `Dockerfile`
-  - **Added** : 2026-09-20
-  - **Change** : _not yet proposed_
+  - **Added**: 2026-09-20
+  - **Change**: _not yet proposed_
 
-- [ ] 2. `retrouver-un-refus` — pour une image, lire ses décisions, leur règle et leur raison
-  - **Persona served** : équipe applicative, auditeur
-  - **Journey segment** : 7
-  - **MoSCoW** : Must
-  - **Why this story / why now** : le journal existe et personne ne peut le lire sans ouvrir
-    le fichier ; la contestabilité est l'objectif de rang 2.
-  - **Depends on** : nothing (plus parlant après la story 1)
-  - **Scope** : in — une sous-commande de lecture ; filtre par référence ou empreinte ; sortie
-    lisible par un humain, avec date, état, jeu de règles, raison, rapport. out — contester ;
-    modifier le journal.
-  - **Relevant code** : `uske/results.py` (`read`, `last_states`, `ResultLine`), `uske/cli.py`
-  - **Added** : 2026-09-20
-  - **Change** : `decisions` (sous-commande `uske decisions`)
+- [ ] 2. `retrouver-un-refus`: for an image, read its decisions, their rule and their reason
+  - **Persona served**: application team, auditor
+  - **Journey segment**: 7
+  - **MoSCoW**: Must
+  - **Why this story / why now**: the journal exists and nobody can read it without opening
+    the file; disputability is the rank 2 goal.
+  - **Depends on**: nothing (clearer after story 1)
+  - **Scope**: in: a read subcommand; filter by reference or digest; output
+    readable by a human, with date, state, ruleset, reason, report. out: disputing;
+    changing the journal.
+  - **Relevant code**: `uske/results.py` (`read`, `last_states`, `ResultLine`), `uske/cli.py`
+  - **Added**: 2026-09-20
+  - **Change**: `decisions` (subcommand `uske decisions`)
 
-- [ ] 3. `issue-quarantaine` — une image refusée est mise à l'écart, et c'est consigné
-  - **Persona served** : responsable plateforme, auditeur
-  - **Journey segment** : 5
-  - **MoSCoW** : Must
-  - **Why this story / why now** : sûreté, rang 1 ; aujourd'hui l'issue est consignée sans effet.
-  - **Depends on** : story 1
-  - **Scope** : in — ce que « mettre à l'écart » veut dire pour une image jamais placée et
-    pour une image déjà placée ; l'action ; sa ligne au journal. out — la levée de
-    quarantaine ; la contestation.
-  - **Relevant code** : `uske/outcomes.py` (`Outcome.QUARANTINE`, `classify`), `uske/gate.py`
+- [ ] 3. `issue-quarantaine`: a refused image is set aside, and it is recorded
+  - **Persona served**: platform owner, auditor
+  - **Journey segment**: 5
+  - **MoSCoW**: Must
+  - **Why this story / why now**: safety, rank 1; today the outcome is recorded with no effect.
+  - **Depends on**: story 1
+  - **Scope**: in: what "setting aside" means for an image never placed and
+    for an image already placed; the action; its journal line. out: lifting the
+    quarantine; disputes.
+  - **Relevant code**: `uske/outcomes.py` (`Outcome.QUARANTINE`, `classify`), `uske/gate.py`
     (`approve`), `deploy/base/workflowtemplate.yaml`
-  - **À savoir depuis la story 4** : une ligne `quarantine` de raison `uske/rebuild-refused`
-    n'est pas une quarantaine prononcée par le juge. Elle clôt une source dont la
-    reconstruction a été refusée, et une copie de cette même source peut être en service. La
-    mise à l'écart doit lire la raison, pas seulement l'état.
-  - **Added** : 2026-09-20
-  - **Change** : _not yet proposed_
+  - **Learned from story 4**: a `quarantine` line with reason `uske/rebuild-refused`
+    is not a quarantine pronounced by the judge. It closes a source whose
+    rebuild was refused, and a copy of that same source may be in service. Setting
+    aside must read the reason, not only the state.
+  - **Added**: 2026-09-20
+  - **Change**: _not yet proposed_
 
-- [x] 4. `issue-transformation` — une image à transformer suit son chemin au lieu d'attendre
-  - **Persona served** : responsable plateforme
-  - **Journey segment** : 4
-  - **MoSCoW** : Should
-  - **Why this story / why now** : deuxième issue muette ; après la quarantaine, c'est la plus
-    fréquente des non-placements.
-  - **Depends on** : story 1
-  - **Scope** : in — router l'issue vers la reconstruction que le placeur sait faire ;
-    consigner. out — définir de nouvelles transformations.
-  - **Relevant code** : `uske/outcomes.py` (`Outcome.TRANSFORMATION_REQUIRED`), `uske/gate.py`
-  - **Added** : 2026-09-20
-  - **Change** : `issue-transformation` — prouvé sur le banc local le 2026-10-10 ; les manifestes
-    attendent le premier screening réel de la story 1
+- [x] 4. `issue-transformation`: an image to transform follows its path instead of waiting
+  - **Persona served**: platform owner
+  - **Journey segment**: 4
+  - **MoSCoW**: Should
+  - **Why this story / why now**: the second silent outcome; after quarantine, it is the most
+    frequent of the non-placements.
+  - **Depends on**: story 1
+  - **Scope**: in: route the outcome to the rebuild the placer can do;
+    record it. out: defining new transformations.
+  - **Relevant code**: `uske/outcomes.py` (`Outcome.TRANSFORMATION_REQUIRED`), `uske/gate.py`
+  - **Added**: 2026-09-20
+  - **Change**: `issue-transformation`: proved on the local bench on 2026-10-10; the manifests
+    wait for the first real screening of story 1
 
-- [ ] 5. `issue-non-concluante` — un verdict non concluant se rejoue, sans rien placer entre-temps
-  - **Persona served** : responsable plateforme
-  - **Journey segment** : 3, 4
-  - **MoSCoW** : Should
-  - **Why this story / why now** : sûreté (ne rien placer) et opérabilité (rejouer sans dégât).
-  - **Depends on** : story 1
-  - **Scope** : in — l'image reste due au screening suivant ; borne de rejeux ; ligne au
-    journal à chaque essai. out — alerter quelqu'un.
-  - **Relevant code** : `uske/outcomes.py` (`Outcome.INCONCLUSIVE`), `uske/results.py`
+- [ ] 5. `issue-non-concluante`: an inconclusive verdict is replayed, placing nothing in the meantime
+  - **Persona served**: platform owner
+  - **Journey segment**: 3, 4
+  - **MoSCoW**: Should
+  - **Why this story / why now**: safety (place nothing) and operability (replay without damage).
+  - **Depends on**: story 1
+  - **Scope**: in: the image stays due at the next screening; a bound on replays; a
+    journal line at each attempt. out: alerting someone.
+  - **Relevant code**: `uske/outcomes.py` (`Outcome.INCONCLUSIVE`), `uske/results.py`
     (`pending`)
-  - **Added** : 2026-09-20
-  - **Change** : _not yet proposed_
+  - **Added**: 2026-09-20
+  - **Change**: _not yet proposed_
 
 ## Open Questions
 
-- Story 1 frôle la taille limite. Ligne de coupe candidate : (a) la surcouche de déploiement
-  pour la cible réelle, (b) le premier passage et sa relecture. À trancher à la proposition.
-- Quelle est la « cible réelle » de la story 1 ? Aucune n'est nommée à ce jour.
-- Que veut dire « mettre à l'écart » pour une image déjà placée par un screening antérieur ?
-- Ligne de backlog dans `openspec/config.yaml` (pour que `/opsx:propose` lise ce fichier de
-  lui-même) : non posée, faute de confirmation demandée — la borne de cinq passes du cadrage
-  l'a écartée.
-- Recherche de l'existant et second avis d'office-hours : non conduits, pour la même raison.
+- Story 1 is close to the size limit. Candidate cut line: (a) the deployment overlay
+  for the real target, (b) the first run and its read-back. To be decided at the proposal.
+- What is the "real target" of story 1? None is named so far.
+- What does "setting aside" mean for an image already placed by an earlier screening?
+- Backlog line in `openspec/config.yaml` (so that `/opsx:propose` reads this file
+  on its own): not set, for lack of a requested confirmation; the five-round bound of the framing
+  ruled it out.
+- Research of existing tools and a second office-hours opinion: not conducted, for the same reason.
 
 ## Change Log
 
-- 2026-09-20 — Plan initial, conduit dans le change `onboarding`. Prémisse « contestabilité
-  d'abord » rejetée au profit de « automatisation d'abord » ; objectifs qualité ordonnés
-  Sûreté > Contestabilité > Opérabilité > Minceur ; auditeur ajouté aux personas ; quarantaine
-  montée en Must.
+- 2026-09-20: Initial plan, conducted in the `onboarding` change. Premise "disputability
+  first" rejected in favour of "automation first"; quality goals ordered
+  Safety > Disputability > Operability > Thinness; auditor added to the personas; quarantine
+  moved up to Must.

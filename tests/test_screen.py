@@ -133,7 +133,7 @@ def tool(*argv: str) -> int:
 
 
 class Parity(Fakes):
-    """*Les mêmes lignes que les étapes*."""
+    """*The same lines as the steps*."""
 
     def steps(self, policy_file: Path, results: Path, work: Path, run: str) -> None:
         """The `policy` template of deploy/base/workflowtemplate.yaml, step by step."""
@@ -346,7 +346,7 @@ class Copy(Fakes):
 
 class Reports(Fakes):
     def test_the_report_is_copied_and_cited_relative_to_the_results(self):
-        """*Un rapport cité par un chemin relatif*."""
+        """*A report cited by a relative path*."""
         code, _, _ = self.screen("--policy", str(REDISTRIBUTION), "--run", "41")
         self.assertEqual(code, 0)
         relative = f"reports/fixture-redistribution/{D4}/{EPOCH}.md"
@@ -365,7 +365,7 @@ class Reports(Fakes):
         self.assertEqual(line["run"], "https://ci.example/runs/77/")
 
     def test_a_judgment_never_rewrites_an_earlier_report(self):
-        """*Une empreinte rejugée sous le même epoch*."""
+        """*A digest judged again under the same epoch*."""
         folder = self.results / "reports" / "fixture-redistribution" / D4
         folder.mkdir(parents=True)
         (folder / f"{EPOCH}.md").write_text("earlier")
@@ -436,7 +436,7 @@ class JudgeOnly(Fakes):
 
 class UnknownRegime(Fakes):
     def test_an_unknown_track_is_never_judged(self):
-        """*Un régime inconnu*."""
+        """*An unknown track*."""
         code, _, _ = self.screen("--policy", str(UNKNOWN))
         self.assertEqual(code, 0)
         self.assertFalse([c for c in self.calls() if c.startswith("regis")])
@@ -464,7 +464,7 @@ class Repair(Fakes):
         only_a_source_to_repair(self.tmp)
 
     def test_a_source_to_repair_is_held_judged_then_promoted(self):
-        """*Une source à réparer*: promoted on direct-placement."""
+        """*A source to repair*: promoted on direct-placement."""
         self.verdicts(**{D2: "repairable", held(D2): "direct"})
         code, out, _ = self.screen("--policy", str(STANDARD), "--transit", "transit")
         self.assertEqual(code, 0)
@@ -481,7 +481,7 @@ class Repair(Fakes):
         self.assertEqual((out[0]["ordered"], out[0]["promoted"]), (1, 1))
 
     def test_a_refused_repair_is_never_promoted(self):
-        """*Une source à réparer*: refused, not promoted, and the source closed."""
+        """*A source to repair*: refused, not promoted, and the source closed."""
         self.verdicts(**{D2: "repairable", held(D2): "quarantine"})
         code, out, _ = self.screen("--policy", str(STANDARD), "--transit", "transit")
         self.assertEqual(code, 0)
@@ -739,7 +739,7 @@ class Names(Fakes):
 
 class Journal(Fakes):
     def test_an_unwritable_journal_stops_before_placement(self):
-        """*Le journal ne peut pas être écrit*: the report lands, the journal does not."""
+        """*The journal cannot be written*: the report lands, the journal does not."""
         reports = self.results / "reports" / "fixture-redistribution" / D4
         reports.mkdir(
             parents=True
@@ -756,7 +756,7 @@ class Journal(Fakes):
 
 class LateLine(Fakes):
     def test_a_line_written_by_hand_after_the_start_stops_the_policy(self):
-        """*Une ligne écrite par un autre run depuis son début l'emporte*: the others are
+        """*A line written by another run since its start wins*: the others are
         written and the hook sees them, then no placement."""
         plans = self.tmp / "plans"
         plans.mkdir()
@@ -850,7 +850,7 @@ class Hook(Fakes):
         return (self.tmp / "steps").read_text().split()
 
     def test_the_hook_knows_the_step_that_wrote(self):
-        """*Le crochet sait quelle étape l'appelle*."""
+        """*The hook knows which step calls it*."""
         only_a_source_to_repair(self.tmp)
         self.verdicts(**{D2: "repairable", held(D2): "direct"})
         os.environ["USKE_AFTER_RECORD"] = f'echo "$USKE_STEP" >> "{self.tmp}/steps"'
@@ -859,7 +859,7 @@ class Hook(Fakes):
         self.assertEqual(self.steps(), ["record", "record-held", "record-promoted"])
 
     def test_the_hook_after_a_source_left_without_transit(self):
-        """*Une source à réparer sans transit*."""
+        """*A source to repair without a transit*."""
         self.verdicts(**{D2: "repairable"})
         os.environ["USKE_AFTER_RECORD"] = f'echo "$USKE_STEP" >> "{self.tmp}/steps"'
         self.screen("--policy", str(STANDARD))
@@ -871,7 +871,7 @@ class Hook(Fakes):
         self.assertEqual(self.steps(), ["record", "record-applied"])
 
     def test_a_failing_hook_stops_the_placement(self):
-        """*Le crochet échoue*."""
+        """*The hook fails*."""
         os.environ["USKE_AFTER_RECORD"] = "false"
         code, out, err = self.screen("--policy", str(REDISTRIBUTION))
         self.assertEqual((code, out[0]["outcome"]), (1, "failed"))
@@ -913,7 +913,7 @@ class Hook(Fakes):
 
 class Tools(Fakes):
     def test_a_docker_prefix_is_split_and_run_without_a_shell(self):
-        """*Un préfixe docker*."""
+        """*A docker prefix*."""
         bin_dir = self.tmp / "bin"
         bin_dir.mkdir()
         docker = bin_dir / "docker"

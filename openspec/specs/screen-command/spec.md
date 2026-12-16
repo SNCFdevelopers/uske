@@ -1,212 +1,212 @@
 # screen-command Specification
 
 ## Purpose
-Ce que `uske screen` garantit à qui conduit un screening hors du cluster : les mêmes décisions que
-le workflow, dans le même ordre, en une commande ; le journal écrit avant tout placement ; `regis` et
-`knock` appelés par leur ligne de commande ; un nom de politique qui ne désigne jamais un chemin ; et
-des codes de retour qui distinguent l'issue métier de la panne.
+What `uske screen` guarantees to whoever conducts a screening outside the cluster: the same decisions as
+the workflow, in the same order, in one command; the journal written before any placement; `regis` and
+`knock` called by their command line; a policy name that never names a path; and
+exit codes that tell a business outcome from a failure.
 
 ## Requirements
 
-### Requirement: Un screening entier en une commande, dans l'ordre du workflow
+### Requirement: A whole screening in one command, in the workflow's order
 
-`uske screen` SHALL conduire, pour chaque politique de `--policies` (ou la seule politique de
-`--policy`), dans cet ordre : préparer la politique, faire écrire son plan au placeur, faire juger
-chaque empreinte encore due, consigner ces verdicts, approuver le plan moins les refus, consigner
-les lignes de l'approbation, faire appliquer le plan approuvé (avec le transit quand le plan porte
-un ordre de remédiation), consigner les placements, puis, s'il y a des images retenues : les faire
-juger, consigner, approuver, faire promouvoir les saines et consigner les promotions. Chaque étape
-MUST produire les mêmes lignes de journal que la sous-commande d'étape du même nom, à `ts` près.
-Les politiques SHALL être traitées l'une après l'autre, dans l'ordre de `uske list`.
+`uske screen` SHALL conduct, for each policy of `--policies` (or the single policy of
+`--policy`), in this order: prepare the policy, have the placer write its plan, have
+each digest still due judged, record these verdicts, approve the plan minus the refusals, record
+the approval's lines, have the approved plan applied (with the transit when the plan carries
+a remediation order), record the placements, then, if there are held images: have them
+judged, record, approve, have the sound ones promoted and record the promotions. Each step
+MUST produce the same journal lines as the step subcommand of the same name, `ts` aside.
+Policies SHALL be handled one after the other, in the order of `uske list`.
 
-#### Scenario: Une copie saine
+#### Scenario: A sound copy
 
-- **GIVEN** une politique dont le plan porte une copie, et un juge qui rend `direct-placement`
-- **WHEN** `uske screen --policy <fichier>` est lancée
-- **THEN** le journal gagne la ligne de verdict de l'empreinte, puis sa ligne de placement
-- **AND** le placeur a reçu `reconcile --apply-plan` avec un plan qui contient l'opération
+- **GIVEN** a policy whose plan carries a copy, and a judge that returns `direct-placement`
+- **WHEN** `uske screen --policy <file>` is run
+- **THEN** the journal gains the digest's verdict line, then its placement line
+- **AND** the placer received `reconcile --apply-plan` with a plan that contains the operation
 
-#### Scenario: Les mêmes lignes que les étapes
+#### Scenario: The same lines as the steps
 
-- **GIVEN** les mêmes plans, rapports et listes d'images retenues, écrits par de faux outils
-- **WHEN** un screening est conduit une fois par `uske screen`, une fois par les sous-commandes
-  d'étape dans l'ordre du workflow, chacun sur un journal vide
-- **THEN** les deux journaux portent les mêmes lignes, dans le même ordre, clés `ts` exceptées
+- **GIVEN** the same plans, reports and lists of held images, written by fake tools
+- **WHEN** a screening is conducted once by `uske screen`, once by the step subcommands
+  in the workflow's order, each on an empty journal
+- **THEN** both journals carry the same lines, in the same order, `ts` keys aside
 
-#### Scenario: Une source à réparer
+#### Scenario: A source to repair
 
-- **GIVEN** une source refusée sur une règle réparable, un plan qui déclare l'opération
-  reconstruite, et `--transit transit`
-- **WHEN** `uske screen` est lancée
-- **THEN** le placeur reçoit `--stage-to transit`, l'image retenue est jugée par sa propre
-  empreinte, et elle n'est promue que sur `direct-placement`
+- **GIVEN** a source refused on a repairable rule, a plan that declares the operation
+  rebuilt, and `--transit transit`
+- **WHEN** `uske screen` is run
+- **THEN** the placer receives `--stage-to transit`, the held image is judged by its own
+  digest, and it is promoted only on `direct-placement`
 
-#### Scenario: Un régime inconnu
+#### Scenario: An unknown track
 
-- **GIVEN** une politique dont le régime n'a pas de jeu de règles
-- **WHEN** `uske screen` est lancée
-- **THEN** le juge n'est pas appelé, et chaque empreinte due est consignée `inconclusive`, raison
+- **GIVEN** a policy whose track has no playbook
+- **WHEN** `uske screen` is run
+- **THEN** the judge is not called, and each due digest is recorded `inconclusive`, reason
   `uske/unknown-track`
 
-### Requirement: Le journal est écrit avant tout placement qui en dépend
+### Requirement: The journal is written before any placement that depends on it
 
-`uske screen` MUST NOT demander au placeur d'appliquer ni de promouvoir une opération avant que les
-verdicts qui l'approuvent soient écrits au journal. Une écriture au journal qui échoue MUST arrêter
-la politique avant son placement.
+`uske screen` MUST NOT ask the placer to apply or promote an operation before the
+verdicts that approve it are written to the journal. A journal write that fails MUST stop
+the policy before its placement.
 
-#### Scenario: Le journal ne peut pas être écrit
+#### Scenario: The journal cannot be written
 
-- **GIVEN** un répertoire `--results` en lecture seule
-- **WHEN** `uske screen` est lancée sur une politique dont une empreinte est saine
-- **THEN** le placeur ne reçoit aucun `--apply-plan`, et la commande sort avec le code 1
+- **GIVEN** a read-only `--results` directory
+- **WHEN** `uske screen` is run on a policy one of whose digests is sound
+- **THEN** the placer receives no `--apply-plan`, and the command exits with code 1
 
-### Requirement: Les deux outils sont appelés par leur ligne de commande
+### Requirement: Both tools are called by their command line
 
-`uske screen` SHALL lancer le juge par la commande `regis` et le placeur par la commande `knock`,
-cherchées sur le `PATH`. `USKE_REGIS_CMD` et `USKE_KNOCK_CMD`, quand elles sont posées, SHALL
-remplacer chacune le nom de sa commande par un préfixe, découpé comme le ferait un shell POSIX et
-lancé sans shell, auquel les arguments s'ajoutent. Les chemins passés aux outils sont ceux que voit
-`uske`. Une commande introuvable MUST faire échouer `uske screen` avec `error:`, le nom de la
-commande et le code 1, avant toute écriture au journal et tout placement. `uske` ne lit rien
-d'autre de l'outil que ses fichiers de sortie et son code de retour.
+`uske screen` SHALL run the judge through the `regis` command and the placer through the `knock` command,
+looked up on the `PATH`. `USKE_REGIS_CMD` and `USKE_KNOCK_CMD`, when set, SHALL
+each replace the name of its command with a prefix, split as a POSIX shell would and
+run without a shell, to which the arguments are added. The paths passed to the tools are those `uske`
+sees. A command that cannot be found MUST make `uske screen` fail with `error:`, the name of the
+command and code 1, before any journal write and any placement. `uske` reads nothing
+else from the tool than its output files and its exit code.
 
-#### Scenario: Un préfixe docker
+#### Scenario: A docker prefix
 
 - **GIVEN** `USKE_REGIS_CMD="docker run --rm -v /w:/w regis:1"`
-- **WHEN** `uske screen` fait juger une empreinte
-- **THEN** le processus lancé est `docker` avec les arguments `run --rm -v /w:/w regis:1 analyze …`
+- **WHEN** `uske screen` has a digest judged
+- **THEN** the process run is `docker` with the arguments `run --rm -v /w:/w regis:1 analyze …`
 
-#### Scenario: Le placeur manque
+#### Scenario: The placer is missing
 
-- **GIVEN** un `PATH` sans `knock` et `USKE_KNOCK_CMD` non posée
-- **WHEN** `uske screen` est lancée
-- **THEN** la sortie d'erreur porte `error:` et `knock`, la commande sort avec le code 1
-- **AND** le journal n'est pas modifié
+- **GIVEN** a `PATH` without `knock` and `USKE_KNOCK_CMD` not set
+- **WHEN** `uske screen` is run
+- **THEN** the error output carries `error:` and `knock`, the command exits with code 1
+- **AND** the journal is not changed
 
-### Requirement: Juger sans consigner ni placer
+### Requirement: Judging without recording or placing
 
-Avec `--judge-only`, `uske screen` SHALL faire planifier et juger chaque empreinte due, et écrire
-sur la sortie standard les lignes de verdict qu'elle aurait consignées. Elle MUST NOT écrire au
-journal, ni appeler le placeur autrement que pour `--plan-out`, ni lancer le crochet après
-écriture.
+With `--judge-only`, `uske screen` SHALL have each due digest planned and judged, and write
+on the standard output the verdict lines it would have recorded. It MUST NOT write to the
+journal, nor call the placer other than for `--plan-out`, nor run the after-write
+hook.
 
-#### Scenario: Une demande de fusion
+#### Scenario: A pull request
 
-- **GIVEN** une politique dont une empreinte est due
-- **WHEN** `uske screen --judge-only` est lancée
-- **THEN** la sortie standard porte la ligne de verdict de cette empreinte
-- **AND** le journal est inchangé, et le placeur n'a reçu que `reconcile --plan-out`
+- **GIVEN** a policy one of whose digests is due
+- **WHEN** `uske screen --judge-only` is run
+- **THEN** the standard output carries that digest's verdict line
+- **AND** the journal is unchanged, and the placer received only `reconcile --plan-out`
 
-### Requirement: Un crochet après chaque écriture au journal
+### Requirement: A hook after each journal write
 
-Quand `USKE_AFTER_RECORD` est posée, `uske screen` SHALL lancer cette commande, par le shell,
-après chaque étape qui a ajouté au moins une ligne au journal, et avant l'étape suivante. Elle lui
-SHALL passer dans son environnement :
+When `USKE_AFTER_RECORD` is set, `uske screen` SHALL run that command, through the shell,
+after each step that added at least one line to the journal, and before the next step. It
+SHALL pass it in its environment:
 
-- `USKE_POLICY`, le nom de la politique ;
-- `USKE_RESULTS`, le répertoire du journal ;
-- `USKE_STEP`, l'étape qui vient d'écrire. Ses valeurs sont `record` pour les verdicts de la
-  première porte, `record-approve` pour les lignes de l'approbation, `record-applied` après
-  l'application, `record-held` pour les verdicts de la seconde porte et `record-promoted` après la
+- `USKE_POLICY`, the name of the policy;
+- `USKE_RESULTS`, the journal's directory;
+- `USKE_STEP`, the step that just wrote. Its values are `record` for the verdicts of the
+  first gate, `record-approve` for the approval's lines, `record-applied` after
+  the apply, `record-held` for the verdicts of the second gate and `record-promoted` after the
   promotion.
 
-Un code de retour non nul MUST arrêter la politique sans aucun placement de plus, et faire sortir
-`uske screen` avec le code 1 une fois les autres politiques traitées.
+A non-zero exit code MUST stop the policy without any further placement, and make
+`uske screen` exit with code 1 once the other policies are handled.
 
-#### Scenario: Commiter le journal avant de placer
+#### Scenario: Committing the journal before placing
 
-- **GIVEN** `USKE_AFTER_RECORD` qui écrit l'heure et `USKE_POLICY` dans un fichier témoin
-- **WHEN** `uske screen` consigne les verdicts d'une politique, puis la fait appliquer
-- **THEN** le fichier témoin porte le nom de la politique avant que le placeur reçoive
+- **GIVEN** a `USKE_AFTER_RECORD` that writes the time and `USKE_POLICY` to a witness file
+- **WHEN** `uske screen` records a policy's verdicts, then has it applied
+- **THEN** the witness file carries the policy's name before the placer receives
   `--apply-plan`
 
-#### Scenario: Le crochet sait quelle étape l'appelle
+#### Scenario: The hook knows which step calls it
 
-- **GIVEN** `USKE_AFTER_RECORD` qui ajoute `USKE_STEP` à un fichier témoin
-- **AND** une politique dont une source est réparée, jugée saine en seconde porte, puis promue
-- **WHEN** `uske screen` traite cette politique
-- **THEN** le fichier témoin porte, dans cet ordre, `record`, `record-held` et `record-promoted`
-- **AND** aucune autre étape, puisque ni l'approbation ni l'application n'ont écrit de ligne
+- **GIVEN** a `USKE_AFTER_RECORD` that appends `USKE_STEP` to a witness file
+- **AND** a policy one of whose sources is repaired, judged sound at the second gate, then promoted
+- **WHEN** `uske screen` handles that policy
+- **THEN** the witness file carries, in this order, `record`, `record-held` and `record-promoted`
+- **AND** no other step, since neither the approval nor the apply wrote a line
 
-#### Scenario: Une source à réparer sans transit
+#### Scenario: A source to repair without a transit
 
-- **GIVEN** `USKE_AFTER_RECORD` qui ajoute `USKE_STEP` à un fichier témoin
-- **AND** une source refusée sur des règles réparables, et pas de `--transit`
-- **WHEN** `uske screen` traite cette politique
-- **THEN** le fichier témoin porte `record`, puis `record-approve`, l'étape qui consigne la source
+- **GIVEN** a `USKE_AFTER_RECORD` that appends `USKE_STEP` to a witness file
+- **AND** a source refused on repairable rules, and no `--transit`
+- **WHEN** `uske screen` handles that policy
+- **THEN** the witness file carries `record`, then `record-approve`, the step that records the source
   `inconclusive` (`uske/no-transit`)
 
-#### Scenario: Le crochet échoue
+#### Scenario: The hook fails
 
 - **GIVEN** `USKE_AFTER_RECORD=false`
-- **WHEN** `uske screen` consigne les verdicts d'une politique
-- **THEN** le placeur ne reçoit aucun `--apply-plan` pour cette politique
-- **AND** la commande sort avec le code 1
+- **WHEN** `uske screen` records a policy's verdicts
+- **THEN** the placer receives no `--apply-plan` for that policy
+- **AND** the command exits with code 1
 
-### Requirement: Une issue métier n'est pas une panne
+### Requirement: A business outcome is not a failure
 
-`uske screen` SHALL sortir avec le code 0 quand chaque politique a été conduite jusqu'au bout,
-quels que soient ses verdicts, `quarantine` et `inconclusive` compris. Un juge qui échoue SHALL
-donner un verdict `inconclusive`, pas une panne. Une application ou une promotion qui échoue MUST
-NOT empêcher de juger ni de promouvoir ce que le placeur a retenu malgré elle, ni de conduire les
-politiques suivantes ; `uske screen` SHALL alors sortir avec le code 1. La commande SHALL écrire
-sur la sortie standard un objet JSON par politique : son nom, le nombre d'empreintes jugées,
-approuvées, ordonnées, promues, et son issue, `ok` ou `failed`.
+`uske screen` SHALL exit with code 0 when each policy was conducted to the end,
+whatever its verdicts, `quarantine` and `inconclusive` included. A judge that fails SHALL
+give an `inconclusive` verdict, not a failure. An apply or a promotion that fails MUST
+NOT prevent judging or promoting what the placer held despite it, nor conducting the
+next policies; `uske screen` SHALL then exit with code 1. The command SHALL write
+on the standard output one JSON object per policy: its name, the number of digests judged,
+approved, ordered, promoted, and its outcome, `ok` or `failed`.
 
-#### Scenario: Une quarantaine
+#### Scenario: A quarantine
 
-- **GIVEN** une politique dont la seule empreinte due est refusée sur une règle critique non
-  réparable
-- **WHEN** `uske screen` est lancée
-- **THEN** la commande sort avec le code 0 et le journal porte une ligne `quarantine`
+- **GIVEN** a policy whose only due digest is refused on a critical rule that is not
+  repairable
+- **WHEN** `uske screen` is run
+- **THEN** the command exits with code 0 and the journal carries a `quarantine` line
 
-#### Scenario: Une politique casse, la suivante passe
+#### Scenario: One policy breaks, the next one goes through
 
-- **GIVEN** deux politiques, dont l'application de la première échoue
-- **WHEN** `uske screen --policies <répertoire>` est lancée
-- **THEN** la seconde est conduite jusqu'à son placement
-- **AND** la commande sort avec le code 1, et l'objet de la première porte `failed`
+- **GIVEN** two policies, the apply of the first of which fails
+- **WHEN** `uske screen --policies <directory>` is run
+- **THEN** the second is conducted to its placement
+- **AND** the command exits with code 1, and the first one's object carries `failed`
 
-### Requirement: Le rapport survit à la commande
+### Requirement: The report outlives the command
 
-Pour chaque empreinte jugée, `uske screen` SHALL copier les rapports HTML et Markdown que le juge a
-écrits sous `--results`, à `reports/<politique>/<empreinte>/<nom>.<ext>`, avant d'écrire la ligne
-qui les cite.
+For each judged digest, `uske screen` SHALL copy the HTML and Markdown reports that the judge
+wrote under `--results`, at `reports/<policy>/<digest>/<name>.<ext>`, before writing the line
+that cites them.
 
-`<nom>` SHALL être l'epoch du screening, ou, si un rapport de ce nom existe déjà pour cette
-empreinte, le premier nom libre parmi `<epoch>-2`, `<epoch>-3`, et ainsi de suite. Un fichier qui
-existe déjà sous `reports/` MUST NOT être réécrit. Le Markdown et le HTML d'un même jugement
-SHALL porter le même `<nom>`.
+`<name>` SHALL be the screening's epoch, or, if a report of that name already exists for that
+digest, the first free name among `<epoch>-2`, `<epoch>-3`, and so on. A file that
+already exists under `reports/` MUST NOT be rewritten. The Markdown and the HTML of the same judging
+SHALL carry the same `<name>`.
 
-La ligne SHALL citer le Markdown s'il existe, le HTML sinon, par un chemin relatif à `--results`.
+The line SHALL cite the Markdown if it exists, the HTML otherwise, by a path relative to `--results`.
 
-#### Scenario: Un rapport cité par un chemin relatif
+#### Scenario: A report cited by a relative path
 
-- **GIVEN** un juge qui écrit `report.html` et `report.md`, et `--epoch 20261017T050000Z`
-- **WHEN** `uske screen` consigne le verdict de l'empreinte `sha256:abc…` de la politique `p`
-- **THEN** `reports/p/sha256:abc…/20261017T050000Z.md` existe sous `--results`, et la ligne porte
-  ce chemin en `report`
+- **GIVEN** a judge that writes `report.html` and `report.md`, and `--epoch 20261017T050000Z`
+- **WHEN** `uske screen` records the verdict of digest `sha256:abc…` of policy `p`
+- **THEN** `reports/p/sha256:abc…/20261017T050000Z.md` exists under `--results`, and the line carries
+  that path as `report`
 
-#### Scenario: Une empreinte rejugée sous le même epoch
+#### Scenario: A digest judged again under the same epoch
 
-- **GIVEN** une ligne `inconclusive` qui cite `reports/p/sha256:abc…/20261017T050000Z.md`
-- **WHEN** `uske screen` rejuge `sha256:abc…` avec le même `--epoch` et le même `--run`
-- **THEN** le fichier cité par la première ligne garde son contenu
-- **AND** la nouvelle ligne cite `reports/p/sha256:abc…/20261017T050000Z-2.md`, le rapport de son
-  propre jugement
+- **GIVEN** an `inconclusive` line that cites `reports/p/sha256:abc…/20261017T050000Z.md`
+- **WHEN** `uske screen` judges `sha256:abc…` again with the same `--epoch` and the same `--run`
+- **THEN** the file cited by the first line keeps its content
+- **AND** the new line cites `reports/p/sha256:abc…/20261017T050000Z-2.md`, the report of its
+  own judging
 
-### Requirement: Un nom de politique ne désigne jamais un chemin
+### Requirement: A policy name never names a path
 
-Le `metadata.name` d'une politique nomme des fichiers (journal, rapports, travail) et le label de
-son Workflow enfant : il MUST être un sous-domaine DNS-1123 de 63 caractères au plus —
-minuscules, chiffres, `-` et `.`, commençant et finissant par un alphanumérique. Une politique dont le nom
-ne l'est pas MUST être refusée à la lecture : signalée `skipped:` par `--policies`, en `error:`
-et code 1 par `--policy`. Aucun chemin construit à partir d'un nom ou d'une empreinte MUST NOT
-sortir de `--work` ni de `--results`.
+A policy's `metadata.name` names files (journal, reports, work) and the label of
+its child Workflow: it MUST be a DNS-1123 subdomain of 63 characters at most:
+lowercase letters, digits, `-` and `.`, starting and ending with an alphanumeric. A policy whose name
+is not one MUST be refused when read: reported `skipped:` by `--policies`, as `error:`
+and code 1 by `--policy`. No path built from a name or a digest MUST
+leave `--work` or `--results`.
 
-#### Scenario: Un nom qui remonte l'arborescence
+#### Scenario: A name that climbs the tree
 
-- **GIVEN** une politique nommée `../x`, et un répertoire témoin à côté de `--work`
-- **WHEN** `uske screen --policy <fichier>` est lancée
-- **THEN** la commande sort avec le code 1, le répertoire témoin est intact, et aucun outil n'est
-  appelé
+- **GIVEN** a policy named `../x`, and a witness directory next to `--work`
+- **WHEN** `uske screen --policy <file>` is run
+- **THEN** the command exits with code 1, the witness directory is intact, and no tool is
+  called

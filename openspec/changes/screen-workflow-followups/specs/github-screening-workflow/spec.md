@@ -1,55 +1,55 @@
 ## MODIFIED Requirements
 
-### Requirement: Le journal vit sur une branche dédiée du dépôt appelant
+### Requirement: The journal lives on a dedicated branch of the calling repository
 
-Le workflow SHALL lire et écrire le journal sur la branche `journal-branch` du dépôt appelant,
-extraite comme répertoire de résultats d'`uske` avant le screening, hors de l'espace de travail du
-dépôt appelant. Si la branche est absente, le workflow SHALL la faire naître orpheline, sans autre
-fichier qu'un `.gitignore` qui écarte `reports/`. Le workflow MUST NOT écrire sur aucune autre
-branche.
+The workflow SHALL read and write the journal on the `journal-branch` branch of the calling repository,
+checked out as `uske`'s results directory before the screening, outside the calling
+repository's workspace. If the branch is missing, the workflow SHALL create it as an orphan, with no other
+file than a `.gitignore` that excludes `reports/`. The workflow MUST NOT write to any other
+branch.
 
-#### Scenario: Premier run
+#### Scenario: First run
 
-- **GIVEN** un dépôt sans branche `uske-journal`
-- **WHEN** le workflow crible une politique dont une empreinte est due
-- **THEN** la branche `uske-journal` existe, sans ancêtre commun avec la branche par défaut
-- **AND** elle porte le journal de la politique, et aucun rapport
+- **GIVEN** a repository without an `uske-journal` branch
+- **WHEN** the workflow screens a policy one of whose digests is due
+- **THEN** the `uske-journal` branch exists, with no common ancestor with the default branch
+- **AND** it carries the policy's journal, and no report
 
-#### Scenario: Deux premiers runs simultanés
+#### Scenario: Two simultaneous first runs
 
-- **GIVEN** un dépôt sans branche `uske-journal`, et deux runs qui la font naître en même temps
-- **WHEN** le push de naissance du second est refusé parce que la branche existe désormais
-- **THEN** le second jette sa racine locale, clone la branche du premier, et poursuit son screening
-- **AND** si la branche n'existe toujours pas, il échoue avant de rien placer
+- **GIVEN** a repository without an `uske-journal` branch, and two runs that create it at the same time
+- **WHEN** the second one's creation push is refused because the branch now exists
+- **THEN** the second throws away its local root, clones the first one's branch, and goes on with its screening
+- **AND** if the branch still does not exist, it fails before placing anything
 
-#### Scenario: Une empreinte déjà décidée
+#### Scenario: A digest already decided
 
-- **GIVEN** une branche `uske-journal` dont le journal porte déjà une décision pour une empreinte
-- **WHEN** le workflow crible la même politique, et que le plan porte la même empreinte
-- **THEN** le juge n'est pas appelé pour cette empreinte
+- **GIVEN** an `uske-journal` branch whose journal already carries a decision for a digest
+- **WHEN** the workflow screens the same policy, and the plan carries the same digest
+- **THEN** the judge is not called for that digest
 
-#### Scenario: La branche par défaut reste intacte
+#### Scenario: The default branch stays intact
 
-- **GIVEN** un dépôt dont `main` est protégée
-- **WHEN** le workflow crible une politique
-- **THEN** `main` ne reçoit aucun commit, et le run réussit
+- **GIVEN** a repository whose `main` is protected
+- **WHEN** the workflow screens a policy
+- **THEN** `main` receives no commit, and the run succeeds
 
-#### Scenario: Un dépôt appelant qui suit un répertoire `results/`
+#### Scenario: A calling repository that holds a `results/` directory
 
-- **GIVEN** un dépôt appelant dont la branche par défaut porte un répertoire `results/`
-- **WHEN** le workflow crible une politique
-- **THEN** la branche du journal est extraite ou naît, et le screening a lieu
+- **GIVEN** a calling repository whose default branch holds a `results/` directory
+- **WHEN** the workflow screens a policy
+- **THEN** the journal branch is checked out or created, and the screening takes place
 
 ## ADDED Requirements
 
-### Requirement: La base grype est partagée d'un run à l'autre, même après un échec
+### Requirement: The grype database is shared from one run to the next, even after a failure
 
-Le workflow SHALL garder la base grype dans le cache d'Actions, une par jour UTC. Quand le cache du
-jour manque, il SHALL la télécharger une fois et la sauver avant le screening, de sorte qu'un
-screening qui échoue ne perde pas la base téléchargée.
+The workflow SHALL keep the grype database in the Actions cache, one per UTC day. When the
+day's cache is missing, it SHALL download it once and save it before the screening, so that a
+screening that fails does not lose the downloaded database.
 
-#### Scenario: Un screening qui échoue
+#### Scenario: A screening that fails
 
-- **GIVEN** un run sans cache du jour, dont le screening échoue
-- **WHEN** un second run du même jour commence
-- **THEN** il restaure la base du cache, sans la télécharger
+- **GIVEN** a run without the day's cache, whose screening fails
+- **WHEN** a second run of the same day starts
+- **THEN** it restores the database from the cache, without downloading it
