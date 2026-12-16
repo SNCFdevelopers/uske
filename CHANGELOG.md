@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.12.0](https://github.com/SNCFdevelopers/uske/compare/v0.11.1...v0.12.0) (2026-12-16)
+
+
+### ⚠ BREAKING CHANGES
+
+* **journal:** `uske snapshot`, `uske export` and `uske merge`, the children's `merge` parameter and the `uske-results` PVC are gone, and `record --run` requires `--since`. Migrate the journal before you deploy (`docs/how-to/operate.md`).
+
+### Features
+
+* **ci:** release carries per-platform SBOMs and provenance ([#76](https://github.com/SNCFdevelopers/uske/issues/76)) ([2b67af8](https://github.com/SNCFdevelopers/uske/commit/2b67af8273080b1eccfb869d25e7af284c17e6a9))
+* **gate:** judge the transformed image that changes behaviour ([2e41d54](https://github.com/SNCFdevelopers/uske/commit/2e41d54d70bf2d5fbbd0d1a18862092f6ab9bdcd))
+* **journal:** keep the journal in immutable segments under an S3 prefix ([be8bd46](https://github.com/SNCFdevelopers/uske/commit/be8bd462c2c4e06445896b8108994a5c0e1aee18))
+* **outcomes:** the tier to repair is now called remediation-required ([4597c11](https://github.com/SNCFdevelopers/uske/commit/4597c111113d333465d137ce8cd02caa0bac139d))
+* send unsigned CycloneDX SBOMs from a named registry ([#98](https://github.com/SNCFdevelopers/uske/issues/98)) ([f7e0602](https://github.com/SNCFdevelopers/uske/commit/f7e060218e23da078b7fdb6d998e37667d1ba242))
+
+
+### Bug Fixes
+
+* **deps:** Bump sigstore/cosign/cosign from v3.1.1 to v3.1.6 in the docker-patch group ([#115](https://github.com/SNCFdevelopers/uske/issues/115)) ([13b325e](https://github.com/SNCFdevelopers/uske/commit/13b325ef9fe986041fb60a3d747211c17b6dbaf4))
+* **deps:** Bump the python-patch group with 3 updates ([#107](https://github.com/SNCFdevelopers/uske/issues/107)) ([7d5f60c](https://github.com/SNCFdevelopers/uske/commit/7d5f60c72acaa8e532ef791e844b543cc5541915))
+* keep cited reports when the screen job is re-run ([#65](https://github.com/SNCFdevelopers/uske/issues/65)) ([bf3d661](https://github.com/SNCFdevelopers/uske/commit/bf3d6618149f55e0d30fa82e0eaa6eeb6ded2122))
+
+
+### Documentation
+
+* add the glossary and the reading-time checks ([#92](https://github.com/SNCFdevelopers/uske/issues/92)) ([8fc0ffb](https://github.com/SNCFdevelopers/uske/commit/8fc0ffb4195b73972200df3c3152811caff16bcc))
+* **adr:** rule the ADRs ontrack review lists after the 0.15.0 track update ([#119](https://github.com/SNCFdevelopers/uske/issues/119)) ([1a56ed8](https://github.com/SNCFdevelopers/uske/commit/1a56ed8696abbf124c6f278520ddfb5b188020a0))
+* archive the done OpenSpec changes and point the guide at v0.12 ([#126](https://github.com/SNCFdevelopers/uske/issues/126)) ([3f04f27](https://github.com/SNCFdevelopers/uske/commit/3f04f27b0db0f9b4f006100fe25a1cfb02b281dd))
+* split arc42 into sections and add a LikeC4 model ([#93](https://github.com/SNCFdevelopers/uske/issues/93)) ([89db831](https://github.com/SNCFdevelopers/uske/commit/89db83173c7bf83c7964c221a06964eabf5fecc7))
+* translate the remaining French to English ([#117](https://github.com/SNCFdevelopers/uske/issues/117)) ([5908294](https://github.com/SNCFdevelopers/uske/commit/5908294c4b846a56ecd942b3d5952a50dbb6461c))
+* write highlights at the head of each release ([#101](https://github.com/SNCFdevelopers/uske/issues/101)) ([4141d3f](https://github.com/SNCFdevelopers/uske/commit/4141d3f1c3480cba468a2e64346034441884bde4))
+
 ## [0.11.1](https://github.com/SNCFdevelopers/uske/compare/v0.11.0...v0.11.1) (2026-10-22)
 
 
