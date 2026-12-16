@@ -23,7 +23,7 @@ Conventions and architecture notes for this repository are in [AGENTS.md](AGENTS
 ```bash
 mise run test       # pytest, branch coverage, fails under 90 %
 mise run lint       # ruff, then the manifests rendered by kustomize and checked by argo lint
-mise run security   # pip-audit, fails from HIGH
+mise run security   # Grype on a syft SBOM, fails on a fixable critical
 mise run image      # build the image and run it once
 ```
 
