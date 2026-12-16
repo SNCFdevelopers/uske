@@ -35,7 +35,7 @@ jobs:
       contents: write
       packages: write
       id-token: write
-    uses: SNCFdevelopers/uske/.github/workflows/extra-screen.yml@v0.11
+    uses: SNCFdevelopers/uske/.github/workflows/extra-screen.yml@v0.12
     with:
       policy: policies/x.yaml
       registries: '{"ghcr": {"host": "ghcr.io"}, "transit": {"host": "ghcr.io/<owner>/uske-transit"}}'
@@ -71,7 +71,7 @@ jobs:
       contents: write
       packages: write
       id-token: write
-    uses: SNCFdevelopers/uske/.github/workflows/extra-screen.yml@v0.11
+    uses: SNCFdevelopers/uske/.github/workflows/extra-screen.yml@v0.12
     with:
       policy: ${{ matrix.policy }}
       registries: '{"ghcr": {"host": "ghcr.io"}}'
@@ -263,7 +263,7 @@ run that never started places nothing.
 ## Pin a version
 
 Reference the workflow by the moving tag of the `uske` release you want, as the
-[reference](../reference/screen-workflow.md#tags) describes. The examples in this guide use `@v0.11`.
+[reference](../reference/screen-workflow.md#tags) describes. The examples in this guide use `@v0.12`.
 While `uske` is in 0.x, a minor version can break callers, so move to the next tag on purpose. The
 tag also selects the versions of `regis`, `knock` and BuildKit that the run uses: you cannot
 override them.
