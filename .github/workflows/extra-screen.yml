@@ -60,7 +60,7 @@ env:
   # renovate: datasource=docker depName=ghcr.io/sncfdevelopers/regis
   REGIS_VERSION: 0.45.0
   # renovate: datasource=docker depName=ghcr.io/sncfdevelopers/knock
-  KNOCK_VERSION: 0.18.0
+  KNOCK_VERSION: 0.20.0
   # renovate: datasource=docker depName=moby/buildkit
   BUILDKIT_VERSION: v0.34.0
 

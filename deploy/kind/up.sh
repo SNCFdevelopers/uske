@@ -12,7 +12,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 HERE="$ROOT/deploy/kind"
 CLUSTER=uske
 NS=uske
-KNOCK="ghcr.io/sncfdevelopers/knock@sha256:62373a8baaea7b129e275aac8e7db09db1d6dc5679180ab6cdb49a55365c3be7"  # 0.18.0
+KNOCK="ghcr.io/sncfdevelopers/knock@sha256:603a8475d083fc65259772bb8c7a3b48a0e1fb3d4e2197205a0c3e76945db143"  # 0.20.0
 REGISTRY="registry.$NS.svc.cluster.local:5000"
 
 CRANE="gcr.io/go-containerregistry/crane/debug@sha256:94f61956845714bea3b788445454ae4827f49a90dcd9dac28255c4cccb6220ad"  # v0.20.3
