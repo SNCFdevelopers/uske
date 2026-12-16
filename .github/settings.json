@@ -22,7 +22,7 @@
   "topics": ["oci", "supply-chain-security"],
   "vulnerability_alerts": true,
   "private_vulnerability_reporting": true,
-  "code_scanning_default_setup": "configured",
+  "code_scanning_default_setup": "not-configured",
   "ruleset": {
     "name": "main",
     "target": "branch",
