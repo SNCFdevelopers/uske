@@ -38,7 +38,7 @@ empty commit. The workflow MUST NOT write to any other branch.
 - **WHEN** the workflow screens a policy
 - **THEN** `main` receives no commit, and the run succeeds
 
-#### Scenario: A calling repository that tracks `results/`
+#### Scenario: A calling repository that holds a `results/` directory
 
 - **GIVEN** a calling repository that tracks a `results/` directory on its default branch
 - **WHEN** the workflow screens a policy

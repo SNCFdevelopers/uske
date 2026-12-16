@@ -27,4 +27,4 @@ messages have no scope (SDR-0017). Each task: test first in
       agreement, 2026-10-17), then a run in `key`; close or amend `RISK-11`. Run 39026824035, on
       a temporary policy with a new destination (`uske-example/alpine-repaired-key`): repaired,
       promoted, signed with a key, with no Rekor entry. `RISK-11` closed.
-- [ ] 8. Docs, then green PR.
+- [x] 8. Docs, then green PR.
