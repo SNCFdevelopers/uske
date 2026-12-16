@@ -28,7 +28,7 @@ jobs:
       contents: write
       packages: write
       id-token: write
-    uses: ./.github/workflows/extra-screen.yml
+    uses: $/.github/workflows/extra-screen.yml
     with:
       policy: ${{ inputs.policy || 'examples/github/policies/alpine.yaml' }}
       registries: '{"ghcr": {"host": "ghcr.io"}, "transit": {"host": "ghcr.io/sncfdevelopers/uske-transit"}}'
