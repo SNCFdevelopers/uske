@@ -290,16 +290,17 @@ agent:
 writing:
   glossary: docs/glossary.md
   loanwords: keep
-  reading_time:
-    adr: 2
-    change: 2
-    docs: 2
-    pull_request: 1
+  sentence_length:
+    english: 25
+    french: 25
+  summary:
+    adr: 40
+    change: 40
+    track:
 ```
 
-- Write the term of the glossary at `writing.glossary`, never a form from the `avoid <language>` column of the language you are writing, in documentation, code comments, commit messages and pull requests.
-- For a technical term the glossary lacks, follow `writing.loanwords`, and propose an entry in a pull request, which a person accepts.
-- Keep each document within its `writing.reading_time` budget, at 200 words a minute; move what does not fit to the layer it belongs to instead of compressing it.
+- Write the glossary's term at `writing.glossary`, never a form from the `avoid <language>` column of the language you write. For a term it lacks, follow `writing.loanwords`, and propose an entry in a pull request.
+- Put one idea in each sentence, within `writing.sentence_length` words for its language. List three or more parallel items or steps. Keep the reasoning in prose.
 
 ### Reading load (ontrack-engineering/ADR-0029-reading-load)
 
