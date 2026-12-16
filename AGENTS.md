@@ -28,6 +28,15 @@ Tools outside the package manager are pinned in `mise.toml` and `mise.lock`. Onc
 
 `uske` owns its `.github/` files; the rules shared with `regis` and `knock` come from the ontrack-engineering ADRs in `docs/adr/ontrack-engineering/`. A workflow specific to `uske` is named `extra-*.yml`.
 
+## Releases
+
+A release is not finished until its highlights are written (ADR-0012, `delivery.release_notes: highlights`). Once Release Please has tagged `vX.Y.Z`, write a short text for consumers in `highlights.md`: what the release brings, what they must do, and every ADR it revises. Then put it at the head of the GitHub release, never in the release pull request, which Release Please rewrites at every merge:
+
+```bash
+{ cat highlights.md; echo; gh release view vX.Y.Z --json body -q .body; } > notes.md
+gh release edit vX.Y.Z --notes-file notes.md
+```
+
 ## gstack (recommended)
 
 This project uses [gstack](https://github.com/garrytan/gstack) for AI-assisted workflows.
