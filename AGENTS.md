@@ -18,7 +18,7 @@ CI only calls these mise tasks (`mise tasks` lists them), the same names in `reg
 ```bash
 mise run test       # pytest with branch coverage, blocking under 90 %
 mise run lint       # ruff, then the manifests rendered by kustomize and validated by argo lint
-mise run security   # pip-audit, blocking from HIGH
+mise run security   # Grype on a syft SBOM, fails on a fixable critical (as security.yml)
 mise run image      # builds the image and runs it once
 ```
 

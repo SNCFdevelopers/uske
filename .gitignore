@@ -11,3 +11,4 @@ node_modules
 .nanopm
 /CONTEXT.md
 .coverage
+sbom.cdx.json
