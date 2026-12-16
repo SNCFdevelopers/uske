@@ -138,8 +138,9 @@ then `github/codeql-action/upload-sarif` (or `actions/upload-artifact`),
 and a separate `semgrep scan --error --severity ERROR` step that fails the
 job.
 
-**Ruling.** Ruled by Tristan Rivoallan on 2026-12-12: the recommendation is adopted as is. `.github/settings.json`
-declares CodeQL (`code_scanning_default_setup: configured`) with a
+**Ruling.** Ruled by Tristan Rivoallan on 2026-12-12: the recommendation is adopted as is. `.github/workflows/codeql.yml`
+runs CodeQL in the advanced setup (default setup is `not-configured` in
+`.github/settings.json`), and the ruleset requires its results with a
 `security_alerts_threshold` of `critical`, to be lowered to `high`. CodeQL
 needs a public repository (or GitHub Advanced Security); uske is ruled with
 a public repository in view.
