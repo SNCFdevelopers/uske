@@ -17,4 +17,4 @@
 
 - [x] 3.1 Bench: a job that judged is re-run, and the cited report stays on the branch (run
       39028551786).
-- [ ] 3.2 Pull request green, then archive `screen-workflow-followups` and this change.
+- [x] 3.2 Pull request green, then archive `screen-workflow-followups` and this change.

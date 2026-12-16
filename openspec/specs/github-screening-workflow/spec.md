@@ -109,16 +109,16 @@ a GitHub-hosted runner, with no other declaration from the caller than the `tran
 ### Requirement: The journal lives on a dedicated branch of the calling repository
 
 The workflow SHALL read and write the journal on the `journal-branch` branch of the calling repository,
-checked out as `uske`'s results directory before the screening. If the branch is missing, the
-workflow SHALL create it as an orphan, with no other file than a `.gitignore` that excludes
-`reports/`. The workflow MUST NOT write to any other branch.
+checked out as `uske`'s results directory before the screening, outside the calling
+repository's workspace. If the branch is missing, the workflow SHALL create it as an orphan, with an
+empty commit. The workflow MUST NOT write to any other branch.
 
 #### Scenario: First run
 
 - **GIVEN** a repository without an `uske-journal` branch
 - **WHEN** the workflow screens a policy one of whose digests is due
 - **THEN** the `uske-journal` branch exists, with no common ancestor with the default branch
-- **AND** it carries the policy's journal, and no report
+- **AND** it carries the policy's journal and the reports its lines cite
 
 #### Scenario: Two simultaneous first runs
 
@@ -139,13 +139,20 @@ workflow SHALL create it as an orphan, with no other file than a `.gitignore` th
 - **WHEN** the workflow screens a policy
 - **THEN** `main` receives no commit, and the run succeeds
 
+#### Scenario: A calling repository that holds a `results/` directory
+
+- **GIVEN** a calling repository that tracks a `results/` directory on its default branch
+- **WHEN** the workflow screens a policy
+- **THEN** the journal branch is checked out without colliding with that directory, and the screening takes place
+
 ### Requirement: The journal is pushed before the next placement, and again at the end
 
-After each journal write, the workflow SHALL commit the policy's journal and
-push it to `journal-branch`. If the push is refused, it SHALL retry on a rebase, three times at
-most. A failure beyond that MUST stop the policy, placing nothing more, and make the job fail.
-At the end of the job, whether the screening succeeded or not, the workflow SHALL commit and push
-the policy's journal again, and MUST make the job fail if this last push fails.
+After each journal write, the workflow SHALL commit the policy's journal and the
+policy's reports, then push them to `journal-branch`. If the push is refused, it SHALL
+retry on a rebase, three times at most. A failure beyond that MUST stop the policy, placing
+nothing more, and make the job fail. At the end of the job, whether the screening succeeded or not, the
+workflow SHALL commit and push the policy's journal and reports again, and MUST
+make the job fail if this last push fails.
 
 #### Scenario: A concurrent push
 
@@ -191,26 +198,46 @@ nothing. Two runs for policies with different names SHALL run together.
 - **WHEN** a run is called for policy `y`
 - **THEN** it starts without waiting, and both journals end up on the branch
 
-### Requirement: The reports go into an archive attached to the run
+### Requirement: The cited reports are committed with the line that cites them
 
-The workflow SHALL publish, as an archive attached to the run, the reports that `uske`
-kept. The archive is named after the policy's `metadata.name` and keeps the path of
-each report relative to the results. The workflow SHALL publish it even when the job fails, with
-the retention of the `report-retention-days` input. It MUST NOT commit the reports.
+The workflow SHALL commit the reports that `uske` kept for the policy under
+`reports/<metadata.name>/`, on `journal-branch`, in the commit that carries the first line that
+cites them, at the exact path it cites. It MUST NOT commit another policy's reports.
+It SHALL also publish those the run wrote, and only those, as an archive
+attached to the run, named after the policy's `metadata.name`, even when the job fails, with the retention of the
+`report-retention-days` input.
 
 #### Scenario: A refusal
 
 - **GIVEN** a policy one of whose digests is refused
 - **WHEN** the run ends
-- **THEN** the run's archive contains the report cited by the refusal line, at the exact path
-  it cites, `sha256:` included
-- **AND** the `journal-branch` branch contains no report
+- **THEN** the `journal-branch` branch carries the report cited by the refusal line, at the exact path
+  it cites, `sha256:` included, in the commit that carries that line
+- **AND** the run's archive contains it at the same path
+
+#### Scenario: A re-run job
+
+- **GIVEN** a first attempt that pushed a refusal line and its report
+- **WHEN** the job is re-run, and GitHub deletes the first attempt's archive
+- **THEN** the report cited by the line stays on the branch
+
+#### Scenario: The archive does not copy the branch
+
+- **GIVEN** a `journal-branch` branch that already carries the reports of a previous run
+- **WHEN** the run judges a new digest
+- **THEN** the run's archive contains only that digest's report
+
+#### Scenario: A branch created before this change
+
+- **GIVEN** a `journal-branch` branch whose `.gitignore` excludes `reports/`
+- **WHEN** the workflow pushes a line that cites a report
+- **THEN** the report is committed all the same
 
 #### Scenario: A failure after a judgment
 
 - **GIVEN** a judge that returned its report, then a placer that fails
 - **WHEN** the job fails
-- **THEN** the report archive is published all the same
+- **THEN** the final step commits and pushes the report, and the archive is published all the same
 
 ### Requirement: A business outcome does not make the job fail
 
@@ -271,3 +298,15 @@ commit: `v<major>.<minor>` while `uske` is in 0.x, then `v<major>` from 1.0 on.
 - **GIVEN** the publication of version `1.2.0`
 - **WHEN** the moving tag workflow runs
 - **THEN** the `v1` tag names the commit of `1.2.0`
+
+### Requirement: The grype database is shared from one run to the next, even after a failure
+
+The workflow SHALL keep the grype database in the Actions cache, one per UTC day. When the
+day's cache is missing, it SHALL download it once and save it before the screening, so that a
+screening that fails does not lose the downloaded database.
+
+#### Scenario: A screening that fails
+
+- **GIVEN** a run without the day's cache, whose screening fails
+- **WHEN** a second run of the same day starts
+- **THEN** it restores the database from the cache, without downloading it
