@@ -11,7 +11,7 @@ on:
         type: string
         required: true
       registries:
-        description: KNOCK_REGISTRIES, JSON sans identifiants
+        description: KNOCK_REGISTRIES, JSON without credentials
         type: string
         required: true
       transit:

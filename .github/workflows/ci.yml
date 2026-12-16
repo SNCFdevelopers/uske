@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 env:
-  UV_LOCKED: "1" # uv run échoue si uv.lock ne correspond plus à pyproject.toml
+  UV_LOCKED: "1" # uv run fails when uv.lock no longer matches pyproject.toml
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -24,29 +24,29 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Aucune donnée nanopm suivie
+      - name: No nanopm data tracked
         run: "! git ls-files .nanopm CONTEXT.md | grep ."
-      - name: Actions épinglées par SHA
+      - name: Actions pinned by SHA
         run: |
-          # grep rend 1 s'il ne trouve rien (normal) et 2 s'il échoue (fichier illisible) : seul 2 fait échouer l'étape.
+          # grep returns 1 when it finds nothing (normal) and 2 when it fails (unreadable file): only 2 fails the step.
           uses="$(grep -nE '^\s*-?\s*uses:\s*[^./[:space:]][^@[:space:]]*@' .github/workflows/*.y*ml || [ $? -eq 1 ])"
-          uses="$(printf '%s\n' "$uses" | grep -v 'uses:[[:space:]]*docker://' || true)" # les docker:// ont leur propre contrôle
+          uses="$(printf '%s\n' "$uses" | grep -v 'uses:[[:space:]]*docker://' || true)" # docker:// references have their own check
           bad="$(printf '%s\n' "$uses" | grep -vE -e '@[0-9a-f]{40}([[:space:]]|$)' -e '^$' || [ $? -eq 1 ])"
           if [ -n "$bad" ]; then
             printf '%s\n' "$bad"
-            echo "::error::Épingler chaque action sur un SHA complet de 40 caractères."
+            echo "::error::Pin every action to a full 40-character SHA."
             exit 1
           fi
           docker="$(grep -nE 'uses:\s*docker://' .github/workflows/*.y*ml || [ $? -eq 1 ])"
           bad="$(printf '%s\n' "$docker" | grep -vE -e '@sha256:' -e '^$' || [ $? -eq 1 ])"
           if [ -n "$bad" ]; then
             printf '%s\n' "$bad"
-            echo "::error::Épingler chaque image docker:// sur un digest @sha256:."
+            echo "::error::Pin every docker:// image to an @sha256: digest."
             exit 1
           fi
-      - name: Self-test des réglages
+      - name: Settings self-test
         run: .github/apply-settings.sh --self-test
-      - name: Liens Markdown internes
+      - name: Internal Markdown links
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           args: >-
