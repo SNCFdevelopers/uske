@@ -1,4 +1,4 @@
-# Read by syft in CI (security.yml) and by `make security`.
+# Read by syft in CI (security.yml) and by `mise run security`.
 # Development dependencies are scanned too (ADR-0019 rule 2).
 javascript:
   include-dev-dependencies: true
