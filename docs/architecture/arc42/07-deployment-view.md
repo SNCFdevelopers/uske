@@ -93,7 +93,7 @@ flowchart LR
     sj --- res
   end
   caller -->|"<code>uses:</code> … <code>@v0.N</code>"| nj --> sj
-  res -->|"push after each write, and at the end"| jb[("Branch <code>uske-journal</code><br>of the policy repository")]
+  res -->|"push after each write, and at the end"| jb[("Branch <code>uske-journal</code><br>of the policy repository<br>journal and cited reports")]
   sj -->|"<code>reports.tar</code>"| art[("Run artifact<br><code>uske-reports-&lt;name&gt;</code>")]
   sj <-->|"<code>grype-db-&lt;day&gt;</code>"| cache[("Actions cache")]
   kn -->|"HTTPS"| reg[("Registry<br>GHCR, the only one the workflow logs in to")]
@@ -107,8 +107,8 @@ flowchart LR
 | Job `screen` | A whole screening of one policy, by `uske screen` | `contents`, `packages` and `id-token: write`, granted by the caller; one lock per policy name (`concurrency`), at most one run waiting |
 | `regis` and `knock` containers | The judge and the placer, each in its image, started by `uske` through `USKE_REGIS_CMD` and `USKE_KNOCK_CMD` | Versions pinned in the workflow, followed by Renovate; host network, runner uid, the work directory under `$RUNNER_TEMP` mounted at the same path |
 | `buildkitd` container | Rebuilds, by `transform:` and by remediation | Privileged, published on `127.0.0.1` only; acceptable on a throwaway hosted runner |
-| Branch `uske-journal` | The journal, one file per policy | Cloned under `$RUNNER_TEMP`, outside the caller's checkout; born orphan, written only by the hook (`USKE_AFTER_RECORD`) and the final push, three rebases at most; never protected against the workflow |
-| Run artifact | The reports, as one `reports.tar` that keeps the paths the journal lines cite | Re-running the job deletes the artifact of its earlier attempt (RISK-13); `report-retention-days`, 90 by default and at most on a public repository |
+| Branch `uske-journal` | The journal, one file per policy, and the reports its lines cite, each committed with the first line that cites it | Cloned under `$RUNNER_TEMP`, outside the caller's checkout; born orphan by an empty commit, written only by the hook (`USKE_AFTER_RECORD`) and the final push, three rebases at most; never protected against the workflow |
+| Run artifact | A copy of the reports this run wrote, as one `reports.tar` that keeps the paths the journal lines cite | Re-running the job deletes the copy of its earlier attempt, not the reports on the branch (RISK-13); `report-retention-days`, 90 by default and at most on a public repository |
 | Actions cache | The `grype` database, one per UTC day, shared by the judgements of a run | Filled once by `grype db update` when empty, and saved at once, before the screening, so a failed screening does not lose it; `GRYPE_DB_AUTO_UPDATE=false` in `regis` |
 | Credentials | The registry token (secret `registry-token`, else `GITHUB_TOKEN`) for `ghcr.io`, the only registry the workflow logs in to, in `config.json`, mounted read-only in `regis` and `knock`; the journal token only in the hook's git calls; the signing identity (the run's OpenID Connect token, which Sigstore's certificate authority, Fulcio, turns into a certificate, logged in its public transparency log, Rekor) or the `cosign-key`, in `knock` only | No input is interpolated into a script; secrets cross into a container by name only |
 

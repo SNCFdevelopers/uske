@@ -164,9 +164,7 @@ jobs:
               rc=$?
               [ "$rc" -eq 2 ] || exit "$rc"
               git init -q -b "$JOURNAL_BRANCH" "$RESULTS"
-              printf 'reports/\n' > "$RESULTS/.gitignore"
-              git -C "$RESULTS" add .gitignore
-              git -C "$RESULTS" commit -q -m "journal: create the branch"
+              git -C "$RESULTS" commit -q --allow-empty -m "journal: create the branch"
               git -C "$RESULTS" remote add origin "$JOURNAL_REMOTE"
               if ! git -C "$RESULTS" -c "http.extraheader=$auth" push -q origin "HEAD:$JOURNAL_BRANCH"; then
                 exists
@@ -174,14 +172,20 @@ jobs:
                 clone
               fi
             fi
+            # Clone marker: the archive only takes the reports written after it.
+            touch "$RESULTS/.git/uske-cloned"
           HOOK: |
             #!/bin/sh
-            # USKE_AFTER_RECORD: commits the policy's journal and pushes it; three rebases
-            # at most. A failure stops the policy, with nothing more placed (SDR-0021).
+            # USKE_AFTER_RECORD: commits the policy's journal and its reports, then pushes
+            # them; three rebases at most. A failure stops the policy, with nothing more placed
+            # (SDR-0021). uske copies a report before the line that cites it, so the line's
+            # commit carries its report, which a re-run job does not lose with the artifact
+            # (RISK-13). -f: a branch created by v0.11.0 ignores reports/ in its .gitignore.
             set -eu
             auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')"
             g() { git -C "$USKE_RESULTS" -c "http.extraheader=$auth" "$@"; }
-            g add -- "$USKE_POLICY.jsonl"
+            g add -f -- "$USKE_POLICY.jsonl"
+            [ ! -d "$USKE_RESULTS/reports/$USKE_POLICY" ] || g add -f -- "reports/$USKE_POLICY"
             g diff --cached --quiet || g commit -q -m "journal ($USKE_POLICY) : $USKE_STEP, $RUN_URL"
             for attempt in 1 2 3; do
               g push -q origin "HEAD:$JOURNAL_BRANCH" && exit 0
@@ -280,15 +284,20 @@ jobs:
         run: |
           [ -f "$RESULTS/$USKE_POLICY.jsonl" ] || exit 0
           USKE_RESULTS="$RESULTS" "$RUNNER_TEMP/after-record.sh"
-      - name: Archive the reports
+      - id: archive
+        name: Archive the reports
         if: always()
+        # This run's only: the clone already holds the reports committed before it.
         run: |
-          [ ! -d "$RESULTS/reports" ] || tar -C "$RESULTS" -cf "$RUNNER_TEMP/reports.tar" reports
+          [ -f "$RESULTS/.git/uske-cloned" ] && [ -d "$RESULTS/reports" ] || exit 0
+          cd "$RESULTS"
+          find reports -type f -newer .git/uske-cloned > "$RUNNER_TEMP/reports.list"
+          [ ! -s "$RUNNER_TEMP/reports.list" ] || tar -cf "$RUNNER_TEMP/reports.tar" -T "$RUNNER_TEMP/reports.list"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          # A replayed job deletes the archive of its previous attempt, whatever its name
-          # (probe of 2026-10-17): an attempt suffix would not keep it (RISK-13).
+          # A copy: a re-run job deletes the artifact of its earlier attempt (probe of
+          # 2026-10-17); the cited reports live on the journal branch (RISK-13).
           name: uske-reports-${{ needs.name.outputs.name }}
           path: ${{ runner.temp }}/reports.tar
           retention-days: ${{ inputs.report-retention-days }}

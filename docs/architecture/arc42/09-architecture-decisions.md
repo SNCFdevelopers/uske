@@ -52,6 +52,7 @@ which is a log and not the list of what is in force.
 | [SDR-0025](../../adr/local/SDR-0025-journal-en-segments.md) | In the cluster, the journal as immutable segments under a versioned S3 prefix | accepted | 2026-11-14 | Contestability, against Thinness | yes — change `journal-stockage-objet` |
 | [SDR-0026](../../adr/local/SDR-0026-drop-the-shared-ci-socle.md) | No CI socle shared with `regis` and `knock`: `uske` owns its `.github/` | accepted | 2026-12-12 | Operability | yes — `socle-drift` removed |
 | [SDR-0027](../../adr/local/SDR-0027-commit-scopes-without-socle.md) | Commit scopes without `socle` | accepted | 2026-12-12 | Contestability | yes |
+| [0030](../../adr/local/0030-reports-on-the-journal-branch.md) | Off the cluster, the reports a journal line cites live on the journal branch (amends `SDR-0023`) | accepted | 2026-12-16 | Contestability, against Thinness | yes — tests of the journal hook; the bench re-ran a job that judged (run 39028551786) and kept its report |
 
 ### The ontrack-engineering track
 
