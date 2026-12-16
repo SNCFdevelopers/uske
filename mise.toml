@@ -23,7 +23,16 @@ vale = "3.29.0"
 syft = "1.57.2"
 grype = "0.122.1"
 
-# Task runner (local SDR-0028). The CI calls only these tasks: `mise tasks` lists them.
+# Task runner (ADR-0031, tasks.runner: mise). The CI calls these tasks: `mise tasks` lists them.
+# setup, test, lint, build and check are the five names every repository answers.
+
+[tasks.setup]
+description = "What a fresh checkout needs: the pinned tools, then the Python and npm dependencies"
+run = """
+mise install --locked
+uv sync --locked
+npm ci
+"""
 
 [tasks.lint]
 description = "ruff, then the manifests rendered by kustomize, validated by argo and read by their test"
@@ -52,12 +61,14 @@ s=0; grype sbom:sbom.cdx.json --fail-on critical --only-fixed || s=$?; rm -f sbo
 description = "zizmor on the workflows (ADR-0011)"
 run = "zizmor .github/workflows"
 
+[tasks.build]
+description = "Build the image a release ships, tagged uske:ci"
+run = "docker build -t uske:ci ."
+
 [tasks.image]
 description = "Build the image and test it"
-run = """
-docker build -t uske:ci .
-CI_IMAGE=uske:ci mise run smoke
-"""
+depends = ["build"]
+run = "CI_IMAGE=uske:ci mise run smoke"
 
 [tasks.smoke]
 description = "Check that an image starts: CI_IMAGE=<ref> mise run smoke"
@@ -66,3 +77,8 @@ run = 'docker run --rm "${CI_IMAGE:-uske:ci}" --help'
 [tasks.settings]
 description = "Apply .github/settings.json to the repository"
 run = ".github/apply-settings.sh"
+
+[tasks.check]
+description = "Every step the pull request gate blocks on, outside CI, ontrack check included: run before pushing"
+depends = ["lint", "test", "audit", "security", "image"]
+run = "npx --no-install ontrack check"
