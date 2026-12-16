@@ -57,11 +57,11 @@ permissions: {}
 
 env:
   USKE_VERSION: 0.11.1 # x-release-please-version
-  # renovate: datasource=docker depName=ghcr.io/sncfdevelopers/regis
+  # Dependabot updates .github/images/regis.Dockerfile; copy its version here.
   REGIS_VERSION: 0.44.0
-  # renovate: datasource=docker depName=ghcr.io/sncfdevelopers/knock
+  # Dependabot updates .github/images/knock.Dockerfile; copy its version here.
   KNOCK_VERSION: 0.18.0
-  # renovate: datasource=docker depName=moby/buildkit
+  # Dependabot updates .github/images/buildkit.Dockerfile; copy its version here.
   BUILDKIT_VERSION: v0.34.0
 
 jobs:

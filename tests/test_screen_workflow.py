@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import shlex
 import shutil
 import subprocess
@@ -553,16 +552,21 @@ class Shape(unittest.TestCase):
             "-p 127.0.0.1:1234:1234", step(self.workflow, "screen", "tools")["run"]
         )
 
-    def test_each_image_version_is_followed_by_renovate(self) -> None:
-        lines = SCREEN.read_text().splitlines()
-        versions = [
-            i
-            for i, line in enumerate(lines)
-            if re.match(r"\s+(REGIS|KNOCK|BUILDKIT)_VERSION:", line)
-        ]
-        self.assertEqual(len(versions), 3)
-        for i in versions:
-            self.assertRegex(lines[i - 1], r"# renovate: datasource=docker depName=\S+")
+    def test_each_image_version_matches_its_dependabot_pin(self) -> None:
+        env = load(SCREEN)["env"]
+        pins = {
+            "REGIS_VERSION": ("regis", "ghcr.io/sncfdevelopers/regis:{}-full"),
+            "KNOCK_VERSION": ("knock", "ghcr.io/sncfdevelopers/knock:{}"),
+            "BUILDKIT_VERSION": ("buildkit", "moby/buildkit:{}"),
+        }
+        for var, (name, ref) in pins.items():
+            dockerfile = ROOT / ".github" / "images" / f"{name}.Dockerfile"
+            froms = [
+                line.split()[1]
+                for line in dockerfile.read_text().splitlines()
+                if line.startswith("FROM ")
+            ]
+            self.assertEqual(froms, [ref.format(env[var])], var)
 
 
 class Example(unittest.TestCase):

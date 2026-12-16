@@ -1,0 +1,46 @@
+# Dependency updates (ADR-0018). Every ecosystem Renovate covered. Patch updates auto-merge through dependabot-automerge.yml.
+version: 2
+
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "07:00", timezone: Europe/Paris }
+    cooldown: { default-days: 7 } # never a release under 7 days old (ADR-0020 asks 3, zizmor 7)
+    labels: [dependencies]
+    # Runtime dependencies give fix(deps), so a patch release; dev ones give build(deps-dev).
+    commit-message: { prefix: fix, prefix-development: build, include: scope }
+    groups:
+      python-patch:
+        update-types: [patch]
+
+  - package-ecosystem: docker
+    # .github/images/ only holds the images extra-screen.yml pins; a test keeps the two in step.
+    directories: [/, /.github/images]
+    schedule: { interval: weekly, day: monday, time: "07:00", timezone: Europe/Paris }
+    cooldown: { default-days: 7 }
+    labels: [dependencies]
+    commit-message: { prefix: fix, include: scope } # the images are the product
+    ignore:
+      # A minor or major Python upgrade of the base image is a decision, not an update.
+      - dependency-name: python
+        update-types: [version-update:semver-minor, version-update:semver-major]
+    groups:
+      docker-patch:
+        update-types: [patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "07:00", timezone: Europe/Paris }
+    cooldown: { default-days: 7 }
+    labels: [dependencies]
+    commit-message: { prefix: ci, include: scope }
+    groups:
+      actions-patch:
+        update-types: [patch]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "07:00", timezone: Europe/Paris }
+    cooldown: { default-days: 7 }
+    labels: [dependencies]
+    commit-message: { prefix: build, include: scope }

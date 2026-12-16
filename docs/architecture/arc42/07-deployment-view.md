@@ -105,7 +105,7 @@ flowchart LR
 |---------|-----------------|----------------------|
 | Job `name` | The policy's `metadata.name`, read by `uske list` | `contents: read`; fails if the path names no policy, or more than one |
 | Job `screen` | A whole screening of one policy, by `uske screen` | `contents`, `packages` and `id-token: write`, granted by the caller; one lock per policy name (`concurrency`), at most one run waiting |
-| `regis` and `knock` containers | The judge and the placer, each in its image, started by `uske` through `USKE_REGIS_CMD` and `USKE_KNOCK_CMD` | Versions pinned in the workflow, followed by Renovate; host network, runner uid, the work directory under `$RUNNER_TEMP` mounted at the same path |
+| `regis` and `knock` containers | The judge and the placer, each in its image, started by `uske` through `USKE_REGIS_CMD` and `USKE_KNOCK_CMD` | Versions pinned in the workflow, followed by Dependabot through `.github/images/`; host network, runner uid, the work directory under `$RUNNER_TEMP` mounted at the same path |
 | `buildkitd` container | Rebuilds, by `transform:` and by remediation | Privileged, published on `127.0.0.1` only; acceptable on a throwaway hosted runner |
 | Branch `uske-journal` | The journal, one file per policy | Cloned under `$RUNNER_TEMP`, outside the caller's checkout; born orphan, written only by the hook (`USKE_AFTER_RECORD`) and the final push, three rebases at most; never protected against the workflow |
 | Run artifact | The reports, as one `reports.tar` that keeps the paths the journal lines cite | Re-running the job deletes the artifact of its earlier attempt (RISK-13); `report-retention-days`, 90 by default and at most on a public repository |

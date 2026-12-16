@@ -41,10 +41,10 @@ screening : tout passe par le verbe.
 
 ### Requirement: Un trio d'images épinglé par version d'`uske`
 
-Le workflow SHALL désigner les images de `regis` (variante `-full`), de `knock` et de BuildKit par
-une version écrite dans le fichier, chacune suivie par un commentaire `# renovate:`. Il SHALL
-installer le code d'`uske` de la version que porte le workflow. Il MUST NOT offrir d'entrée qui
-remplace l'une de ces images.
+The workflow SHALL name the images of `regis` (`-full` variant), `knock` and BuildKit by a
+version written in the file, each equal to the pin Dependabot updates in `.github/images/`. It
+SHALL install the `uske` code of the version the workflow carries. It MUST NOT offer an input that
+replaces one of these images.
 
 #### Scenario: Deux appels à la même version
 
