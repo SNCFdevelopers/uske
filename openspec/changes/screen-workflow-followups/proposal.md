@@ -1,3 +1,8 @@
+---
+summary: >-
+  Close the six follow-ups of the reusable workflow's final review: key mode on the bench, results outside the workspace, the grype cache, artifact names, pinned dependencies and an unread playbook.
+---
+
 # Proposal: the follow-ups of the reusable workflow's final review
 
 Follow-ups of the `github-action` change (archived on 2026-10-17), raised by its final review. Quality

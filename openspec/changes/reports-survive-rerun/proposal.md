@@ -1,3 +1,8 @@
+---
+summary: >-
+  The journal hook commits each policy's reports with its journal, so a re-run of the screen job no longer loses the reports its journal lines cite.
+---
+
 # Proposal: cited reports survive a re-run of the job
 
 Follow-up of the change `screen-workflow-followups`, which recorded RISK-13 without fixing it.

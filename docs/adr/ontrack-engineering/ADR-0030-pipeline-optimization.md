@@ -6,10 +6,10 @@ summary: >-
   An agent speeds up CI by skipping jobs, never the pipeline a merge waits
   for, and caches only in untrusted jobs. Every job has a timeout, and a
   new push cancels the superseded run.
-status: proposed
+status: accepted
 revision: 1
-date:
-authors: []
+date: 2026-12-16
+authors: [Tristan Rivoallan]
 supersedes: []
 check: npx --no-install ontrack-engineering-check ADR-0030
 instructions:
@@ -18,15 +18,15 @@ instructions:
   - "Give every job a timeout within `pipeline.timeout`. Let a new push cancel the superseded run of a change, never a run on the default branch or a release."
 traits:
   pipeline:
-    timeout:
-    cache:
+    timeout: 30
+    cache: untrusted-only
 ---
 
 # Pipeline optimization
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -73,15 +73,14 @@ How to write each, with examples:
 | `pipeline.timeout` | `30` | runs take minutes; thirty stops a hang long before the forge does |
 | `pipeline.cache` | `untrusted-only` | a cache saves minutes where nothing trusted runs |
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001, ADRs](ADR-0001-record-architecture-decisions.md).
+**Ruling.** Ruled by Tristan Rivoallan on 2026-12-16, with the recommended
+values. Both are absent today, so they are gaps to close, as
+`ontrack check` lists them:
 
-**The `check:` line stays.** Once this ADR is `accepted`, `ontrack check`
-reads the committed pipeline against your forge's column. In GitHub
-Actions, it also reads the ruleset's required checks.
-Outside it, a workflow filtered on paths leaves rule 1 unread: the check
-exits 78, "not checked". On GitLab, it reads the root `.gitlab-ci.yml`.
+- no job sets `timeout-minutes`;
+- six workflows run on pull requests with no concurrency group;
+- three trusted jobs cache: `release-please` and `publish` in
+  `release.yml`, and `screen` in `extra-screen.yml`.
 
 ## Consequences
 

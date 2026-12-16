@@ -2,8 +2,8 @@
 adr: SDR-0028
 slug: mise-as-task-runner
 title: mise tasks as the task runner
-status: proposed
-date: 2026-12-12
+status: accepted
+date: 2026-12-16
 authors: [Tristan Rivoallan]
 supersedes: []
 ---
@@ -12,7 +12,7 @@ supersedes: []
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -40,3 +40,13 @@ in `mise.lock` for the four platforms the lockfile covers, and `ci-tools` disapp
 - `smoke` reads its image from `CI_IMAGE` instead of a make variable:
   `CI_IMAGE=<ref> mise run smoke`.
 - Each CI job installs mise with `jdx/mise-action` before its first task.
+
+### Departures
+
+Two CI steps do not go through `mise run`, by choice:
+
+- `security.yml` runs Syft and Grype through the pinned `anchore/sbom-action` and
+  `anchore/scan-action`. `mise run security` runs the same versions locally.
+- `ci.yml` keeps two inline shell steps: the guard against committed `.nanopm` and
+  `CONTEXT.md` files, and `.github/apply-settings.sh --self-test`. They check the
+  repository itself and have no local use.
