@@ -227,10 +227,11 @@ vulnerabilities:
 admission:
   approver: person
   install_scripts: ignored
+  first_party: none
 ```
 
 - Take a package's name from its documentation or repository, never from memory, and check that the registry page points back to that repository; in Python, install the distribution name, never the import name.
-- Add a version at least three days old, and declare each addition in the pull request that brings it: name, version, source, why it is needed, and why the standard library or a few lines do not cover it.
+- Add a version at least three days old, unless its provenance attestation names a repository listed in `admission.first_party`, and declare each addition in the pull request that brings it: name, version, source, why it is needed, and why the standard library or a few lines do not cover it.
 - When `admission.approver` is `person`, ask before running any install command, not after; when `admission.install_scripts` is `ignored`, never enable a package's install scripts without naming the exception for approval.
 
 ### Build provenance (ontrack-engineering/ADR-0021-build-provenance)
