@@ -11,9 +11,15 @@ on:
 permissions:
   contents: read
 
+# A new push cancels the superseded pull request run, never a run on main (ADR-0030).
+concurrency:
+  group: extra-vale-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   vale:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -21,4 +27,4 @@ jobs:
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           install_args: vale
-      - run: vale docs openspec
+      - run: mise run vale

@@ -8,10 +8,16 @@ on:
 permissions:
   contents: read
 
+# A new push cancels the superseded pull request run, never a run on main (ADR-0030).
+concurrency:
+  group: dependabot-automerge-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   automerge:
     if: github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write
       pull-requests: write

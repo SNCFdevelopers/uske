@@ -67,6 +67,7 @@ env:
 jobs:
   name:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     outputs:
@@ -111,6 +112,7 @@ jobs:
   screen:
     needs: name
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write
       packages: write
@@ -127,6 +129,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false # trusted job: no cache (ADR-0030)
       # The bench installs uske from the commit under test. The repository is private: `git+https`
       # without a token reads nothing there, actions/checkout uses the run's token.
       - if: inputs.uske-ref != ''
@@ -216,26 +220,14 @@ jobs:
           # and placed without being remediated.
           docker run -d --name buildkitd --privileged -p 127.0.0.1:1234:1234 \
             "moby/buildkit:$BUILDKIT_VERSION" --addr tcp://0.0.0.0:1234
-      - id: grype-date
-        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
-      - id: grype-restore
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/grype-db
-          key: grype-db-${{ steps.grype-date.outputs.day }}
-      - name: Fill the grype database once a day
+      # No cache in a trusted job (ADR-0030): the database is downloaded on each run.
+      - name: Fill the grype database
         run: |
           G="$RUNNER_TEMP/grype-db"
           mkdir -p "$G"
-          [ -n "$(ls -A "$G")" ] || docker run --rm --user "$(id -u):$(id -g)" -v "$G:/grype-db" \
+          docker run --rm --user "$(id -u):$(id -g)" -v "$G:/grype-db" \
             -e GRYPE_DB_CACHE_DIR=/grype-db -e GRYPE_CHECK_FOR_APP_UPDATE=false \
             --entrypoint grype "ghcr.io/sncfdevelopers/regis:$REGIS_VERSION-full" db update
-      # Saved before the screening: a failed screening does not lose the downloaded database.
-      - if: steps.grype-restore.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/grype-db
-          key: grype-db-${{ steps.grype-date.outputs.day }}
       - name: Compose the judge and placer commands
         env:
           COSIGN_KEY: ${{ secrets.cosign-key }}

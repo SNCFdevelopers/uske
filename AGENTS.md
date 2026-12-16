@@ -16,11 +16,14 @@ are in the ontrack block below, generated from `docs/adr/` by
 CI only calls these mise tasks (`mise tasks` lists them), the same names in `regis`, `knock` and `uske`.
 
 ```bash
+mise run setup      # pinned tools, uv sync, npm ci
+mise run check      # everything the gate blocks on, ontrack check included: run it before pushing
 mise run test       # pytest with branch coverage, blocking under 90 %
 mise run lint       # ruff, then the manifests rendered by kustomize and validated by argo lint
 mise run security   # Grype on a syft SBOM, fails on a fixable critical (as security.yml)
 mise run audit      # zizmor on the workflows (pinned by mise)
-mise run image      # builds the image and runs it once
+mise run build      # builds the image and runs it once
+mise run vale       # Vale on docs/ and openspec/
 ```
 
 `mise run lint` needs `kubectl` on the `PATH`; mise installs `argo`.

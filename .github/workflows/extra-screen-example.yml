@@ -21,6 +21,11 @@ on:
 
 permissions: {}
 
+# A new push cancels the superseded pull request run, never a run on main (ADR-0030).
+concurrency:
+  group: extra-screen-example-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   screen:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository

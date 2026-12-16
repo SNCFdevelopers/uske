@@ -9,7 +9,8 @@ Apache 2.0 license, as section 5 of the [LICENSE](LICENSE) states. No CLA or
 - Once per clone, install the pinned tools and enable the hooks: `mise trust && mise install --locked`,
   `npm ci`, then `git config core.hooksPath .githooks`. They scan staged changes for secrets and check
   commit messages.
-- Run `mise run lint`, `mise run test` and `mise run security` on your machine. CI runs the same tasks.
+- Run `mise run setup` once, then `mise run check` before pushing: it runs what the CI blocks on,
+  `ontrack check` included.
 - Title the pull request in [Conventional Commits](https://www.conventionalcommits.org/)
   format (`feat: …`, `fix: …`), in English. The title becomes the merged commit, and the
   version and the changelog are derived from it.
@@ -24,7 +25,8 @@ Conventions and architecture notes for this repository are in [AGENTS.md](AGENTS
 mise run test       # pytest, branch coverage, fails under 90 %
 mise run lint       # ruff, then the manifests rendered by kustomize and checked by argo lint
 mise run security   # Grype on a syft SBOM, fails on a fixable critical
-mise run image      # build the image and run it once
+mise run build      # build the image and run it once
+mise run check      # all of the above, plus audit, vale and ontrack check
 ```
 
 The CI's build steps call these tasks and nothing else; it also installs the tools
