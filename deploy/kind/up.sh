@@ -2,17 +2,30 @@
 # Local environment for the uske: kind + Argo Workflows + an S3 gateway for its artifacts + a plain
 # registry for Harbor, the published regis and knock. Then one screening, started by hand.
 #
-#   deploy/kind/up.sh
-#   deploy/kind/up.sh dt      # then Dependency-Track, on that cluster
-#   deploy/kind/up.sh repair  # then the rebuild path, on that cluster: buildkitd and two sources to repair
-#   deploy/kind/up.sh down
+#   mise run bench:up       # deploy/kind/up.sh
+#   mise run bench:dt       # deploy/kind/up.sh dt: then Dependency-Track, on that cluster
+#   mise run bench:repair   # deploy/kind/up.sh repair: then the rebuild path, buildkitd and two sources to repair
+#   mise run bench:down     # deploy/kind/up.sh down
+#
+# kind, kubectl, helm and jq come from mise.toml (`mise install --locked`); Docker, gh, curl and
+# openssl from the machine.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 HERE="$ROOT/deploy/kind"
 CLUSTER=uske
 NS=uske
-KNOCK="ghcr.io/sncfdevelopers/knock@sha256:62373a8baaea7b129e275aac8e7db09db1d6dc5679180ab6cdb49a55365c3be7"  # 0.18.0
+# regis and knock: the digests kustomization.yaml pins, the one place that holds them.
+pinned() {
+  local ref
+  ref="$(sed -n "s|.*{name: $1, newName: \([^,]*\), digest: \"\(sha256:[0-9a-f]\{64\}\)\"}.*|\1@\2|p" "$HERE/kustomization.yaml")"
+  [[ -n "$ref" ]] || { echo "no digest for $1 in $HERE/kustomization.yaml" >&2; exit 1; }
+  echo "$ref"
+}
+KNOCK="$(pinned knock)"
+REGIS="$(pinned regis)"
+# The Argo Workflows chart, whose appVersion matches the argo CLI mise.toml pins.
+ARGO_WORKFLOWS_CHART=@ARGO_WORKFLOWS_CHART@
 REGISTRY="registry.$NS.svc.cluster.local:5000"
 
 CRANE="gcr.io/go-containerregistry/crane/debug@sha256:94f61956845714bea3b788445454ae4827f49a90dcd9dac28255c4cccb6220ad"  # v0.20.3
@@ -138,7 +151,8 @@ kubectl create namespace "$NS" --dry-run=client -o yaml | kubectl apply -f -
 
 # 2. Argo Workflows, watching this namespace only.
 helm repo add argo https://argoproj.github.io/argo-helm >/dev/null 2>&1 || true
-helm upgrade --install argo-workflows argo/argo-workflows --namespace "$NS" --wait \
+helm upgrade --install argo-workflows argo/argo-workflows --version "$ARGO_WORKFLOWS_CHART" \
+  --namespace "$NS" --wait \
   --set singleNamespace=true \
   --set "controller.workflowNamespaces={$NS}" \
   --set "server.authModes={server}"
@@ -163,7 +177,6 @@ rm -f "$archive"
 # 4. TLS and secrets. A self-signed CA and Zot's certificate; a trust bundle (public CAs, which
 # grype needs for its database, plus ours) handed to every tool through SSL_CERT_FILE; knock's
 # test signing key; the registry roster.
-REGIS="ghcr.io/sncfdevelopers/regis@sha256:c8394da029c04d7fb04f9ac2c2fd1943c8b59db131299bd7f05b40d46cb57a7d"  # 0.44.0-full
 if ! kubectl -n "$NS" get secret registry-tls >/dev/null 2>&1; then
   tls="$(mktemp -d)"
   # Full extensions: Python's ssl verifies strictly (key usage on the CA, key identifiers).
@@ -292,11 +305,10 @@ if [[ "$phase" != Succeeded ]]; then
   exit 1
 fi
 
-echo "Ready. Start a screening:"
-echo "  kubectl -n $NS create -f $HERE/screening.yaml && kubectl -n $NS get wf -w"
+echo "Ready. Start a screening: mise run bench:screen"
 echo "Refill the grype database by hand after a long pause: kubectl -n $NS create -f $HERE/grype-db.yaml"
 echo "Argo UI:     kubectl -n $NS port-forward svc/argo-workflows-server 2746:2746  → https://localhost:2746"
 echo "Registry UI: kubectl -n $NS port-forward svc/registry 8082:5000               → https://localhost:8082"
 echo "What knock attached to a placed image, verified: $HERE/attestations.sh 2.0"
-echo "Dependency-Track: $0 dt, then a dt-sync pass: kubectl -n $NS create -f $HERE/sync.yaml"
-echo "Rebuild path: $0 repair, then: kubectl -n $NS create -f $HERE/repair.yaml"
+echo "Dependency-Track: mise run bench:dt, then a dt-sync pass: kubectl -n $NS create -f $HERE/sync.yaml"
+echo "Rebuild path: mise run bench:repair, then: kubectl -n $NS create -f $HERE/repair.yaml"

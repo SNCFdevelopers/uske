@@ -53,14 +53,15 @@ flowchart LR
 
 ## Quick start
 
-uske runs in Kubernetes. With Docker, `kind`, `kubectl` and `helm` installed, start a local
-cluster with Argo Workflows and a registry, then follow the instructions it prints to start a
-screening:
+uske runs in Kubernetes. With Docker, `gh` and [mise](https://mise.jdx.dev) installed, start a local
+cluster with Argo Workflows and a registry, then start a screening:
 
 ```bash
 git clone https://github.com/SNCFdevelopers/uske && cd uske
-deploy/kind/up.sh        # kind + Argo Workflows + a local registry
-deploy/kind/up.sh down   # when you are done
+mise trust && mise install --locked   # kind, kubectl, helm and jq, pinned
+mise run bench:up                     # kind + Argo Workflows + a local registry
+mise run bench:screen                 # one screening, then watch its Workflows
+mise run bench:down                   # when you are done
 ```
 
 To find out why an image was not placed, ask the journal: `uv run uske decisions <image> --results <dir>`
