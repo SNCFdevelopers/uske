@@ -21,10 +21,15 @@ cluster, and is the only one that runs `regis` and `knock` (see [Screen locally]
 
 ```bash
 docker build -t uske .        # the image the workflow runs
-deploy/kind/up.sh             # kind + Argo Workflows + Zot for Harbor; prints how to start a screening
-deploy/kind/up.sh repair      # on that cluster: buildkitd and two sources to repair (tens of GB)
-deploy/kind/up.sh down
+mise install --locked         # kind, kubectl, helm and jq at the versions mise.toml pins
+mise run bench:up             # kind + Argo Workflows + Zot for Harbor (deploy/kind/up.sh)
+mise run bench:screen         # one screening, then watch its Workflows
+mise run bench:repair         # on that cluster: buildkitd and two sources to repair (tens of GB)
+mise run bench:down
 ```
+
+The bench also needs Docker, `gh`, `curl` and `openssl` on the machine. `mise tasks` lists the
+`bench:*` tasks; each one calls [`deploy/kind/up.sh`](../../deploy/kind/up.sh).
 
 The `regis` and `knock` packages on ghcr.io are private: `up.sh` pulls them with a token that can read packages,
 `GHCR_USER` and `GHCR_TOKEN` if set, the `gh` CLI's login otherwise.

@@ -1,9 +1,22 @@
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   // Local ADR 0029: Dependabot updates every package manager (ADR-0018). Renovate only updates
-  // the versions written in workflows after a `# renovate: datasource=... depName=...` comment.
+  // what Dependabot cannot read: the versions written in workflows after a
+  // `# renovate: datasource=... depName=...` comment, and, with local ADR 0031, mise.toml with
+  // its mise.lock and the Helm charts deploy/kind/up.sh pins after the same comment.
   extends: ["customManagers:githubActionsVersions"],
-  enabledManagers: ["custom.regex"],
+  enabledManagers: ["custom.regex", "mise"],
+  customManagers: [
+    {
+      customType: "regex",
+      managerFilePatterns: ["/^deploy/kind/up\\.sh$/"],
+      matchStrings: [
+        "# renovate: datasource=(?<datasource>\\S+) registryUrl=(?<registryUrl>\\S+) depName=(?<depName>\\S+)\\n[A-Z_]+=(?<currentValue>\\S+)",
+      ],
+    },
+  ],
+  // mise.lock is refreshed with `mise lock` in safe mode, with the mise version CI pins.
+  constraints: { mise: "2026.12.6" },
   timezone: "Europe/Paris",
   schedule: ["before 9am on monday"],
   labels: ["dependencies"],
@@ -16,5 +29,10 @@
   packageRules: [
     // As ADR-0018: only patches merge without a person.
     { matchUpdateTypes: ["patch"], automerge: true },
+    // The argo CLI and the chart that runs the same Argo Workflows move together.
+    {
+      matchPackageNames: ["argoproj/argo-workflows", "github:argoproj/argo-workflows", "argo-workflows"],
+      groupName: "Argo Workflows",
+    },
   ],
 }

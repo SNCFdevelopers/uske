@@ -2,30 +2,30 @@
 
 lockfile_version = 5
 
-[[tools.argo]]
+[[tools."github:argoproj/argo-workflows"]]
 version = "4.1.4"
-backend = "aqua:argoproj/argo-workflows"
+backend = "github:argoproj/argo-workflows"
 specifiers = ["4.1.4"]
 
-[tools.argo."platforms.linux-arm64"]
+[tools."github:argoproj/argo-workflows"."platforms.linux-arm64"]
 checksum = "sha256:f95eb2f6c3b3481724a76f5f90269d09a8be3a4529ee08eb9287adaab3622192"
 checksum_source = "mise-versions"
 url = "https://github.com/argoproj/argo-workflows/releases/download/v4.1.4/argo-linux-arm64.gz"
 url_api = "https://api.github.com/repos/argoproj/argo-workflows/releases/assets/572345418"
 
-[tools.argo."platforms.linux-x64"]
+[tools."github:argoproj/argo-workflows"."platforms.linux-x64"]
 checksum = "sha256:2c8ef41d53593f2ee64d85fb69b631c89a0fc2c57e6ce011422caa525a97ec58"
 checksum_source = "mise-versions"
 url = "https://github.com/argoproj/argo-workflows/releases/download/v4.1.4/argo-linux-amd64.gz"
 url_api = "https://api.github.com/repos/argoproj/argo-workflows/releases/assets/572345429"
 
-[tools.argo."platforms.macos-arm64"]
-checksum = "sha256:7dc8d83e3524d1b603bc1749ea6e2919624a4ada2b9ad8dbb28c428e32749fe4"
+[tools."github:argoproj/argo-workflows"."platforms.macos-arm64"]
+checksum = "sha256:010e265e19acc4af4441307811cf342f897db4c8ae598a0983fbb2a82dadde79"
 checksum_source = "mise-versions"
-url = "https://github.com/argoproj/argo-workflows/releases/download/v4.1.4/argo-darwin-amd64.gz"
-url_api = "https://api.github.com/repos/argoproj/argo-workflows/releases/assets/572345423"
+url = "https://github.com/argoproj/argo-workflows/releases/download/v4.1.4/argo-darwin-arm64.gz"
+url_api = "https://api.github.com/repos/argoproj/argo-workflows/releases/assets/572345421"
 
-[tools.argo."platforms.macos-x64"]
+[tools."github:argoproj/argo-workflows"."platforms.macos-x64"]
 checksum = "sha256:7dc8d83e3524d1b603bc1749ea6e2919624a4ada2b9ad8dbb28c428e32749fe4"
 checksum_source = "mise-versions"
 url = "https://github.com/argoproj/argo-workflows/releases/download/v4.1.4/argo-darwin-amd64.gz"
@@ -88,6 +88,106 @@ checksum = "sha256:8063aef11b52e6da342068aa6980e92f40b28849eff990c8375a0a8e6b6df
 url = "https://github.com/anchore/grype/releases/download/v0.122.1/grype_0.122.1_darwin_amd64.tar.gz"
 url_api = "https://api.github.com/repos/anchore/grype/releases/assets/763662225"
 provenance = "cosign"
+
+[[tools.helm]]
+version = "3.22.2"
+backend = "aqua:helm/helm"
+specifiers = ["3.22.2"]
+
+[tools.helm."platforms.linux-arm64"]
+checksum = "sha256:1206981b10ab2ec836a94c9b9041712baf465d58bf89841d57366d4e04c80e7d"
+url = "https://get.helm.sh/helm-v3.22.2-linux-arm64.tar.gz"
+
+[tools.helm."platforms.linux-x64"]
+checksum = "sha256:ceb5ab7ba9f8e973a79c23fe68b5932dbf4f943cb2de0679aaf54e68794a9ffd"
+url = "https://get.helm.sh/helm-v3.22.2-linux-amd64.tar.gz"
+
+[tools.helm."platforms.macos-arm64"]
+checksum = "sha256:b27f240a5dd58a5a13173b90427fcd6a231f99dc8f3a5ae0246bac3766d0f189"
+url = "https://get.helm.sh/helm-v3.22.2-darwin-arm64.tar.gz"
+
+[tools.helm."platforms.macos-x64"]
+checksum = "sha256:207f2af3587941c4556e78ed8ef00ec6cefd0c4bb9e467aed7e468c2038b7896"
+url = "https://get.helm.sh/helm-v3.22.2-darwin-amd64.tar.gz"
+
+[[tools.jq]]
+version = "1.8.1"
+backend = "aqua:jqlang/jq"
+specifiers = ["1.8.1"]
+
+[tools.jq."platforms.linux-arm64"]
+checksum = "sha256:6bc62f25981328edd3cfcfe6fe51b073f2d7e7710d7ef7fcdac28d4e384fc3d4"
+url = "https://github.com/jqlang/jq/releases/download/jq-1.8.1/jq-linux-arm64"
+url_api = "https://api.github.com/repos/jqlang/jq/releases/assets/268981481"
+provenance = "github-attestations"
+
+[tools.jq."platforms.linux-x64"]
+checksum = "sha256:020468de7539ce70ef1bceaf7cde2e8c4f2ca6c3afb84642aabc5c97d9fc2a0d"
+url = "https://github.com/jqlang/jq/releases/download/jq-1.8.1/jq-linux-amd64"
+url_api = "https://api.github.com/repos/jqlang/jq/releases/assets/268981484"
+provenance = "github-attestations"
+
+[tools.jq."platforms.macos-arm64"]
+checksum = "sha256:a9fe3ea2f86dfc72f6728417521ec9067b343277152b114f4e98d8cb0e263603"
+url = "https://github.com/jqlang/jq/releases/download/jq-1.8.1/jq-macos-arm64"
+url_api = "https://api.github.com/repos/jqlang/jq/releases/assets/268981506"
+provenance = "github-attestations"
+
+[tools.jq."platforms.macos-x64"]
+checksum = "sha256:e80dbe0d2a2597e3c11c404f03337b981d74b4a8504b70586c354b7697a7c27f"
+url = "https://github.com/jqlang/jq/releases/download/jq-1.8.1/jq-macos-amd64"
+url_api = "https://api.github.com/repos/jqlang/jq/releases/assets/268981505"
+provenance = "github-attestations"
+
+[[tools.kind]]
+version = "0.33.0"
+backend = "aqua:kubernetes-sigs/kind"
+specifiers = ["0.33.0"]
+
+[tools.kind."platforms.linux-arm64"]
+checksum = "sha256:20022bee6cfcd5086cb7234d218e3454e6090022f2a8f55d1fa7fcf42c3867a2"
+checksum_source = "mise-versions"
+url = "https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-arm64"
+url_api = "https://api.github.com/repos/kubernetes-sigs/kind/releases/assets/531396478"
+
+[tools.kind."platforms.linux-x64"]
+checksum = "sha256:aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d"
+checksum_source = "mise-versions"
+url = "https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64"
+url_api = "https://api.github.com/repos/kubernetes-sigs/kind/releases/assets/531396433"
+
+[tools.kind."platforms.macos-arm64"]
+checksum = "sha256:0c8c7dbe5e23594a198b786c4bc13dacc101fa6196b0cb0b23a1ca44e61f4b4f"
+checksum_source = "mise-versions"
+url = "https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-darwin-arm64"
+url_api = "https://api.github.com/repos/kubernetes-sigs/kind/releases/assets/531396417"
+
+[tools.kind."platforms.macos-x64"]
+checksum = "sha256:5a99f26f57246dc9319dd294803313197a0f34d33c525b3ea8b655db5916ece0"
+checksum_source = "mise-versions"
+url = "https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-darwin-amd64"
+url_api = "https://api.github.com/repos/kubernetes-sigs/kind/releases/assets/531396367"
+
+[[tools.kubectl]]
+version = "1.38.0"
+backend = "aqua:kubernetes/kubernetes/kubectl"
+specifiers = ["1.38.0"]
+
+[tools.kubectl."platforms.linux-arm64"]
+checksum = "sha256:221b7e17e75568a6b65f8c73e8c2db5392784c0083328b83e9c80e603817eee0"
+url = "https://dl.k8s.io/v1.38.0/bin/linux/arm64/kubectl"
+
+[tools.kubectl."platforms.linux-x64"]
+checksum = "sha256:1926169e7cc6b4db41157ea544fb523ef2bf610602d2685839e5628fea9c6cdd"
+url = "https://dl.k8s.io/v1.38.0/bin/linux/amd64/kubectl"
+
+[tools.kubectl."platforms.macos-arm64"]
+checksum = "sha256:6a684d35df8804a63611144380b918cbcc0874a316f0c41917fbb1c167b2b978"
+url = "https://dl.k8s.io/v1.38.0/bin/darwin/arm64/kubectl"
+
+[tools.kubectl."platforms.macos-x64"]
+checksum = "sha256:6794699814a5bb1f461b8ce06b6c4edde128273810d683032be8a2a752496f68"
+url = "https://dl.k8s.io/v1.38.0/bin/darwin/amd64/kubectl"
 
 [[tools.syft]]
 version = "1.57.2"
