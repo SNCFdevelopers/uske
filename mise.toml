@@ -82,8 +82,8 @@ run = "CI_IMAGE=uske:ci mise run smoke"
 description = "Check that an image starts: CI_IMAGE=<ref> mise run smoke"
 run = 'docker run --rm "${CI_IMAGE:-uske:ci}" --help'
 
-# The local bench (docs/how-to/operate.md): kind, Argo Workflows, Zot, RustFS. Docker runs it;
-# `gh` hands the node a token for ghcr.io. The tasks call up.sh, which holds the steps.
+# The local bench (docs/how-to/operate.md): kind, Argo Workflows, Zot, RustFS. Docker runs it.
+# The tasks call up.sh, which holds the steps.
 
 [tasks."bench:up"]
 description = "The local bench: kind, Argo Workflows, the registry, the S3 store, the grype database"
