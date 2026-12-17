@@ -25,7 +25,7 @@ pinned() {
 KNOCK="$(pinned knock)"
 REGIS="$(pinned regis)"
 # The Argo Workflows chart, whose appVersion matches the argo CLI mise.toml pins.
-ARGO_WORKFLOWS_CHART=@ARGO_WORKFLOWS_CHART@
+ARGO_WORKFLOWS_CHART=2.0.11  # appVersion v4.1.4
 REGISTRY="registry.$NS.svc.cluster.local:5000"
 
 CRANE="gcr.io/go-containerregistry/crane/debug@sha256:94f61956845714bea3b788445454ae4827f49a90dcd9dac28255c4cccb6220ad"  # v0.20.3
