@@ -28,11 +28,10 @@ mise run bench:repair         # on that cluster: buildkitd and two sources to re
 mise run bench:down
 ```
 
-The bench also needs Docker, `gh`, `curl` and `openssl` on the machine. `mise tasks` lists the
+The bench also needs Docker, `curl` and `openssl` on the machine. `mise tasks` lists the
 `bench:*` tasks; each one calls [`deploy/kind/up.sh`](../../deploy/kind/up.sh).
 
-The `regis` and `knock` packages on ghcr.io are private: `up.sh` pulls them with a token that can read packages,
-`GHCR_USER` and `GHCR_TOKEN` if set, the `gh` CLI's login otherwise.
+The `regis` and `knock` packages on ghcr.io are public: `up.sh` pulls them without a token.
 
 [`deploy/base`](../../deploy/base) is the workflow; an overlay pins the images and names the repository to
 check out.

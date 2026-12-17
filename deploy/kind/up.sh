@@ -7,7 +7,7 @@
 #   mise run bench:repair   # deploy/kind/up.sh repair: then the rebuild path, buildkitd and two sources to repair
 #   mise run bench:down     # deploy/kind/up.sh down
 #
-# kind, kubectl, helm and jq come from mise.toml (`mise install --locked`); Docker, gh, curl and
+# kind, kubectl, helm and jq come from mise.toml (`mise install --locked`); Docker, curl and
 # openssl from the machine.
 set -euo pipefail
 
@@ -169,8 +169,8 @@ printf 'FROM scratch\nCOPY README.md /README.md\n' | docker build -q --provenanc
 docker build -q --provenance=false -t candidate-go:dev "$HERE/candidate-go"
 docker pull -q "$KNOCK" >/dev/null
 # ponytail: through an archive; `kind load docker-image` fails on Docker Desktop's containerd
-# store for multi-platform images. Zot, regis and knock (published) are pulled by the node,
-# regis and knock with the ghcr-pull secret (step 4).
+# store for multi-platform images. Zot, regis and knock (published, public on ghcr.io) are pulled
+# by the node.
 archive="$(mktemp)"
 for image in uske:dev candidate-empty:dev candidate-go:dev; do
   docker save -o "$archive" "$image"
@@ -229,11 +229,6 @@ kubectl -n "$NS" create configmap uske-journal \
   --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n "$NS" create secret generic uske-harbor \
   --from-literal=HARBOR_HOST="$REGISTRY" --from-literal=SSL_CERT_FILE=/etc/registry-ca/bundle.pem \
-  --dry-run=client -o yaml | kubectl apply -f -
-# The regis and knock packages on ghcr.io are private: the node pulls them with your token (read:packages),
-# GHCR_USER/GHCR_TOKEN or else the gh CLI's. The kind overlay hands it to the service account.
-kubectl -n "$NS" create secret docker-registry ghcr-pull --docker-server=ghcr.io \
-  --docker-username="${GHCR_USER:-$(gh api user -q .login)}" --docker-password="${GHCR_TOKEN:-$(gh auth token)}" \
   --dry-run=client -o yaml | kubectl apply -f -
 
 # 5. uske, the registry (Zot, for the node's architecture) and an S3 gateway, the artifact repository a

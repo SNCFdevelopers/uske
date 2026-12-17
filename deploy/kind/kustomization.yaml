@@ -14,12 +14,6 @@ images:
   - {name: regis, newName: ghcr.io/sncfdevelopers/regis, digest: "sha256:eec7c952cce7c6dd98b7d324035baf51b05c9e9ebbac1f72842d189ab2e2a5d8"}  # 0.45.0-full
   - {name: knock, newName: ghcr.io/sncfdevelopers/knock, digest: "sha256:603a8475d083fc65259772bb8c7a3b48a0e1fb3d4e2197205a0c3e76945db143"}  # 0.20.0
 patches:
-  # regis and knock are private packages: the node pulls them with up.sh's ghcr-pull secret.
-  - target: {kind: ServiceAccount, name: uske}
-    patch: |-
-      - op: add
-        path: /imagePullSecrets
-        value: [{name: ghcr-pull}]
   # Rounds are started by hand here.
   - target: {kind: CronWorkflow, name: uske}
     patch: |-
