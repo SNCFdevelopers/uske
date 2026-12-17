@@ -11,8 +11,9 @@ lockfile = true
 lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64", "macos-x64"]
 
 [tools]
-# `mise run lint` validates the rendered manifests with `argo lint --offline`.
-argo = "4.1.4"
+# `mise run lint` validates the rendered manifests with `argo lint --offline`. The github backend:
+# the aqua registry hands Apple silicon the darwin-amd64 binary, this one the native build.
+"github:argoproj/argo-workflows" = { version = "4.1.4", bin = "argo" }
 # ADR-0015, secrets.guard: the pre-commit hook and `ontrack check`.
 gitleaks = "8.30.1"
 # ADR-0011, forge.audit: `mise run audit` and the CI audit job.

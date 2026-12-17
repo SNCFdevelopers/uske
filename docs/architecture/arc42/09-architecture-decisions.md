@@ -53,6 +53,7 @@ which is a log and not the list of what is in force.
 | [SDR-0026](../../adr/local/SDR-0026-drop-the-shared-ci-socle.md) | No CI socle shared with `regis` and `knock`: `uske` owns its `.github/` | accepted | 2026-12-12 | Operability | yes — `socle-drift` removed |
 | [SDR-0027](../../adr/local/SDR-0027-commit-scopes-without-socle.md) | Commit scopes without `socle` | accepted | 2026-12-12 | Contestability | yes |
 | [0030](../../adr/local/0030-reports-on-the-journal-branch.md) | Off the cluster, the reports a journal line cites live on the journal branch (amends `SDR-0023`) | accepted | 2026-12-16 | Contestability, against Thinness | yes — tests of the journal hook; the bench re-ran a job that judged (run 39028551786) and kept its report |
+| [0031](../../adr/local/0031-renovate-for-mise.md) | Renovate also updates `mise.toml` and the bench's Helm charts (extends 0029) | accepted | 2026-12-17 | Operability | yes — `renovate.json5` enables the `mise` manager; the first Renovate pass will show it |
 
 ### The ontrack-engineering track
 
