@@ -1,5 +1,5 @@
-# Self-hosted Renovate, no third-party app. Only for the versions written in workflows,
-# which Dependabot cannot read (local ADR 0029); renovate.json5 enables nothing else.
+# Self-hosted Renovate, no third-party app. Only for what Dependabot cannot read: the versions
+# written in workflows (local ADR 0029), mise.toml and the bench charts (local ADR 0031).
 name: renovate
 
 on:

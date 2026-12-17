@@ -11,8 +11,9 @@ lockfile = true
 lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64", "macos-x64"]
 
 [tools]
-# `mise run lint` validates the rendered manifests with `argo lint --offline`.
-argo = "4.1.4"
+# `mise run lint` validates the rendered manifests with `argo lint --offline`. The github backend:
+# the aqua registry hands Apple silicon the darwin-amd64 binary, this one the native build.
+"github:argoproj/argo-workflows" = { version = "4.1.4", bin = "argo" }
 # ADR-0015, secrets.guard: the pre-commit hook and `ontrack check`.
 gitleaks = "8.30.1"
 # ADR-0011, forge.audit: `mise run audit` and the CI audit job.
@@ -22,6 +23,13 @@ vale = "3.29.0"
 # ADR-0019, vulnerabilities: `mise run security`, the same versions as security.yml.
 syft = "1.57.2"
 grype = "0.122.1"
+# `mise run lint` renders the manifests with `kubectl kustomize`; the bench drives its cluster with it.
+kubectl = "1.38.0"
+# The local bench, deploy/kind/up.sh (`mise run bench:up`). kind's version also picks the node's
+# Kubernetes version: up.sh creates the cluster without --image.
+kind = "0.33.0"
+helm = "3.22.2"
+jq = "1.8.1"
 
 # Task runner (ADR-0031, tasks.runner: mise). The CI calls these tasks: `mise tasks` lists them.
 # setup, test, lint, build and check are the five names every repository answers.
@@ -73,6 +81,29 @@ run = "CI_IMAGE=uske:ci mise run smoke"
 [tasks.smoke]
 description = "Check that an image starts: CI_IMAGE=<ref> mise run smoke"
 run = 'docker run --rm "${CI_IMAGE:-uske:ci}" --help'
+
+# The local bench (docs/how-to/operate.md): kind, Argo Workflows, Zot, RustFS. Docker runs it;
+# `gh` hands the node a token for ghcr.io. The tasks call up.sh, which holds the steps.
+
+[tasks."bench:up"]
+description = "The local bench: kind, Argo Workflows, the registry, the S3 store, the grype database"
+run = "deploy/kind/up.sh"
+
+[tasks."bench:screen"]
+description = "One screening on the bench, then watch its Workflows"
+run = "kubectl -n uske create -f deploy/kind/screening.yaml && kubectl -n uske get wf -w"
+
+[tasks."bench:dt"]
+description = "Dependency-Track on the bench, fed by a dt-sync pass started by hand"
+run = "deploy/kind/up.sh dt"
+
+[tasks."bench:repair"]
+description = "The rebuild path on the bench: buildkitd and two sources to repair (tens of GB)"
+run = "deploy/kind/up.sh repair"
+
+[tasks."bench:down"]
+description = "Delete the bench cluster"
+run = "deploy/kind/up.sh down"
 
 [tasks.settings]
 description = "Apply .github/settings.json to the repository"

@@ -1,5 +1,6 @@
-# Dependency updates (ADR-0018). Renovate keeps only the versions written in workflows,
-# which Dependabot cannot read (local ADR 0029). Patch updates auto-merge through dependabot-automerge.yml.
+# Dependency updates (ADR-0018). Renovate keeps what Dependabot cannot read: the versions written
+# in workflows (local ADR 0029), mise.toml and the bench charts (local ADR 0031).
+# Patch updates auto-merge through dependabot-automerge.yml.
 version: 2
 
 updates:
