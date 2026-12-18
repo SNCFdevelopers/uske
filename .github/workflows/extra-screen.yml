@@ -251,8 +251,8 @@ jobs:
           # Keyless, the promotion checks the identity of the called workflow, whatever its ref.
           # Keyless signs on the public Sigstore: knock refuses it unless asked (knock#381);
           # older knock ignores the variable.
-          signer="-e KNOCK_ATTEST_SIGNER=keyless -e KNOCK_ATTEST_PUBLIC_SIGSTORE=true"
-          signer="$signer -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN"
+          signer="-e KNOCK_ATTEST_SIGNER=keyless -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN"
+          signer="$signer -e KNOCK_ATTEST_PUBLIC_SIGSTORE=true"
           signer="$signer -e KNOCK_ATTEST_VERIFY_OIDC_ISSUER=https://token.actions.githubusercontent.com"
           signer="$signer -e 'KNOCK_ATTEST_VERIFY_IDENTITY=^https://github\.com/SNCFdevelopers/uske/\.github/workflows/extra-screen\.yml@'"
           if [ -n "$COSIGN_KEY" ]; then

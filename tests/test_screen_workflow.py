@@ -462,6 +462,8 @@ class Shape(unittest.TestCase):
             " -e ACTIONS_ID_TOKEN_REQUEST_TOKEN",
             compose,
         )
+        # knock refuses keyless on the public Sigstore unless asked (knock#381).
+        self.assertIn('signer="$signer -e KNOCK_ATTEST_PUBLIC_SIGSTORE=true"', compose)
         self.assertIn("$signer", self.prefix("USKE_KNOCK_CMD"))
 
     def test_the_placer_signs_with_a_key_when_given(self) -> None:
