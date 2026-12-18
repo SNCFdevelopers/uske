@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.12.1](https://github.com/SNCFdevelopers/uske/compare/v0.12.0...v0.12.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **deps:** Bump boto3 from 1.44.21 to 1.44.22 in the python-patch group ([#130](https://github.com/SNCFdevelopers/uske/issues/130)) ([bae5081](https://github.com/SNCFdevelopers/uske/commit/bae508127643a6bf30adda496842beae7b2b5d87))
+
+
+### Documentation
+
+* keep the grype database cache of the screen job (local ADR 0032) ([#134](https://github.com/SNCFdevelopers/uske/issues/134)) ([bcc5be7](https://github.com/SNCFdevelopers/uske/commit/bcc5be7baf45522632b5bc60c4cc723cd910aeaf))
+
 ## [0.12.0](https://github.com/SNCFdevelopers/uske/compare/v0.11.1...v0.12.0) (2026-12-16)
 
 
