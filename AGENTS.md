@@ -68,6 +68,18 @@ forge:
 
 - Pin an action to the commit its tag points to, read from the action's repository (`git ls-remote https://github.com/<owner>/<repo> refs/tags/<tag>`, the `^{}` line for an annotated tag), never from memory; when you cannot read it, write no SHA and say which pins are missing.
 
+### The screen job keeps its grype database cache (local/0032-grype-cache-in-screen)
+
+```yaml
+pipeline:
+  timeout: 30
+  cache: untrusted-only
+```
+
+- Never filter on changed paths the pipeline a merge waits for, nor a scan. Skip jobs instead, and read the forge's required checks before narrowing anything.
+- Before adding a cache, read the job's permissions and secrets. Never cache in a job that publishes, deploys, signs, reads a secret or holds a write permission; the one exception is the grype database of the `screen` job in `extra-screen.yml`.
+- Give every job a timeout within `pipeline.timeout`. Let a new push cancel the superseded run of a change, never a run on the default branch or a release.
+
 ### Commit scopes without socle (local/SDR-0027-commit-scopes-without-socle)
 
 ```yaml
@@ -319,18 +331,6 @@ reading:
 
 - Keep each text within its `reading.budget`, at 200 words a minute. In a file, move what does not fit to its layer. In an issue, pull request or comment, fold it in a `<details>` block whose summary says what it holds.
 - Name what you refer to: an ADR, an issue or a pull request gets its subject next to its number. Above `reading.code_spans` per 100 words, put keys and paths in a table or a code block.
-
-### Pipeline optimization (ontrack-engineering/ADR-0030-pipeline-optimization)
-
-```yaml
-pipeline:
-  timeout: 30
-  cache: untrusted-only
-```
-
-- Never filter on changed paths the pipeline a merge waits for, nor a scan. Skip jobs instead, and read the forge's required checks before narrowing anything.
-- Before adding a cache, read the job's permissions and secrets. Never cache in a job that publishes, deploys, signs, reads a secret or holds a write permission.
-- Give every job a timeout within `pipeline.timeout`. Let a new push cancel the superseded run of a change, never a run on the default branch or a release.
 
 ### Task runner (ontrack-engineering/ADR-0031-task-runner)
 
