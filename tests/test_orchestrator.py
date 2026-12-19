@@ -730,7 +730,12 @@ class Read(unittest.TestCase):
     def test_a_raw_line_separator_inside_a_value_stays_in_its_line(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "p.jsonl"
-            line = {"ts": "2026-10-01T00:00:00Z", "digest": D1, "reason": "a\u2028b"}
+            line = {
+                "ts": "2026-10-01T00:00:00Z",
+                "digest": D1,
+                "state": "quarantine",
+                "reason": "a\u2028b",
+            }
             path.write_text(dumps(line) + "\r\n\n", "utf-8")
             self.assertEqual(results.read(path), [line])
 

@@ -5,7 +5,8 @@
 - [x] 1.3 Stores (`journal.py`, `results.py`) unwrap on read and wrap on append; `envelope` is a
       required keyword, `None` only for a migration.
 - [x] 1.4 `uske decisions` reads events and renders the flat view; golden files unchanged.
-- [x] 1.5 Drop the legacy `transformation-required` journal state; keep the playbook refusal.
+- [x] 1.5 pydantic models for the envelope and `data`; the schema is generated from them.
+- [x] 1.6 Drop the legacy `transformation-required` journal state; keep the playbook refusal.
 
 ## 2. Commands
 

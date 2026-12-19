@@ -234,16 +234,29 @@ class Import(unittest.TestCase):
 
 
 class Schema(unittest.TestCase):
-    def test_the_published_schema_names_what_uske_writes(self):
-        path = (
-            Path(__file__).parents[1]
-            / "docs/reference/schemas/journal-data-v1.schema.json"
+    def test_the_published_schema_is_the_model_s(self):
+        root = Path(__file__).parents[1]
+        path = root / "docs/reference/schemas/journal-data-v1.schema.json"
+        self.assertTrue(events.DATASCHEMA.endswith(str(path.relative_to(root))))
+        self.assertEqual(
+            json.loads(path.read_text()),
+            events.schema(),
+            "run: uv run python -m uske.events > " + str(path.relative_to(root)),
         )
-        schema = json.loads(path.read_text())
-        self.assertTrue(
-            events.DATASCHEMA.endswith(str(path.relative_to(path.parents[3])))
-        )
-        self.assertEqual(set(schema["required"]), {"state", "owners"})
-        written = set(decisions.WRITTEN) - set(events.LIFTED)
-        written |= {"repairable", "epoch", "placed", "transform_version", "ts_origin"}
-        self.assertLessEqual(written, set(schema["properties"]))
+
+    def test_data_is_checked_against_the_model(self):
+        good = envelope().wrap(LINE)
+        bad = {
+            "repairable not a boolean": {**good["data"], "repairable": "true"},
+            "no owners": {k: v for k, v in good["data"].items() if k != "owners"},
+            "an empty state": {**good["data"], "state": ""},
+            "a null ref": {**good["data"], "ref": None},
+        }
+        for case, data in bad.items():
+            with self.subTest(case), self.assertRaisesRegex(events.EventError, "^data"):
+                events.unwrap({**good, "data": data})
+
+    def test_a_time_out_of_format_is_refused(self):
+        good = envelope().wrap(LINE)
+        with self.assertRaisesRegex(events.EventError, "^time"):
+            events.unwrap({**good, "time": "2026-12-19T10:00:00+01:00"})

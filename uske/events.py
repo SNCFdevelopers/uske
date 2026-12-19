@@ -10,7 +10,17 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+    model_validator,
+)
 
 SPECVERSION = "1.0"
 PREFIX = "io.github.sncfdevelopers.uske"
@@ -35,7 +45,6 @@ ATTRIBUTES = (
     "dataschema",
     "data",
 )
-REQUIRED = ("specversion", "id", "source", "type", "subject", "time", "data")
 # what the envelope carries outside `data`, and what `data` never repeats
 LIFTED = ("ts", "digest")
 ENV = "USKE_INSTANCE"
@@ -43,6 +52,128 @@ ENV = "USKE_INSTANCE"
 
 class EventError(ValueError):
     """A journal line that is not a CloudEvent uske wrote."""
+
+
+TIME = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+NonEmpty = Annotated[str, StringConstraints(min_length=1)]
+
+
+def _no_default(schema: dict) -> None:
+    """An absent key is absent: uske never writes null, so the schema shows no default."""
+    schema.pop("default", None)
+
+
+def _optional(description: str):
+    return Field(default=None, description=description, json_schema_extra=_no_default)
+
+
+class JournalData(BaseModel):
+    """The `data` of a journal line (ADR-0005: pydantic at the boundary). The published JSON
+    Schema is generated from this model: `uv run python -m uske.events`."""
+
+    model_config = ConfigDict(
+        strict=True,
+        extra="allow",  # a line written by hand may carry keys of its own
+        title="uske journal line data, version 1",
+        json_schema_extra={
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": DATASCHEMA,
+            "description": (
+                "The `data` of a uske journal line, a CloudEvent of type "
+                f"{DECISION} or {PLACEMENT}. The digest is the event's `subject`, the "
+                "time of the write its `time`. A line written by hand may carry keys "
+                "of its own."
+            ),
+            "not": {"anyOf": [{"required": [k]} for k in LIFTED]},
+        },
+    )
+
+    state: NonEmpty = Field(
+        description="An outcome uske writes (direct-placement, remediation-required, "
+        "quarantine, inconclusive), or a state written by hand (placed-by-exception, "
+        "abandoned)."
+    )
+    owners: list[str] = Field(
+        description="The policy's owners, Backstage entity refs, as knock stamps them in "
+        "io.knock.owners: every import's, each once."
+    )
+    ref: str = _optional("The image reference that was judged.")
+    ruleset: str = _optional("The rule set the verdict was given under.")
+    reason: str = _optional("Why, as listed in docs/reference/reasons.md.")
+    report: str = _optional("The report, as a path relative to the journal's root.")
+    run: str = _optional("The screening that wrote the line: an id or its URL.")
+    source: str = _optional(
+        "On a held image's line: the source digest it was built from."
+    )
+    rebuilt: str = _optional("On a closing line: the held image that was refused.")
+    repairable: bool = _optional(
+        "On a first-gate refusal: every failed rule is repairable."
+    )
+    epoch: str = _optional(
+        "On a held image's line: the remediation order it was built under."
+    )
+    placed: str = _optional(
+        "On a placement line: the digest the placer wrote at the destination."
+    )
+    transform_version: str = _optional(
+        "On a uske/transformation-refused closing line: the transform version refused.",
+    )
+    ts_origin: str = _optional("On a line written by hand: the date its author wrote.")
+    arbitration: dict = _optional("On a line written by hand: who decided, and why.")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _lifted(cls, value):
+        if isinstance(value, dict):
+            clash = [k for k in LIFTED if k in value]
+            if clash:
+                raise ValueError(f"data must not carry {', '.join(clash)}")
+        return value
+
+
+class Event(BaseModel):
+    """A journal line: a CloudEvent 1.0 of one of uske's two types."""
+
+    model_config = ConfigDict(
+        strict=True, extra="allow"
+    )  # extension attributes are allowed
+
+    specversion: Literal["1.0"]
+    id: NonEmpty
+    source: NonEmpty
+    type: Literal[DECISION, PLACEMENT]  # type: ignore[valid-type]
+    subject: NonEmpty
+    time: Annotated[str, StringConstraints(pattern=TIME)]
+    datacontenttype: Literal["application/json"] = CONTENT_TYPE
+    dataschema: str | None = None
+    data: JournalData
+
+
+def _check(event: object) -> None:
+    try:
+        Event.model_validate(event)
+    except ValidationError as exc:
+        first = exc.errors()[0]
+        where = ".".join(str(p) for p in first["loc"])
+        if first["type"] == "model_type" and not first["loc"]:
+            raise EventError("not a JSON object") from None
+        missing = [
+            str(e["loc"][0])
+            for e in exc.errors()
+            if e["type"] == "missing" and len(e["loc"]) == 1
+        ]
+        if missing:
+            raise EventError(
+                f"not a CloudEvent: missing {', '.join(missing)}"
+            ) from None
+        raise EventError(
+            f"{where}: {first['msg']}" if where else first["msg"]
+        ) from None
+
+
+def schema() -> dict:
+    """The JSON Schema of `data`, as published under docs/reference/schemas/."""
+    return JournalData.model_json_schema()
 
 
 def check_instance(uri: str | None) -> str:
@@ -96,30 +227,20 @@ class Envelope:
             "data": data,
         }
         event["id"] = event_id(event)
-        return {k: event[k] for k in ATTRIBUTES}
+        event = {k: event[k] for k in ATTRIBUTES}
+        _check(event)  # never write a line uske would refuse to read
+        return event
 
 
 def unwrap(event: object) -> dict:
     """The flat line an event carries: `time` as `ts`, `subject` as `digest`, then `data`.
 
     `owners` routes the event and stays in the envelope: the flat line is the decision."""
-    if not isinstance(event, dict):
-        raise EventError("not a JSON object")
-    missing = [k for k in REQUIRED if k not in event]
-    if missing:
-        raise EventError(f"not a CloudEvent: missing {', '.join(missing)}")
-    if event["specversion"] != SPECVERSION:
-        raise EventError(f"specversion {event['specversion']!r} is not {SPECVERSION}")
-    if event["type"] not in TYPES:
-        raise EventError(f"unknown type {event['type']!r}")
-    for key in ("id", "source", "subject", "time"):
-        if not isinstance(event[key], str) or not event[key]:
-            raise EventError(f"{key} must be a non-empty string")
-    data = event["data"]
-    if not isinstance(data, dict):
-        raise EventError("data must be a JSON object")
-    clash = [k for k in LIFTED if k in data]
-    if clash:
-        raise EventError(f"data must not carry {', '.join(clash)}")
+    _check(event)
+    data = event["data"]  # the line as written, in its own key order
     flat = {k: v for k, v in data.items() if k != "owners"}
     return {"ts": event["time"], "digest": event["subject"], **flat}
+
+
+if __name__ == "__main__":  # pragma: no cover
+    print(json.dumps(schema(), indent=2, ensure_ascii=False))

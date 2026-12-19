@@ -1,34 +1,108 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/SNCFdevelopers/uske/main/docs/reference/schemas/journal-data-v1.schema.json",
-  "title": "uske journal line data, version 1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
   "description": "The `data` of a uske journal line, a CloudEvent of type io.github.sncfdevelopers.uske.decision.recorded or io.github.sncfdevelopers.uske.placement.recorded. The digest is the event's `subject`, the time of the write its `time`. A line written by hand may carry keys of its own.",
-  "type": "object",
-  "required": ["state", "owners"],
+  "not": {
+    "anyOf": [
+      {
+        "required": [
+          "ts"
+        ]
+      },
+      {
+        "required": [
+          "digest"
+        ]
+      }
+    ]
+  },
   "properties": {
     "state": {
-      "type": "string",
-      "description": "An outcome uske writes (direct-placement, remediation-required, quarantine, inconclusive), or a state written by hand (placed-by-exception, abandoned)."
+      "description": "An outcome uske writes (direct-placement, remediation-required, quarantine, inconclusive), or a state written by hand (placed-by-exception, abandoned).",
+      "minLength": 1,
+      "title": "State",
+      "type": "string"
     },
     "owners": {
-      "type": "array",
-      "items": {"type": "string"},
-      "description": "The policy's owners, Backstage entity refs, as knock stamps them in io.knock.owners: every import's, each once."
+      "description": "The policy's owners, Backstage entity refs, as knock stamps them in io.knock.owners: every import's, each once.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Owners",
+      "type": "array"
     },
-    "ref": {"type": "string", "description": "The image reference that was judged."},
-    "ruleset": {"type": "string", "description": "The rule set the verdict was given under."},
-    "reason": {"type": "string", "description": "Why, as listed in docs/reference/reasons.md."},
-    "report": {"type": "string", "description": "The report, as a path relative to the journal's root."},
-    "run": {"type": "string", "description": "The screening that wrote the line: an id or its URL."},
-    "source": {"type": "string", "description": "On a held image's line: the source digest it was built from."},
-    "rebuilt": {"type": "string", "description": "On a closing line: the held image that was refused."},
-    "repairable": {"type": "boolean", "description": "On a first-gate refusal: every failed rule is repairable."},
-    "epoch": {"type": "string", "description": "On a held image's line: the remediation order it was built under."},
-    "placed": {"type": "string", "description": "On a placement line: the digest the placer wrote at the destination."},
-    "transform_version": {"type": "string", "description": "On a uske/transformation-refused closing line: the transform version refused."},
-    "ts_origin": {"type": "string", "description": "On a line written by hand: the date its author wrote."},
-    "arbitration": {"type": "object", "description": "On a line written by hand: who decided, and why."}
+    "ref": {
+      "description": "The image reference that was judged.",
+      "title": "Ref",
+      "type": "string"
+    },
+    "ruleset": {
+      "description": "The rule set the verdict was given under.",
+      "title": "Ruleset",
+      "type": "string"
+    },
+    "reason": {
+      "description": "Why, as listed in docs/reference/reasons.md.",
+      "title": "Reason",
+      "type": "string"
+    },
+    "report": {
+      "description": "The report, as a path relative to the journal's root.",
+      "title": "Report",
+      "type": "string"
+    },
+    "run": {
+      "description": "The screening that wrote the line: an id or its URL.",
+      "title": "Run",
+      "type": "string"
+    },
+    "source": {
+      "description": "On a held image's line: the source digest it was built from.",
+      "title": "Source",
+      "type": "string"
+    },
+    "rebuilt": {
+      "description": "On a closing line: the held image that was refused.",
+      "title": "Rebuilt",
+      "type": "string"
+    },
+    "repairable": {
+      "description": "On a first-gate refusal: every failed rule is repairable.",
+      "title": "Repairable",
+      "type": "boolean"
+    },
+    "epoch": {
+      "description": "On a held image's line: the remediation order it was built under.",
+      "title": "Epoch",
+      "type": "string"
+    },
+    "placed": {
+      "description": "On a placement line: the digest the placer wrote at the destination.",
+      "title": "Placed",
+      "type": "string"
+    },
+    "transform_version": {
+      "description": "On a uske/transformation-refused closing line: the transform version refused.",
+      "title": "Transform Version",
+      "type": "string"
+    },
+    "ts_origin": {
+      "description": "On a line written by hand: the date its author wrote.",
+      "title": "Ts Origin",
+      "type": "string"
+    },
+    "arbitration": {
+      "additionalProperties": true,
+      "description": "On a line written by hand: who decided, and why.",
+      "title": "Arbitration",
+      "type": "object"
+    }
   },
-  "not": {"anyOf": [{"required": ["ts"]}, {"required": ["digest"]}]},
-  "additionalProperties": true
+  "required": [
+    "state",
+    "owners"
+  ],
+  "title": "uske journal line data, version 1",
+  "type": "object"
 }

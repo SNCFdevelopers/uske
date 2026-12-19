@@ -32,9 +32,13 @@ filter, route and deduplicate without reading a policy.
   repository's URL.
 - **Owners are the policy's, not the import's.** A line names a digest, not an import; the union
   over imports, with knock's inheritance rule, is exact for single-import policies.
+- **pydantic models check the envelope and `data`** (ADR-0005, `validation.boundary: pydantic`),
+  on read and before each write. The published schema is generated from the `data` model
+  (`uv run python -m uske.events`); a test fails when the file drifts. Alternatives weighed: checks
+  by hand (schema and code drift apart), the CloudEvents SDK (it checks neither our types nor
+  `data`), `jsonschema` on the published file (a second source of truth to keep in step).
 - **The schema is a file in the repository**, versioned by its name. A breaking change to `data`
-  gets `journal-data-v2.schema.json`. No new dependency: uske checks the envelope by hand, the
-  schema is for consumers.
+  gets `journal-data-v2.schema.json`.
 - **`uske import --from-results` copies events verbatim.** The `/results/` prefix strip for old
   volume journals goes away with the flat format.
 
