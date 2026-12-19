@@ -1,0 +1,19 @@
+# One census, started by hand, against the Harbor `up.sh harbor` fills (issue #116). The robot's
+# credentials come from the secret `uske-census`. No oracle on the bench: the report gives the
+# stored bypass, and leaves the in-service question open. knock's transit holds rebuilds waiting,
+# unstamped, to be promoted: it is no fleet.
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  generateName: census-
+spec:
+  serviceAccountName: uske
+  entrypoint: census
+  templates:
+    - name: census
+      container:
+        image: uske:dev
+        imagePullPolicy: Never
+        args: [census, --skip-project, transit]
+        envFrom:
+          - secretRef: {name: uske-census}  # HARBOR_URL, HARBOR_USER, HARBOR_PASSWORD

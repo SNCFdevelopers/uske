@@ -26,11 +26,19 @@ mise install --locked         # kind, kubectl, helm and jq at the versions mise.
 mise run bench:up             # kind + Argo Workflows + Zot for Harbor (deploy/kind/up.sh)
 mise run bench:screen         # one screening, then watch its Workflows
 mise run bench:repair         # on that cluster: buildkitd and two sources to repair (tens of GB)
+mise run bench:harbor         # after a screening: a Harbor filled from Zot, for `uske census`
 mise run bench:down
 ```
 
 The bench also needs Docker, `curl` and `openssl` on the machine. `mise tasks` lists the
 `bench:*` tasks; each one calls [`deploy/kind/up.sh`](../../deploy/kind/up.sh).
+
+`uske census` reads Harbor's own API, which Zot does not speak. `bench:harbor` installs a Harbor
+next to Zot, copies Zot into it by digest (knock's stamp travels inside each manifest), makes
+every project private and creates a census robot in the secret `uske-census`. Then
+`kubectl -n uske create -f deploy/kind/census.yaml` counts the bypass. A robot at system level
+on all projects with only the `repository` and `artifact` list rights sees every project; scoped
+to some projects, it sees those and the public ones, and the census counts no further.
 
 The `regis` and `knock` packages on ghcr.io are public: `up.sh` pulls them without a token.
 
