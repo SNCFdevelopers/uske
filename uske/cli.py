@@ -23,6 +23,7 @@ from uske import (
     census,
     decisions,
     dtsync,
+    events,
     gate,
     journal,
     outcomes,
@@ -85,7 +86,7 @@ def cmd_list(args) -> None:
 
 
 def _migrate(args) -> None:
-    """Copy a whole journal, reports included, from one store to the other: lines verbatim."""
+    """Copy a whole journal, reports included, from one store to the other: events verbatim."""
     if args.policies:
         raise Failure("--from-results and --policies exclude each other")
     source, store = (
@@ -93,31 +94,27 @@ def _migrate(args) -> None:
         journal.open_store(args.results),
     )
 
-    def strip(line: dict) -> dict:
-        if isinstance(line.get("report"), str):
-            line["report"] = line["report"].removeprefix("/results/")
-        return line
-
-    def key(
-        line: dict,
-    ) -> str:  # both sides alike: a volume line cites /results/reports/…
-        return json.dumps(outcomes.current_state(strip(dict(line))), sort_keys=True)
+    def key(event: dict) -> str:
+        return json.dumps(event, sort_keys=True)
 
     todo = []  # everything is read before anything is written
     for name in source.names():
         try:
             lines = [json.loads(t) for _, _, t in source.raw(name)]
-        except json.JSONDecodeError as exc:
+            for line in lines:
+                events.unwrap(line)  # a line that is no event is never copied
+        except (json.JSONDecodeError, events.EventError) as exc:
             raise Failure(f"{name}: {exc}") from exc
-        lines = [strip(x) for x in lines]
         # a set: a duplicate line collapses. Each policy's write is atomic (one segment or one
         # append), so a resumed migration never sees half a policy.
-        have = {key(x) for x in store.read(name)}
+        have = {key(json.loads(t)) for _, _, t in store.raw(name)}
         todo.append((name, [x for x in lines if key(x) not in have]))
     report = []
     for name, fresh in todo:
         count = (
-            store.append(name, fresh, rule=lambda _, new: (new, []))[0] if fresh else 0
+            store.append(name, fresh, rule=lambda _, new: (new, []), envelope=None)[0]
+            if fresh
+            else 0
         )
         report.append({"policy": name, "imported": count})
     present = set(store.report_keys())
@@ -128,12 +125,27 @@ def _migrate(args) -> None:
     _json([*report, {"reports": copied}])
 
 
+def instance_of(args) -> str:
+    """The URI naming this installation: --instance, else USKE_INSTANCE (ADR-0033)."""
+    try:
+        return events.check_instance(
+            getattr(args, "instance", None) or os.environ.get(events.ENV)
+        )
+    except events.EventError as exc:
+        raise Failure(str(exc)) from exc
+
+
+def envelope(policy: policies.Policy, instance: str) -> events.Envelope:
+    return events.Envelope(instance, policy.name, tuple(policies.owners(policy)))
+
+
 def cmd_import(args) -> None:
     """Pour the hand-written lines next to each policy into its journal, one segment per policy."""
     if args.from_results:
         return _migrate(args)
     if not (args.policies and args.run_id):
         raise Failure("import needs --policies and --run, or --from-results")
+    instance = instance_of(args)
     found, errors = policies.load_dir(args.policies)
     for error in errors:
         print(f"skipped: {error}", file=sys.stderr)
@@ -142,12 +154,13 @@ def cmd_import(args) -> None:
         written = Path(p.path).with_suffix(".journal.jsonl")
         if written.exists():
             try:
-                todo.append((p.name, decisions.read_journal(written)))
+                todo.append((p, decisions.read_journal(written)))
             except decisions.JournalError as exc:
                 raise Failure(str(exc)) from exc
     store = journal.open_store(args.results)
     report = []
-    for name, lines in todo:
+    for p, lines in todo:
+        name = p.name
         # a file line is already there under its own ts (a migrated journal) or as ts_origin
         known = {
             (x["digest"], x["state"], x.get("reason"), x.get(k))
@@ -161,10 +174,18 @@ def cmd_import(args) -> None:
         ]
         # every fresh line is written once, even a repeated state: its ts_origin is what
         # makes the import idempotent. ts is now, so nothing here is older than the journal.
+        # The import wraps the hand-written lines in their envelope (ADR-0033).
         # ponytail: no lock between the read and the append; import runs before the fan-out
         # children, which hold the per-policy lock. Add a lock if import ever runs alongside.
         count = (
-            store.append(name, fresh, rule=lambda _, new: (new, []))[0] if fresh else 0
+            store.append(
+                name,
+                fresh,
+                rule=lambda _, new: (new, []),
+                envelope=envelope(p, instance),
+            )[0]
+            if fresh
+            else 0
         )
         report.append({"policy": name, "imported": count})
     _json(report)
@@ -326,6 +347,8 @@ def record_lines(
     run: str,
     since: str = "",
     reports: str | Path | None = None,
+    *,
+    instance: str,
 ) -> tuple[int, list[str]]:
     """Append this screening's lines to the journal: how many were written, and the stale ones.
 
@@ -389,7 +412,9 @@ def record_lines(
         key = str("reports" / f.relative_to(root))
         if f.is_file() and not f.is_symlink() and not store.report_exists(key):
             store.put_report(key, f.read_bytes())
-    written, stale = store.append(policy.name, found)
+    written, stale = store.append(
+        policy.name, found, envelope=envelope(policy, instance)
+    )
     if refused:
         # the caller never sees `stale` once this raises: print it here, for record and screen alike
         for message in stale + [f"{policy.name}: {m}" for m in refused]:
@@ -419,6 +444,7 @@ def cmd_record(args) -> None:
         args.run_id,
         since,
         args.reports,
+        instance=instance_of(args),
     )
     for message in stale:
         print(message, file=sys.stderr)
@@ -504,6 +530,7 @@ def cmd_screen(args) -> None:
     epoch = args.epoch or datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     # the screening's start: a line written after it wins over this run's
     since = _now()
+    instance = "" if args.judge_only else instance_of(args)  # judging writes no line
     failed = []
     for policy in found:
         summary = screen.screen_policy(
@@ -518,6 +545,7 @@ def cmd_screen(args) -> None:
             os.environ.get("USKE_AFTER_RECORD") or None,
             args.judge_only,
             since,
+            instance,
         )
         if args.judge_only:
             for line in summary["lines"]:
@@ -542,6 +570,9 @@ environment:
                      the policy.
                        USKE_AFTER_RECORD='git -C "$USKE_RESULTS" add -A &&
                          git -C "$USKE_RESULTS" commit -qm "journal($USKE_POLICY): $USKE_STEP"'
+  USKE_INSTANCE      the URI naming this installation, unless --instance: the CloudEvents
+                     source of every journal line. Not read by --judge-only.
+                       USKE_INSTANCE=https://github.com/acme/policies
 
 Paths are handed to the tools as uske sees them: a container mounts them at the same path.
 An unreadable policy file under --policies is reported `skipped:` and leaves the exit code as is.
@@ -727,8 +758,12 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument(
         "--from-results",
         help="a store (directory or s3://) to copy whole into --results, lines verbatim "
-        "(the old volume's /results/ prefix dropped from `report`) and reports included; "
-        "the way back for a rollback",
+        "and reports included; the way back for a rollback",
+    )
+    s.add_argument(
+        "--instance",
+        help="the URI naming this uske installation, the source of every journal line "
+        "(default: $USKE_INSTANCE)",
     )
     s.set_defaults(run=cmd_import)
 
@@ -792,6 +827,11 @@ def parser() -> argparse.ArgumentParser:
     s = sub.add_parser("record", help="append this screening's lines")
     s.add_argument("--policy", required=True)
     s.add_argument("--results", required=True)
+    s.add_argument(
+        "--instance",
+        help="the URI naming this uske installation, the source of every journal line "
+        "(default: $USKE_INSTANCE)",
+    )
     s.add_argument(
         "--lines",
         default="",
@@ -869,6 +909,11 @@ def parser() -> argparse.ArgumentParser:
     which.add_argument("--policy", help="one policy file")
     s.add_argument("--playbooks", default="playbooks")
     s.add_argument("--results", required=True, help="where the journals are")
+    s.add_argument(
+        "--instance",
+        help="the URI naming this uske installation, the source of every journal line "
+        "(default: $USKE_INSTANCE)",
+    )
     s.add_argument(
         "--work",
         default="",

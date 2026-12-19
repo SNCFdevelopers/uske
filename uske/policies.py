@@ -56,3 +56,21 @@ def load_dir(directory: str | Path) -> tuple[list[Policy], list[str]]:
         except PolicyError as exc:
             errors.append(str(exc))
     return policies, errors
+
+
+def owners(policy: Policy) -> list[str]:
+    """Every import's owners (Backstage entity refs), in order and once each.
+
+    An import inherits `spec.defaults.owners` and replaces it by declaring its own, as knock
+    stamps `io.knock.owners`."""
+    spec = policy.document.get("spec") or {}
+    default = (spec.get("defaults") or {}).get("owners") or []
+    found: list[str] = []
+    for imp in spec.get("imports") or []:
+        own = (
+            imp.get("owners") if isinstance(imp, dict) and "owners" in imp else default
+        )
+        for owner in own or []:
+            if isinstance(owner, str) and owner not in found:
+                found.append(owner)
+    return found

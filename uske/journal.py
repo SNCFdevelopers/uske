@@ -11,8 +11,7 @@ from pathlib import Path
 
 from botocore.exceptions import BotoCoreError, ClientError, NoCredentialsError
 
-from uske import results
-from uske.outcomes import current_state
+from uske import events, results
 
 
 class JournalError(Exception):
@@ -32,9 +31,11 @@ def _parse(raw: list[tuple[str, int, str]]) -> list[dict]:
     out = []
     for where, n, text in raw:
         try:
-            out.append(current_state(json.loads(text)))
+            out.append(events.unwrap(json.loads(text)))
         except json.JSONDecodeError as exc:
             raise JournalError(f"{where}:{n}: {exc.msg}") from exc
+        except events.EventError as exc:
+            raise JournalError(f"{where}:{n}: {exc}") from exc
     return out
 
 
@@ -60,7 +61,12 @@ class DirStore:
         return _parse(self.raw(policy))
 
     def append(
-        self, policy: str, lines: list[dict], rule=results.keep
+        self,
+        policy: str,
+        lines: list[dict],
+        rule=results.keep,
+        *,
+        envelope: events.Envelope | None,
     ) -> tuple[int, list[str]]:
         path = results.path_for(self.root, policy)
         self.read(policy)  # an unreadable line stops here, as a JournalError
@@ -68,7 +74,7 @@ class DirStore:
         # the lock file is never named *.jsonl: names() and the decisions read those
         with path.with_name(path.name + ".lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            return results.append(path, lines, rule)
+            return results.append(path, lines, rule, envelope=envelope)
 
     def report_exists(self, relative: str) -> bool:
         return (self.root / relative).exists()
@@ -178,22 +184,25 @@ class S3Store:
             raise _fail(f"s3://{self.bucket}/{key}", exc) from exc
 
     def append(
-        self, policy: str, lines: list[dict], rule=results.keep
+        self,
+        policy: str,
+        lines: list[dict],
+        rule=results.keep,
+        *,
+        envelope: events.Envelope | None,
     ) -> tuple[int, list[str]]:
         kept, stale = rule(self.read(policy), lines)
         if not kept:
             return 0, stale
         self._check_versioning()
-        run = re.sub(r"[^a-z0-9.-]", "-", (kept[0].get("run") or "none").lower())[:63]
+        first = (
+            kept[0] if envelope else kept[0].get("data") or {}
+        )  # a migration: events
+        run = re.sub(r"[^a-z0-9.-]", "-", (first.get("run") or "none").lower())[:63]
         # ponytail: segments order by each pod's wall clock; steps are seconds apart and keep() guards by ts. A shared sequence would be the upgrade.
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
         key = self._key(policy, f"{stamp}-{run}-{secrets.token_hex(4)}.jsonl")
-        self._put(
-            key,
-            "".join(
-                json.dumps(line, ensure_ascii=False) + "\n" for line in kept
-            ).encode(),
-        )
+        self._put(key, results.encode(kept, envelope).encode())
         return len(kept), stale
 
     def report_exists(self, relative: str) -> bool:

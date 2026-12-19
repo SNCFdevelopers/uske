@@ -72,6 +72,8 @@ export USKE_REGIS_CMD="docker run --rm -v $PWD:$PWD ghcr.io/sncfdevelopers/regis
 export USKE_KNOCK_CMD="docker run --rm -v $PWD:$PWD --env-file knock.env ghcr.io/sncfdevelopers/knock:VERSION"
 # Run by `sh -c`, with USKE_POLICY, USKE_RESULTS and USKE_STEP set, after each step that wrote the journal.
 export USKE_AFTER_RECORD='git -C "$USKE_RESULTS" add -A && git -C "$USKE_RESULTS" commit -qm "journal($USKE_POLICY): $USKE_STEP"'
+# The URI naming this installation, the source of every journal line; --judge-only does without.
+export USKE_INSTANCE=https://uske.example.org
 ```
 
 `uske` never runs `grype`, and `uske screen` never downloads its database: the caller supplies it.
@@ -161,7 +163,10 @@ The overlay must provide:
   it;
 - the journal's credentials: the Secret `uske-journal` (keys `accesskey` and `secretkey`) and the
   ConfigMap `uske-journal` (`AWS_ENDPOINT_URL` and `AWS_DEFAULT_REGION`). On the bench, `up.sh`
-  creates both, with the artifact repository's keys, and enables versioning on its bucket.
+  creates both, with the artifact repository's keys, and enables versioning on its bucket;
+- the installation's name: the key `USKE_INSTANCE` of the ConfigMap `uske-journal`, an absolute
+  URI. It is the source of every journal line ([journal events](../reference/journal-events.md)).
+  The bench sets `urn:uske:kind`.
 
 A policy's journal is a series of immutable segments,
 `<prefix>/<policy>/<UTC timestamp>-<run>-<random>.jsonl`, read in key order. Each write adds one
@@ -213,8 +218,14 @@ A line merged while a screening runs is not seen by that screening: it judges fr
 checked out. The next screening imports the line; in the meantime, the running one may still place
 the image.
 
-Outside the cluster, nothing imports. `uske screen` reads `<results>/<policy>.jsonl`: append the
-line to that file (for the GitHub workflow, on its journal branch).
+Outside the cluster, nothing imports on its own. Each journal line is an event, so a flat line
+appended to `<results>/<policy>.jsonl` is refused. Run the import yourself, on the journal branch
+for the GitHub workflow, then commit:
+
+```bash
+uv run uske import --policies policies/ --results results/ --run by-hand \
+  --instance https://github.com/<owner>/<repository>
+```
 
 ### A record step fails: a later line wins
 

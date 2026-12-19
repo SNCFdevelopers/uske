@@ -17,7 +17,7 @@ the French term the people who decide use. This is the glossary of
 | playbook | | The rules that the judge applies, and the tiers they lead to. French: Jeu de règles, *playbook*. |
 | digest | | The identifier of an image by its content. A verdict applies to a digest, not to a tag. French: Empreinte, *digest*. |
 | outcome | | What `uske` makes of a verdict for an image: direct placement, transformation required, quarantine or inconclusive. French: Issue. |
-| state | | The `state` key of a journal line. A state written by `uske` is an outcome (`direct-placement`, `remediation-required`, `quarantine`, `inconclusive`; `transformation-required`, its former name, is read as `remediation-required`); a person may also write a line by hand with a state of their own, `placed-by-exception` or `abandoned`, which records an arbitration. A reopening is also written by hand, but under the `inconclusive` state (reason `uske/reopened`). A placement line repeats its source's state and adds the `placed` key. French: État, `state`. |
+| state | | The `state` key of a journal line. A state written by `uske` is an outcome (`direct-placement`, `remediation-required`, `quarantine`, `inconclusive`); a person may also write a line by hand with a state of their own, `placed-by-exception` or `abandoned`, which records an arbitration. A reopening is also written by hand, but under the `inconclusive` state (reason `uske/reopened`). A placement line repeats its source's state and adds the `placed` key. French: État, `state`. |
 | tier | | The name that the playbook gives to its verdict; `uske` reduces it to an outcome. French: Tier. |
 | quarantine | | The outcome of a refused image: nothing is placed. French: Quarantaine. |
 | refusal | | A decision that places nothing: quarantine, or transformation required that `uske` does not remediate. An inconclusive outcome places nothing too, but is not a refusal: nothing is decided. French: Refus. |
@@ -27,7 +27,8 @@ the French term the people who decide use. This is the glossary of
 | second gate | | The judging of an image held in transit, by its own digest. French: Seconde porte. |
 | bypass | | What is in the registry without having gone through `uske`: the census counts it. French: Contournement. |
 | screening | | One run of `uske` on a policy: the placer's plan, the judge's verdicts, then the placement of what is accepted. French: Screening. |
-| journal | | The results of a policy, append-only: one line per decision. In the cluster, a series of immutable segments under an S3 prefix; elsewhere, one file. French: Journal. |
+| journal | | The results of a policy, append-only: one line per decision, each a CloudEvent (ADR 0033). In the cluster, a series of immutable segments under an S3 prefix; elsewhere, one file. French: Journal. |
+| instance | installation name | The URI that names one installation of `uske` (`USKE_INSTANCE`). It starts the `source` of every journal line, so two installations never mix their events. French: Instance. |
 | rebuild | | An image rebuilt by the placer from its source, instead of a copy. French: Reconstruction. |
 | direct placement | | The outcome of an image accepted as is: the placer copies it. French: Placement direct. |
 | transformation required | | The outcome of an image that could enter only after a rebuild. It is the judge's verdict, not an action: `uske` acts on it with a remediation only when every failed critical rule is repairable for the track; otherwise the image is not placed. French: Transformation requise. |

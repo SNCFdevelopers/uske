@@ -226,6 +226,7 @@ kubectl -n "$NS" create secret generic uske-journal \
   --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n "$NS" create configmap uske-journal \
   --from-literal=AWS_ENDPOINT_URL=http://artifacts:9000 --from-literal=AWS_DEFAULT_REGION=us-east-1 \
+  --from-literal=USKE_INSTANCE=urn:uske:kind \
   --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n "$NS" create secret generic uske-harbor \
   --from-literal=HARBOR_HOST="$REGISTRY" --from-literal=SSL_CERT_FILE=/etc/registry-ca/bundle.pem \
