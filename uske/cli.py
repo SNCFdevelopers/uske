@@ -18,6 +18,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 import yaml
+from pydantic import ValidationError
 
 from uske import (
     census,
@@ -420,13 +421,12 @@ def record_lines(
                 run=run or None,
             )
         )
-    for line in found:
+    for line in found:  # written by other steps of the run: read like any journal line
         try:
-            datetime.strptime(line["ts"], "%Y-%m-%dT%H:%M:%SZ")
-        except (KeyError, TypeError, ValueError) as exc:
-            raise Failure(
-                f"{line.get('digest')}: ts must be %Y-%m-%dT%H:%M:%SZ, got {line.get('ts')!r}"
-            ) from exc
+            decisions.FlatLine.model_validate(line)
+        except ValidationError as exc:
+            where = line.get("digest") if isinstance(line, dict) else None
+            raise Failure(f"{where}: {gate.first_error(exc)}") from exc
     refused: list[str] = []
     if run:
         found, refused = results.overridden(existing, found, run, since)

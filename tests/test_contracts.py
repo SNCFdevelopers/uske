@@ -13,7 +13,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from uske import dtsync, gate, outcomes, playbooks
+from uske import dtsync, gate, outcomes, playbooks, policies
 
 CONTRACTS = Path(__file__).parent / "contracts"
 JSON_TYPES = {"string", "boolean", "array", "object", "integer", "number", "null"}
@@ -119,6 +119,11 @@ class Knock(Contract):
         # each branch of uske's union is checked against knock's one CoverageOutcome
         self.assertReads(
             dtsync.CoverageReport, CONTRACTS / "knock/coverage-report.schema.json"
+        )
+
+    def test_mirror_policy(self):
+        self.assertReads(
+            policies.MirrorPolicy, CONTRACTS / "knock/mirror-policy.schema.json"
         )
 
 
