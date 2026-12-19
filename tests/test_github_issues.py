@@ -95,7 +95,7 @@ class AdapterTest(unittest.TestCase):
         )
         issue = self.gh.only("acme/team-a")
         self.assertEqual(
-            issue["title"], f"uske: 2 images in quarantine for {TEAM_A}, policy redis-7"
+            issue["title"], f"uske: 2 images blocked for {TEAM_A}, policy redis-7"
         )
         self.assertEqual(issue["labels"], ["uske"])
         self.assertIn(
@@ -143,8 +143,10 @@ class AdapterTest(unittest.TestCase):
         self.adapter.apply([first, later, event("sha256:b", "2026-12-19T10:00:00Z")])
         self.gh.calls.clear()
         self.assertEqual(self.adapter.apply([first, later]), [])
-        self.assertEqual([m for m, _ in self.gh.calls], ["GET"])
-        self.assertIn("1 image in", self.gh.only("acme/team-a")["title"])
+        self.assertEqual(
+            [m for m, _ in self.gh.calls], ["GET", "GET"]
+        )  # owners, operators
+        self.assertIn("1 image blocked", self.gh.only("acme/team-a")["title"])
 
     def test_of_two_issues_on_one_key_the_open_one_is_kept(self):
         self.adapter.apply([event("sha256:a", "2026-12-19T10:00:00Z")])
@@ -206,19 +208,13 @@ class AdapterTest(unittest.TestCase):
             for n in range(1, 151)
         ]
         self.adapter.apply([event("sha256:a", "2026-12-19T10:00:00Z")])
-        self.assertEqual(sum(1 for m, _ in self.gh.calls if m == "GET"), 2)
+        team_a = [p for m, p in self.gh.calls if m == "GET" and "/team-a/" in p]
+        self.assertEqual(len(team_a), 2)
 
-    def test_states_are_configurable_and_rows_are_capped(self):
-        config = CONFIG.model_copy(
-            update={"states": ["quarantine", "inconclusive"], "reports_url": None}
-        )
-        adapter = GitHubIssues(config, self.gh)
+    def test_rows_are_capped(self):
+        adapter = GitHubIssues(CONFIG.model_copy(update={"reports_url": None}), self.gh)
         many = [
-            event(
-                f"sha256:{n:04d}",
-                f"2026-12-19T10:{n // 60:02d}:{n % 60:02d}Z",
-                "inconclusive",
-            )
+            event(f"sha256:{n:04d}", f"2026-12-19T10:{n // 60:02d}:{n % 60:02d}Z")
             for n in range(github_issues.ROWS + 3)
         ]
         adapter.apply(many)
@@ -226,6 +222,99 @@ class AdapterTest(unittest.TestCase):
         self.assertIn("And 3 more", body)
         self.assertIn("`reports/redis-7/", body)
         self.assertEqual(len(Tracked.parse(body).images), github_issues.ROWS + 3)
+
+    def test_sections_by_action(self):
+        self.adapter.apply(
+            [
+                event("sha256:a", "2026-12-19T10:00:00Z"),
+                event(
+                    "sha256:b",
+                    "2026-12-19T10:00:00Z",
+                    reason="uske/remediation-undeclared",
+                ),
+                event(
+                    "sha256:c",
+                    "2026-12-19T10:00:00Z",
+                    "inconclusive",
+                    reason="uske/unknown-track",
+                ),
+                event("sha256:d", "2026-12-19T10:00:00Z", "remediation-required"),
+                event(
+                    "sha256:e",
+                    "2026-12-19T10:00:00Z",
+                    "inconclusive",
+                    reason="uske/reopened",
+                ),
+            ]
+        )
+        issue = self.gh.only("acme/team-a")
+        self.assertIn("3 images blocked", issue["title"])
+        body = issue["body"]
+        policy, upstream = (
+            body.index("### Fix the policy"),
+            body.index("### Wait for a fixed"),
+        )
+        self.assertLess(policy, upstream)
+        self.assertLess(policy, body.index("`sha256:b`"), upstream)
+        self.assertLess(body.index("`sha256:c`"), upstream)
+        self.assertGreater(body.index("`sha256:a`"), upstream)
+        for absent in ("sha256:d", "sha256:e"):
+            self.assertNotIn(f"`{absent}`", body)
+        self.assertFalse(
+            self.gh.issues.get("acme/policies")
+        )  # nothing for the operators
+
+    def test_the_operators_hear_of_what_stays_inconclusive(self):
+        config = CONFIG.model_copy(update={"operators_repository": "acme/ops"})
+        adapter = GitHubIssues(config, self.gh)
+        failed = {"reason": "regis/exit-1"}
+        adapter.apply(
+            [event("sha256:a", "2026-12-19T10:00:00Z", "inconclusive", **failed)]
+        )
+        self.assertFalse(self.gh.issues.get("acme/ops"))  # once may be a hiccup
+        changes = adapter.apply(
+            [event("sha256:a", "2026-12-19T11:00:00Z", "inconclusive", **failed)]
+        )
+        self.assertEqual(
+            changes, [{"repository": "acme/ops", "issue": 1, "action": "opened"}]
+        )
+        issue = self.gh.only("acme/ops")
+        self.assertEqual(issue["title"], "uske: 1 image not judged, policy redis-7")
+        self.assertIn("### Fix the screening", issue["body"])
+        self.assertNotIn(
+            "uske/reopened", issue["body"]
+        )  # no lines to merge for operators
+        self.assertFalse(self.gh.issues.get("acme/team-a"))  # never the owners'
+        adapter.apply([event("sha256:a", "2026-12-19T12:00:00Z", "direct-placement")])
+        self.assertEqual(issue["state"], "closed")
+
+    def test_a_replay_counts_the_streak_from_the_journal(self):
+        lines = [
+            event(
+                "sha256:a",
+                f"2026-12-19T1{n}:00:00Z",
+                "inconclusive",
+                reason="uske/no-transit",
+            )
+            for n in range(2)
+        ]
+        GitHubIssues(CONFIG, self.gh).apply(lines)
+        self.assertIn("not judged", self.gh.only("acme/policies")["title"])
+        self.gh.calls.clear()
+        self.assertEqual(GitHubIssues(CONFIG, self.gh).apply(lines), [])
+
+    def test_a_streak_is_broken_by_a_verdict(self):
+        failed = {"reason": "regis/exit-1"}
+        self.adapter.apply(
+            [event("sha256:a", "2026-12-19T10:00:00Z", "inconclusive", **failed)]
+        )
+        self.adapter.apply(
+            [event("sha256:a", "2026-12-19T11:00:00Z", "direct-placement")]
+        )
+        self.adapter.apply(
+            [event("sha256:a", "2026-12-19T12:00:00Z", "inconclusive", **failed)]
+        )
+        self.assertFalse(self.gh.issues.get("acme/policies"))
 
 
 class ConfigTest(unittest.TestCase):
@@ -244,7 +333,8 @@ class ConfigTest(unittest.TestCase):
         )
         self.assertEqual(config.repository(TEAM_A), "acme/team-a")
         self.assertEqual(config.repository(TEAM_B), "acme/policies")
-        self.assertEqual(config.states, ["quarantine"])
+        self.assertEqual(config.repository(github_issues.OPERATORS), "acme/policies")
+        self.assertEqual(config.inconclusive_after, 2)
 
     def test_refusals(self):
         for text, said in (

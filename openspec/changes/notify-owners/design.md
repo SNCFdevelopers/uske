@@ -24,8 +24,11 @@ changes nothing; a failed sink loses nothing.
   key (source, owner). The other holds, per digest, the time of its last event and what the
   issue lists. An event older than the stored time is ignored. Rejected: a database next to
   the adapter.
-- **Which states an issue lists is configuration**, `quarantine` by default. `inconclusive`
-  repeated over screenings can be added there by an operator.
+- **The reason routes an image, not the state alone.** A reason fixed in the policy file
+  goes to its owners, who write it. Another `quarantine` goes to them too. An `inconclusive`
+  goes to the operators' issue once it lasts `inconclusive_after` screenings (2). Tristan
+  confirmed on 2026-12-19 that owners write their policies and that operators are a team of
+  their own. Rejected: a configurable list of states, which mixes the two audiences.
 - **Issues are found by label (`uske`) and marker**, not by the search API, whose index lags.
 - **The receiver serializes requests**: two events on one issue never race.
 - **Off the cluster, the adapter replays the journal** instead of a cursor. The issue's state

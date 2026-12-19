@@ -38,8 +38,11 @@ We will add a `notify` step and adapters behind it.
 - A cursor per policy and sink, next to the journal, holds the id of the last accepted event.
   A failed sink keeps its lines for the next screening.
 - A failed delivery never fails the screening.
-- The first adapter, `uske adapt github`, keeps one issue per owner and policy. It lists the
-  images in quarantine and closes when none is left. Its state lives in the issue itself.
+- The first adapter, `uske adapt github`, keeps one issue per owner and policy. It lists what
+  is blocked for them, by the action it needs, and closes when none is left. Its state lives
+  in the issue itself.
+- The reason routes an image: the owners write the policies, so a policy fix is theirs. A
+  judge that keeps failing goes to the operators' issue, never to the owners.
 - Off the cluster, a second reusable workflow, `extra-notify.yml`, replays the journal into the
   adapter. A caller opts in by calling it and granting `issues: write`.
 
@@ -54,7 +57,7 @@ We will add a `notify` step and adapters behind it.
 ### Negative
 
 - A sink down for long receives a backlog at once.
-- An issue's hidden state grows with every image the owner ever had in quarantine.
+- An issue's hidden state grows with every image the policy ever had.
 
 ### Neutral
 

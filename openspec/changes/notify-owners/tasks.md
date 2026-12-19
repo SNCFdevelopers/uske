@@ -19,4 +19,4 @@
 ## 4. Proof
 
 - [ ] 4.1 Pull request green, then archive this change.
-- [ ] 4.2 A manual run of `extra-screen-example` opens an issue on a quarantined image.
+- [ ] 4.2 A manual run of `extra-screen-example` opens an issue on a blocked image (done by hand on 2026-12-19: #145).

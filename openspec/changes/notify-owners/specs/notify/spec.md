@@ -44,9 +44,11 @@ SHALL run after each policy, failed or not, and its failure SHALL NOT fail the c
 `uske adapt github` SHALL keep one issue per (owner, policy), labelled `uske`, in the repository
 its configuration maps the owner to, or the default repository. An event with no owner SHALL go
 to the default repository under the owner `(unowned)`. The issue SHALL list each image whose
-last event is in a configured state (`quarantine` by default), with its reference, digest,
-reason, time and report, and the lines to merge to reopen it or record an exception. The issue
-SHALL be opened at its first listed image, updated when the list changes, closed (`completed`)
+last event is a `quarantine`, or carries `uske/transformation-refused`,
+`uske/remediation-undeclared` or `uske/unknown-track`, with its reference, digest, state,
+reason, time and report. Those three reasons SHALL appear under "Fix the policy", the other
+quarantines under "Wait for a fixed image, or record an exception", each with the lines to
+merge to reopen an image or record an exception. The issue SHALL be opened at its first listed image, updated when the list changes, closed (`completed`)
 when the list is empty, and reopened when an image enters it again. No issue SHALL be opened
 for an owner and policy with no listed image.
 
@@ -56,6 +58,18 @@ for an owner and policy with no listed image.
 - **WHEN** the adapter receives a `quarantine` event on digest D of policy `redis-7`, then a
   later `placed-by-exception` event on D
 - **THEN** an issue is opened in `acme/team-a` listing D, then closed
+
+### Requirement: The operators hear of what stays inconclusive
+
+Every other `inconclusive` event, a reopening aside, SHALL be listed only in one issue per
+policy under the owner `(operators)`, in `operators_repository` or else the default repository,
+once the image's last `inconclusive_after` events (2 by default) were all such events. Any other
+event SHALL break the streak. An owner's issue MUST NOT list them.
+
+#### Scenario: A judge that fails twice
+
+- **WHEN** an image is `inconclusive` with reason `regis/exit-1` in two screenings in a row
+- **THEN** the operators' issue lists it after the second, and no owner's issue does
 
 ### Requirement: The adapter keeps nothing between calls
 

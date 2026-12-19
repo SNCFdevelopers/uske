@@ -22,15 +22,27 @@ the next run. The output names it with `error` and `pending`, and the exit code 
 
 ## `uske adapt github`
 
-One issue per owner and policy, labelled `uske`. It lists the images whose last event is in one
-of `states`, and closes when none is left. The issue holds its own state in hidden comments, so
-a replayed or resent event changes nothing.
+An issue lists what is blocked, in sections by the action it needs. It closes when none is
+left. The issue holds its own state in hidden comments, so a replayed or resent event changes
+nothing.
+
+| Last event on the image | Who | Section |
+| --- | --- | --- |
+| reason `uske/transformation-refused`, `uske/remediation-undeclared` or `uske/unknown-track` | owners | Fix the policy |
+| any other `quarantine` | owners | Wait for a fixed image, or record an exception |
+| any other `inconclusive`, `inconclusive_after` screenings in a row | operators | Fix the screening |
+| `direct-placement`, `remediation-required`, a reopening, a closure by hand | nobody | off the issue |
+
+The owners get one issue per owner and policy. The operators get one per policy, in
+`operators_repository`. In `--listen` mode, a streak counted before the operators' issue exists
+lives in memory: after a restart, the image is listed one screening later.
 
 ```yaml
 default_repository: acme/policies     # an owner not listed, and lines without owners
 repositories:                         # Backstage entity ref -> owner/name
   group:default/team-a: acme/team-a
-states: [quarantine]                  # default; add inconclusive to follow it too
+operators_repository: acme/uske-ops   # optional; default default_repository
+inconclusive_after: 2                 # default
 reports_url: https://github.com/acme/policies/blob/uske-journal   # optional
 label: uske                           # default
 ```

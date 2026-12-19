@@ -226,8 +226,8 @@ branch the other created and goes on.
 
 ## Open issues for the owners
 
-The screening opens no issue on its own. To get one issue per owner and policy, listing the images
-in quarantine, call `extra-notify.yml` after it, and grant it `issues: write`:
+The screening opens no issue on its own. To get one issue per owner and policy, listing what is blocked
+for them, call `extra-notify.yml` after it, and grant it `issues: write`:
 
 ```yaml
   notify:
@@ -241,7 +241,8 @@ in quarantine, call `extra-notify.yml` after it, and grant it `issues: write`:
       journal-branch: uske-journal   # the same as the screening's
 ```
 
-Without `config`, every issue goes to your repository. To send each owner's issues to its own
+What only the operators can fix, such as a judge that failed twice in a row, gets an issue of
+its own per policy. Without `config`, every issue goes to your repository. To send each owner's issues to its own
 repository:
 
 1. Commit an [adapter configuration](../reference/notify.md#uske-adapt-github).

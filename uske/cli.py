@@ -861,7 +861,8 @@ configuration (YAML):
   default_repository: acme/policies          # for an owner not listed
   repositories:                              # Backstage entity ref of an owner -> owner/name
     group:default/team-a: acme/team-a
-  states: [quarantine]                       # what an issue lists; default quarantine
+  operators_repository: acme/uske-operations  # what only the operators fix; default above
+  inconclusive_after: 2                      # screenings in a row before it is listed
   reports_url: https://github.com/acme/policies/blob/uske-journal   # optional
 """
 
@@ -1189,7 +1190,7 @@ def parser() -> argparse.ArgumentParser:
     adapters = s.add_subparsers(dest="adapter", required=True)
     a = adapters.add_parser(
         "github",
-        help="one GitHub issue per owner and policy, listing the images in quarantine",
+        help="one GitHub issue per owner and policy, listing what is blocked for them",
         epilog=ADAPT_EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )

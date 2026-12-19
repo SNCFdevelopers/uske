@@ -1,6 +1,6 @@
 ---
 summary: >-
-  A notify step sends each policy's new journal lines, as CloudEvents, to sink URLs; a first adapter keeps one GitHub issue per owner and policy listing the images in quarantine.
+  A notify step sends each policy's new journal lines, as CloudEvents, to sink URLs; a first adapter keeps one GitHub issue per owner and policy listing what is blocked, by action.
 ---
 
 # Proposal: notify the owning teams
@@ -19,8 +19,9 @@ so uske can hand decisions to adapters without knowing their targets.
 - New command `uske notify`: posts the journal lines each sink has not accepted yet, over the
   CloudEvents HTTP binding. A cursor per policy and sink lives under `cursors/` next to the
   journals. A failed sink is reported and exits 0.
-- New command `uske adapt github`: one issue per (owner, policy), listing the images in
-  quarantine, with the line to merge to reopen one or record an exception. It listens for
+- New command `uske adapt github`: one issue per (owner, policy), listing what is blocked in
+  sections by action, with the line to merge to reopen or record an exception. What only the
+  operators can fix goes to their own issue. It listens for
   `notify`, or replays a journal.
 - The child Workflow runs `notify` after each policy, failed or not. Sinks come from the
   optional ConfigMap `uske-notify`.

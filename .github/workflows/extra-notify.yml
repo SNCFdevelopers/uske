@@ -1,4 +1,4 @@
-# Reusable workflow: keeps one GitHub issue per owner and policy, listing the images in quarantine,
+# Reusable workflow: keeps one GitHub issue per owner and policy, listing what is blocked for them,
 # from the journal `extra-screen.yml` writes (change notify-owners). Opt-in: a caller that wants
 # the issues calls it after the screening and grants `issues: write`; one that does not never
 # grants it. No sink, no cursor: the adapter replays the journal, and a line it already took

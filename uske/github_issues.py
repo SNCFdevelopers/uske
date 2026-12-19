@@ -1,9 +1,12 @@
-"""The GitHub Issues adapter: one issue per (owner, policy) listing the images in quarantine.
+"""The GitHub Issues adapter: one issue per (owner, policy) listing the images blocked for them.
 
-It receives uske's journal events (ADR-0033), from `notify` over HTTP or by reading a journal, and
-keeps one issue per owner and policy up to date: opened at the first image in quarantine, updated
-on each decision, closed when none is left. The issue carries its own state in hidden comments,
-so the adapter keeps nothing between two calls and a resent event changes nothing.
+It receives uske's journal events (ADR-0033), from `notify` over HTTP or by reading a journal.
+Each event's state and reason say who must act, and how (`ACTIONS`). The owners get one issue per
+policy, in sections by action. What only the operators can fix (a judge that failed, a missing
+transit) goes to one issue per policy in the operators' repository, once it has lasted
+`inconclusive_after` screenings. An issue opens at its first image and closes when none is left.
+It carries its own state in hidden comments, so the adapter keeps nothing between two calls and
+a resent event changes nothing.
 """
 
 from __future__ import annotations
@@ -22,6 +25,33 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from uske import events
 
 UNOWNED = "(unowned)"
+OPERATORS = "(operators)"  # the owner key of the operators' issue
+
+# What a reader must do, by who reads it. The keys are the issue's sections, in this order.
+FIX_POLICY, UPSTREAM, FIX_SCREENING = "fix-policy", "upstream", "fix-screening"
+SECTIONS = {
+    FIX_POLICY: (
+        "Fix the policy",
+        "The policy keeps these images out: fix what the reason names, then reopen the image.",
+    ),
+    UPSTREAM: (
+        "Wait for a fixed image, or record an exception",
+        "The image itself is refused: wait for a fixed upstream image, or record an exception.",
+    ),
+    FIX_SCREENING: (
+        "Fix the screening",
+        (
+            "Nothing was decided on these images: a tool failed, or the deployment lacks "
+            "something. The next screening judges them again once it is fixed."
+        ),
+    ),
+}
+# Reasons whose fix is in the policy file, which its owners write.
+POLICY_REASONS = (
+    "uske/transformation-refused",
+    "uske/remediation-undeclared",
+    "uske/unknown-track",
+)
 API = "https://api.github.com"
 ROWS = 200  # rows shown in an issue; the hidden state keeps every image
 REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -44,10 +74,14 @@ class Config(BaseModel):
         default_factory=dict,
         description="Backstage entity ref of an owner -> owner/name of its repository",
     )
-    states: list[str] = Field(
-        default_factory=lambda: ["quarantine"],
-        min_length=1,
-        description="the states an issue lists; any other state takes an image off",
+    operators_repository: str | None = Field(
+        default=None,
+        description="owner/name for what only the operators can fix; absent, the default",
+    )
+    inconclusive_after: int = Field(
+        default=2,
+        ge=1,
+        description="screenings in a row an image stays inconclusive before it is listed",
     )
     reports_url: str | None = Field(
         default=None,
@@ -55,10 +89,10 @@ class Config(BaseModel):
     )
     label: str = Field(default="uske", min_length=1)
 
-    @field_validator("default_repository")
+    @field_validator("default_repository", "operators_repository")
     @classmethod
-    def _repo(cls, value: str) -> str:
-        if not REPO.match(value):
+    def _repo(cls, value: str | None) -> str | None:
+        if value is not None and not REPO.match(value):
             raise ValueError(f"expected owner/name, got {value!r}")
         return value
 
@@ -71,7 +105,24 @@ class Config(BaseModel):
         return value
 
     def repository(self, owner: str) -> str:
+        if owner == OPERATORS:
+            return self.operators_repository or self.default_repository
         return self.repositories.get(owner, self.default_repository)
+
+
+def action(data: dict) -> str | None:
+    """Which section an event's image belongs in, or None: nobody has anything to do.
+
+    `direct-placement`, `remediation-required` (uske repairs), a reopening (judged again next
+    time) and the closures written by hand take an image off every issue."""
+    state, reason = data.get("state"), data.get("reason") or ""
+    if reason in POLICY_REASONS:
+        return FIX_POLICY
+    if state == "quarantine":
+        return UPSTREAM
+    if state == "inconclusive" and reason != "uske/reopened":
+        return FIX_SCREENING
+    return None
 
 
 def load_config(path: str | Path) -> Config:
@@ -102,6 +153,13 @@ class Tracked:
     images: dict[str, dict] = field(
         default_factory=dict
     )  # digest -> what the issue lists
+    streak: dict[str, int] = field(
+        default_factory=dict
+    )  # digest -> inconclusive in a row
+
+    @property
+    def operators(self) -> bool:
+        return self.owner == OPERATORS
 
     @classmethod
     def parse(cls, body: str) -> Tracked | None:
@@ -111,58 +169,101 @@ class Tracked:
         key = json.loads(mark.group(1))
         saved = json.loads(state.group(1)) if state else {}
         return cls(
-            key["source"], key["owner"], saved.get("seen", {}), saved.get("images", {})
+            key["source"],
+            key["owner"],
+            saved.get("seen", {}),
+            saved.get("images", {}),
+            saved.get("streak", {}),
         )
 
-    def apply(self, event: dict, states: list[str]) -> bool:
+    def apply(self, event: dict, config: Config) -> bool:
         """Take one event into account; True when it changed what the issue holds."""
         digest, time = event["subject"], event["time"]
-        if self.seen.get(digest, "") > time:
-            return False  # an older event, resent: the image already moved on
+        if self.seen.get(digest, "") >= time:
+            return False  # seen already, or older: the image already moved on
         data = event["data"]
-        before = (self.seen.get(digest), self.images.get(digest))
+        before = (self.images.get(digest), self.streak.get(digest))
         self.seen[digest] = time
-        if data.get("state") in states:
+        section = action(data)
+        if section == FIX_SCREENING and self.operators:
+            self.streak[digest] = self.streak.get(digest, 0) + 1
+        else:
+            self.streak.pop(digest, None)
+        mine = (section == FIX_SCREENING) == self.operators and section is not None
+        if (
+            mine
+            and self.streak.get(digest, config.inconclusive_after)
+            >= config.inconclusive_after
+        ):
             keep = ("state", "ref", "reason", "report")
-            self.images[digest] = {"time": time} | {
+            self.images[digest] = {"time": time, "action": section} | {
                 k: data[k] for k in keep if k in data
             }
         else:
             self.images.pop(digest, None)
-        return before != (self.seen.get(digest), self.images.get(digest))
+        # `seen` alone moving changes nothing a reader sees: no write for it
+        return before != (self.images.get(digest), self.streak.get(digest))
 
 
 def title(t: Tracked) -> str:
     n = len(t.images)
     image = "image" if n == 1 else "images"
-    return (
-        f"uske: {n} {image} in quarantine for {t.owner}, policy {policy_of(t.source)}"
-    )
+    policy = policy_of(t.source)
+    if t.operators:
+        return f"uske: {n} {image} not judged, policy {policy}"
+    return f"uske: {n} {image} blocked for {t.owner}, policy {policy}"
 
 
 def _cell(text: str) -> str:
     return text.replace("|", "\\|").replace("\n", " ")
 
 
+def _lines(digest: str, img: dict) -> list[str]:
+    """The lines to merge to reopen an image, or to record an exception."""
+    ref = img.get("ref", "<ref>")
+    base = {"ts": "<now, UTC>", "ref": ref, "digest": digest, "ruleset": "none"}
+    reopen = base | {"state": "inconclusive", "reason": "uske/reopened"}
+    exception = base | {
+        "state": "placed-by-exception",
+        "arbitration": {"by": "<who decided>", "why": "<why>"},
+    }
+    return [
+        "",
+        (
+            "To reopen an image once fixed, or to record an exception, merge one line into "
+            f"the file named after the policy file with `.journal.jsonl` ([guide]({GUIDE})). "
+            "For the first image:"
+        ),
+        "",
+        "```json",
+        *(json.dumps(x, ensure_ascii=False) for x in (reopen, exception)),
+        "```",
+    ]
+
+
 def body(t: Tracked, config: Config) -> str:
     policy = policy_of(t.source)
     mark = json.dumps({"source": t.source, "owner": t.owner}, sort_keys=True)
+    who = (
+        "what nobody could judge" if t.operators else f"what is blocked for `{t.owner}`"
+    )
     out = [
         f"<!-- uske:issue {mark} -->",
-        (
-            f"uske keeps this issue up to date. It lists the images of policy `{policy}` "
-            f"owned by `{t.owner}` that are in {' or '.join(f'`{s}`' for s in config.states)}."
-        ),
+        f"uske keeps this issue up to date. It lists {who} under policy `{policy}`.",
         "It is closed when none is left.",
-        "",
     ]
     rows = sorted(t.images.items(), key=lambda kv: (kv[1]["time"], kv[0]))
-    if rows:
+    shown = 0
+    for key, (heading, text) in SECTIONS.items():
+        mine = [(d, img) for d, img in rows if img.get("action") == key]
+        if not mine:
+            continue
+        out += ["", f"### {heading}", "", text, ""]
         out += [
             "| Image | Digest | State | Reason | Since | Report |",
             "| --- | --- | --- | --- | --- | --- |",
         ]
-        for digest, img in rows[:ROWS]:
+        for digest, img in mine[: max(ROWS - shown, 0)]:
             report = img.get("report")
             if report and config.reports_url:
                 report = f"[report]({config.reports_url.rstrip('/')}/{report})"
@@ -172,49 +273,16 @@ def body(t: Tracked, config: Config) -> str:
                 f"| `{_cell(img.get('ref', '?'))}` | `{digest}` | {img.get('state', '')} | "
                 f"{_cell(img.get('reason', ''))} | {img['time']} | {report or ''} |"
             )
-        if len(rows) > ROWS:
-            out.append(
-                f"\nAnd {len(rows) - ROWS} more: `uske decisions --state quarantine`."
-            )
-        digest, img = rows[0]
-        ref = img.get("ref", "<ref>")
-        reopen = {
-            "ts": "<now, UTC>",
-            "ref": ref,
-            "digest": digest,
-            "state": "inconclusive",
-            "ruleset": "none",
-            "reason": "uske/reopened",
-        }
-        exception = {
-            "ts": "<now, UTC>",
-            "ref": ref,
-            "digest": digest,
-            "state": "placed-by-exception",
-            "ruleset": "none",
-            "arbitration": {"by": "<who decided>", "why": "<why>"},
-        }
-        out += [
-            "",
-            "### What to do",
-            "",
-            (
-                "Fix the cause the report names, then reopen the image so the next screening "
-                "judges it again. Or record an exception. Either way, merge one line into the "
-                "policies repository, in the file named after the policy file with "
-                f"`.journal.jsonl` ([guide]({GUIDE})). For the first image:"
-            ),
-            "",
-            "```json",
-            json.dumps(reopen, ensure_ascii=False),
-            json.dumps(exception, ensure_ascii=False),
-            "```",
-        ]
-    else:
-        out.append("No image is left.")
-    state = json.dumps(
-        {"seen": t.seen, "images": t.images}, sort_keys=True, separators=(",", ":")
-    )
+        hidden = len(mine) - max(ROWS - shown, 0)
+        if hidden > 0:
+            out.append(f"\nAnd {hidden} more: `uske decisions --policy-name {policy}`.")
+        shown += len(mine)
+        if key != FIX_SCREENING:
+            out += _lines(*mine[0])
+    if not rows:
+        out += ["", "No image is left."]
+    saved = {"seen": t.seen, "images": t.images, "streak": t.streak}
+    state = json.dumps(saved, sort_keys=True, separators=(",", ":"))
     out += ["", f"<!-- uske:state {state} -->", ""]
     return "\n".join(out)
 
@@ -259,6 +327,9 @@ class GitHubIssues:
         # The issues this adapter wrote, as it wrote them. GitHub's issue list lags a write by
         # seconds: without this, a second request right after the first opens a second issue.
         self.known: dict[str, dict[tuple[str, str], dict]] = {}
+        # Inconclusive streaks on a policy with no operators' issue yet. Lost on a restart: the
+        # image is then listed one screening later. A replay recounts them from the journal.
+        self.unlisted: dict[tuple[str, str, str], Tracked] = {}
 
     def _issues(self, repo: str) -> dict[tuple[str, str], dict]:
         """The repository's uske issues, open or closed, by (source, owner)."""
@@ -293,7 +364,8 @@ class GitHubIssues:
         """Apply the events, in order; what changed on GitHub, one entry per issue touched."""
         groups: dict[tuple[str, str, str], list[dict]] = {}
         for event in received:
-            for owner in event["data"].get("owners") or [UNOWNED]:
+            # every event also reaches the operators' issue: what it lists, and what takes off
+            for owner in [*(event["data"].get("owners") or [UNOWNED]), OPERATORS]:
                 repo = self.config.repository(owner)
                 groups.setdefault((repo, event["source"], owner), []).append(event)
         cache: dict[str, dict] = {}
@@ -302,10 +374,17 @@ class GitHubIssues:
             if repo not in cache:
                 cache[repo] = {**self._issues(repo), **self.known.get(repo, {})}
             issue = cache[repo].get((source, owner))
-            tracked = Tracked.parse(issue["body"]) if issue else Tracked(source, owner)
+            if issue:
+                tracked = Tracked.parse(issue["body"])
+            else:  # a streak counted before any issue: kept while the adapter runs
+                tracked = self.unlisted.pop((repo, source, owner), None) or Tracked(
+                    source, owner
+                )
             changed = False
             for event in todo:
-                changed = tracked.apply(event, self.config.states) or changed
+                changed = tracked.apply(event, self.config) or changed
+            if not issue and not tracked.images and tracked.streak:
+                self.unlisted[(repo, source, owner)] = tracked
             done = self._sync(repo, issue, tracked, changed)
             if done:
                 cache[repo][(source, owner)] = done["issue"]
