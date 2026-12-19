@@ -13,7 +13,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from uske import dtsync, gate, outcomes, playbooks, policies
+from uske import census, dtsync, gate, outcomes, playbooks, policies
 
 CONTRACTS = Path(__file__).parent / "contracts"
 JSON_TYPES = {"string", "boolean", "array", "object", "integer", "number", "null"}
@@ -124,6 +124,11 @@ class Knock(Contract):
     def test_mirror_policy(self):
         self.assertReads(
             policies.MirrorPolicy, CONTRACTS / "knock/mirror-policy.schema.json"
+        )
+
+    def test_usage_oracle_answer(self):
+        self.assertReads(
+            census.OracleAnswer, CONTRACTS / "knock/usage-oracle-answer.schema.json"
         )
 
 

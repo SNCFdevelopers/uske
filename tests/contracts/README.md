@@ -11,6 +11,7 @@ must be one the publisher writes, with a type it can hold.
 | `knock/staged-rebuilds.schema.json` | knock `docs/reference/schemas/` | `gate.StagedRebuilds` |
 | `knock/coverage-report.schema.json` | knock `docs/reference/schemas/` | `dtsync.CoverageReport` |
 | `knock/mirror-policy.schema.json` | knock `docs/reference/schemas/` | `policies.MirrorPolicy` |
+| `knock/usage-oracle-answer.schema.json` | knock `docs/reference/schemas/` | `census.OracleAnswer` |
 | `regis/report/report.schema.json`, `regis/playbook/result.schema.json` | regis `regis/schemas/` | `outcomes.Report` |
 | `regis/playbook/v1alpha1/playbook.schema.json` | regis `regis/schemas/` | `playbooks.Playbook` |
 
