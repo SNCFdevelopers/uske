@@ -29,6 +29,9 @@ the French term the people who decide use. This is the glossary of
 | screening | | One run of `uske` on a policy: the placer's plan, the judge's verdicts, then the placement of what is accepted. French: Screening. |
 | journal | | The results of a policy, append-only: one line per decision, each a CloudEvent (ADR 0033). In the cluster, a series of immutable segments under an S3 prefix; elsewhere, one file. French: Journal. |
 | instance | installation name | The URI that names one installation of `uske` (`USKE_INSTANCE`). It starts the `source` of every journal line, so two installations never mix their events. French: Instance. |
+| sink | | A URL that `uske notify` posts journal events to: an adapter listens behind it. French: Destinataire. |
+| adapter | | A program that receives journal events and carries them to a team's tool, such as `uske adapt github` for GitHub issues. `uske` knows nothing of the target. French: Adaptateur. |
+| delivery cursor | | Per policy and sink, the id of the last event the sink accepted, kept under `cursors/` next to the journals. French: Curseur de livraison. |
 | rebuild | | An image rebuilt by the placer from its source, instead of a copy. French: Reconstruction. |
 | direct placement | | The outcome of an image accepted as is: the placer copies it. French: Placement direct. |
 | transformation required | | The outcome of an image that could enter only after a rebuild. It is the judge's verdict, not an action: `uske` acts on it with a remediation only when every failed critical rule is repairable for the track; otherwise the image is not placed. French: Transformation requise. |

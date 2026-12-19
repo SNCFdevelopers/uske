@@ -27,6 +27,22 @@ def _fail(where: str, exc: Exception) -> JournalError:
     return JournalError(f"{where}: {exc}")
 
 
+# Next to the journals: where `notify` keeps, per policy and sink, the id of the last event a sink
+# accepted. Never a policy's name under an S3 prefix.
+CURSORS = "cursors"
+RESERVED = ("reports", CURSORS)
+
+
+def _cursor(body: bytes, where: str) -> str | None:
+    try:
+        value = json.loads(body)
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise JournalError(f"{where}: not a delivery cursor: {exc}") from exc
+    if not isinstance(value, dict) or not isinstance(value.get("id"), str):
+        raise JournalError(f"{where}: not a delivery cursor")
+    return value["id"]
+
+
 def _parse(raw: list[tuple[str, int, str]]) -> list[dict]:
     out = []
     for where, n, text in raw:
@@ -76,6 +92,20 @@ class DirStore:
             fcntl.flock(lock, fcntl.LOCK_EX)
             return results.append(path, lines, rule, envelope=envelope)
 
+    def get_cursor(self, policy: str, sink: str) -> str | None:
+        path = self.root / CURSORS / policy / f"{sink}.json"
+        if not path.exists():
+            return None
+        try:
+            return _cursor(path.read_bytes(), str(path))
+        except OSError as exc:
+            raise JournalError(f"{path}: {exc}") from exc
+
+    def put_cursor(self, policy: str, sink: str, event_id: str) -> None:
+        path = self.root / CURSORS / policy / f"{sink}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"id": event_id}) + "\n")
+
     def report_exists(self, relative: str) -> bool:
         return (self.root / relative).exists()
 
@@ -115,8 +145,8 @@ class S3Store:
         self._versioned = False
 
     def _guard(self, policy: str) -> None:
-        if policy == "reports":
-            raise JournalError("reports is reserved under an S3 prefix")
+        if policy in RESERVED:
+            raise JournalError(f"{policy} is reserved under an S3 prefix")
 
     def _key(self, *parts: str) -> str:
         return "/".join(p for p in (self.prefix, *parts) if p)
@@ -140,7 +170,7 @@ class S3Store:
         names = [
             o["Prefix"].rstrip("/").rsplit("/", 1)[-1] for o in found if "Prefix" in o
         ]
-        return sorted(n for n in names if n != "reports")
+        return sorted(n for n in names if n not in RESERVED)
 
     def raw(self, policy: str) -> list[tuple[str, int, str]]:
         self._guard(policy)
@@ -204,6 +234,28 @@ class S3Store:
         key = self._key(policy, f"{stamp}-{run}-{secrets.token_hex(4)}.jsonl")
         self._put(key, results.encode(kept, envelope).encode())
         return len(kept), stale
+
+    def get_cursor(self, policy: str, sink: str) -> str | None:
+        key = self._key(CURSORS, policy, f"{sink}.json")
+        try:
+            body = self.s3.get_object(Bucket=self.bucket, Key=key)["Body"].read()
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") in ("404", "NoSuchKey"):
+                return None
+            raise _fail(f"s3://{self.bucket}/{key}", exc) from exc
+        except BotoCoreError as exc:
+            raise _fail(f"s3://{self.bucket}/{key}", exc) from exc
+        return _cursor(body, f"s3://{self.bucket}/{key}")
+
+    def put_cursor(self, policy: str, sink: str, event_id: str) -> None:
+        # the one object uske overwrites: a cursor moves, the bucket's versions keep its history
+        key = self._key(CURSORS, policy, f"{sink}.json")
+        try:
+            self.s3.put_object(
+                Bucket=self.bucket, Key=key, Body=json.dumps({"id": event_id}).encode()
+            )
+        except (BotoCoreError, ClientError) as exc:
+            raise _fail(f"s3://{self.bucket}/{key}", exc) from exc
 
     def report_exists(self, relative: str) -> bool:
         key = self._key(relative)

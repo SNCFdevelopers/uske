@@ -224,6 +224,35 @@ request, no required status checks. Let `github-actions` push to it.
 If two first runs start together, both try to create the branch. The one that loses takes the
 branch the other created and goes on.
 
+## Open issues for the owners
+
+The screening opens no issue on its own. To get one issue per owner and policy, listing what is blocked
+for them, call `extra-notify.yml` after it, and grant it `issues: write`:
+
+```yaml
+  notify:
+    needs: screen
+    if: always()
+    permissions:
+      contents: read
+      issues: write
+    uses: SNCFdevelopers/uske/.github/workflows/extra-notify.yml@v0.13   # from uske 0.13
+    with:
+      journal-branch: uske-journal   # the same as the screening's
+```
+
+What only the operators can fix, such as a judge that failed twice in a row, gets an issue of
+its own per policy. Without `config`, every issue goes to your repository. To send each owner's issues to its own
+repository:
+
+1. Commit an [adapter configuration](../reference/notify.md#uske-adapt-github).
+2. Pass its path as `config`.
+3. Pass a token that can write issues there as the secret `issues-token`.
+
+`GITHUB_TOKEN` reaches your repository only.
+
+The job reads the whole journal each time; an issue already up to date is not touched.
+
 ## Know what success looks like
 
 The job succeeds when the screening ran, whatever it decided. An image that is quarantined or

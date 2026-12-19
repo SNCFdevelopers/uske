@@ -17,6 +17,7 @@ on:
     paths:
       - .github/workflows/extra-screen.yml
       - .github/workflows/extra-screen-example.yml
+      - .github/workflows/extra-notify.yml
       - examples/github/**
 
 permissions: {}
@@ -46,3 +47,15 @@ jobs:
     secrets:
       cosign-key: ${{ inputs.signer == 'key' && secrets.BENCH_COSIGN_KEY || '' }}
       cosign-password: ${{ inputs.signer == 'key' && secrets.BENCH_COSIGN_PASSWORD || '' }}
+  # The opt-in issues (change notify-owners), on a manual run only: a pull request never opens
+  # issues in this repository.
+  notify:
+    needs: screen
+    if: github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+      issues: write
+    uses: $/.github/workflows/extra-notify.yml
+    with:
+      journal-branch: uske-journal-example-events
+      uske-ref: ${{ github.sha }}
