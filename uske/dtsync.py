@@ -15,7 +15,7 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable
 
-from uske.policies import Policy
+from uske.policies import Policy, owners
 
 # knock audit's CoverageReport, a published contract since knock 0.12.0 (additive within a version).
 AUDIT_API = ("knock.io/v1alpha1", "CoverageReport")
@@ -92,15 +92,6 @@ def identity(image_ref: str) -> tuple[str, str, str]:
     if not repository or "/" in tag:
         raise SyncError(f"{image_ref}: no tag")
     return repository, repository.split("/", 1)[1], tag
-
-
-def owners(policy: Policy) -> list[str]:
-    found = []
-    for imp in (policy.document.get("spec") or {}).get("imports") or []:
-        for owner in imp.get("owners") or []:
-            if owner not in found:
-                found.append(owner)
-    return found
 
 
 def tags(policy_name: str, policy: Policy | None) -> list[str]:
