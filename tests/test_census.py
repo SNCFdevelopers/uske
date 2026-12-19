@@ -2,18 +2,23 @@
 
 from __future__ import annotations
 
+import base64
 import contextlib
+import http.server
 import io
 import json
 import os
 import tempfile
+import threading
 import unittest
+import urllib.parse
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import ClassVar
 from unittest import mock
 
 from uske import census, cli
+from uske.census import CensusError
 
 D1 = "sha256:" + "1" * 64
 D2 = "sha256:" + "2" * 64
@@ -38,6 +43,9 @@ class FakeHarbor:
 
     def __init__(self, tree: dict):
         self.tree = tree  # {"project": {"repo": [raw artifact, ...]}}
+
+    def authenticate(self):
+        pass
 
     def projects(self):
         return list(self.tree)
@@ -71,9 +79,95 @@ class Walk(unittest.TestCase):
         harbor = FakeHarbor({"hub": {"redis": [raw(D1)]}, "helios": {"app": [raw(D2)]}})
         self.assertEqual([a["digest"] for a in census.walk(harbor, ["helios"])], [D2])
 
+    def test_skips_the_given_projects(self):
+        harbor = FakeHarbor(
+            {"transit": {"app": [raw(D1)]}, "helios": {"app": [raw(D2)]}}
+        )
+        self.assertEqual(
+            [a["digest"] for a in census.walk(harbor, skip=["transit"])], [D2]
+        )
+
     def test_drops_an_artifact_without_a_digest(self):
         harbor = FakeHarbor({"hub": {"redis": [{"tags": []}, raw(D1)]}})
         self.assertEqual([a["digest"] for a in census.walk(harbor)], [D1])
+
+
+class StubHarbor(http.server.BaseHTTPRequestHandler):
+    """Harbor's HTTP behaviour as a real v2.14 shows it (2026-12-19), not its listings' shapes:
+    the wrong or missing credentials served as anonymous, a repository name escaped twice."""
+
+    password = "secret"
+    tree: ClassVar[dict] = {
+        "public": {"public": True, "repos": {"redis": 1}},
+        "private": {"public": False, "repos": {"team/app": 1, "many": 101}},
+    }
+
+    def log_message(self, *args):
+        pass
+
+    def _send(self, status, body=None):
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        if body is not None:
+            self.wfile.write(json.dumps(body).encode())
+
+    def do_GET(self):
+        url = urllib.parse.urlsplit(self.path)
+        query = urllib.parse.parse_qs(url.query)
+        page, size = (
+            int(query.get("page", ["1"])[0]),
+            int(query.get("page_size", ["10"])[0]),
+        )
+        expected = (
+            "Basic " + base64.b64encode(f"admin:{self.password}".encode()).decode()
+        )
+        signed_in = self.headers.get("Authorization") == expected
+        # Harbor's router decodes the path once before splitting it: `team%2Fapp` becomes two
+        # segments and misses; `team%252Fapp` stays one, which Harbor decodes again.
+        parts = urllib.parse.unquote(url.path).removeprefix("/api/v2.0/").split("/")
+        visible = {n: p for n, p in self.tree.items() if signed_in or p["public"]}
+        if parts == ["users", "current", "permissions"]:
+            return self._send(200 if signed_in else 401, [])
+        if parts == ["projects"]:
+            return self._send(200, [{"name": n} for n in visible])
+        if len(parts) == 3 and parts[2] == "repositories" and parts[1] in visible:
+            names = [f"{parts[1]}/{r}" for r in visible[parts[1]]["repos"]]
+            return self._send(200, [{"name": n} for n in names])
+        if len(parts) == 5 and parts[1] in visible:
+            repository = urllib.parse.unquote(parts[3])
+            count = visible[parts[1]]["repos"].get(repository)
+            if count is None:
+                return self._send(404, {"errors": [{"code": "NOT_FOUND"}]})
+            every = [raw(f"sha256:{i:064x}") for i in range(count)]
+            return self._send(200, every[(page - 1) * size : page * size])
+        return self._send(404, {"errors": [{"code": "NOT_FOUND"}]})
+
+
+class HarborApi(unittest.TestCase):
+    """The client itself, against a local stub with Harbor's real HTTP habits."""
+
+    def setUp(self):
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), StubHarbor)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.url = f"http://127.0.0.1:{server.server_port}"
+        self.enterContext(mock.patch.dict(os.environ, {"NO_PROXY": "127.0.0.1"}))
+
+    def test_private_projects_and_nested_repositories_are_counted(self):
+        fleet = census.walk(census.Harbor(self.url, "admin", "secret"))
+        counts = {}
+        for a in fleet:
+            counts[a["repository"]] = counts.get(a["repository"], 0) + 1
+        self.assertEqual(
+            counts, {"public/redis": 1, "private/team/app": 1, "private/many": 101}
+        )
+
+    def test_credentials_harbor_refuses_stop_the_census(self):
+        """Harbor would serve the public projects alone: a smaller count, and no error."""
+        with self.assertRaisesRegex(CensusError, "anonymous"):
+            census.walk(census.Harbor(self.url, "admin", "wrong"))
 
 
 class Suspects(unittest.TestCase):
@@ -239,6 +333,10 @@ class Cli(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual((result["fleet"], result["bypass_stored"]), (2, 1))
         self.assertIsNone(result["bypass_in_service"])
+
+    def test_a_skipped_project_is_out_of_the_fleet(self):
+        _, result = self.run_census("--skip-project", "helios")
+        self.assertEqual((result["fleet"], result["suspect"]), (1, 0))
 
     def test_the_existing_chain_file_ignores_blanks_and_comments(self):
         with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as handle:
