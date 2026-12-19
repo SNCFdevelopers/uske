@@ -4,6 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import TYPE_CHECKING, Literal
+
+from pydantic import BaseModel, ConfigDict, ValidationError
+
+if TYPE_CHECKING:
+    from uske.playbooks import Playbook
 
 
 class Outcome(StrEnum):
@@ -28,49 +34,86 @@ TIERS = {
 RENAMED_TIERS = {"transformation-required": Outcome.REMEDIATION_REQUIRED.value}
 
 
-def criteria(playbook: dict) -> dict[str, str]:
+class _Regis(BaseModel):
+    model_config = ConfigDict(strict=True, extra="allow")
+
+
+# regis's report, as far as uske reads it (ADR-0005: pydantic at the boundary). The published
+# schemas are regis's report/report.schema.json and playbook/result.schema.json;
+# tests/test_contracts.py checks every field below against a copy of them.
+class RuleVerdict(_Regis):
+    slug: str
+    passed: bool
+    status: Literal["passed", "failed", "incomplete", "error"]
+    level: str | None = None
+
+    @property
+    def critical(self) -> bool:
+        return (self.level or "").lower() == "critical"
+
+    @property
+    def incomplete(self) -> bool:
+        return self.status == "incomplete"
+
+
+class PlaybookResult(_Regis):
+    tier_id: str | None = None
+    rules: list[RuleVerdict] = []
+
+
+class Report(_Regis):
+    playbooks: list[PlaybookResult] = []
+
+
+def criteria(playbook: Playbook) -> dict[str, str]:
     """slug -> `provider/criterion`: the report carries the slug, not the provider."""
-    rules = (playbook.get("spec") or {}).get("rules") or []
     return {
-        r["slug"]: f"{r.get('provider')}/{r.get('criterion')}"
-        for r in rules
-        if "slug" in r
+        r.slug: f"{r.provider}/{r.criterion}"
+        for r in playbook.spec.rules
+        if r.slug is not None
     }
 
 
+def _result(report: dict | None) -> PlaybookResult | str:
+    """The first playbook result of `report`, or the reason there is none to read."""
+    if report is None:
+        return "regis/no-report"
+    try:
+        results = Report.model_validate(report).playbooks
+    except ValidationError:
+        return "regis/invalid-report"
+    return results[0] if results else "regis/no-verdict"
+
+
 def classify(
-    report: dict | None, playbook: dict, regis_exit: int = 0
+    report: dict | None, playbook: Playbook, regis_exit: int = 0
 ) -> tuple[Outcome, str | None]:
     """(outcome, reason). Anything short of a known tier on a complete evaluation is inconclusive."""
     if regis_exit != 0:
         return Outcome.INCONCLUSIVE, f"regis/exit-{regis_exit}"
-    if not isinstance(report, dict):
-        return Outcome.INCONCLUSIVE, "regis/no-report"
-    results = report.get("playbooks") or []
-    if not results or not isinstance(results[0], dict):
-        return Outcome.INCONCLUSIVE, "regis/no-verdict"
-    result = results[0]
-    rules = [r for r in result.get("rules") or [] if isinstance(r, dict)]
+    result = _result(report)
+    if isinstance(result, str):
+        return Outcome.INCONCLUSIVE, result
     names = criteria(playbook)
 
-    def reason(rule: dict) -> str:
-        return names.get(rule.get("slug"), rule.get("slug") or "unknown")
+    def reason(rule: RuleVerdict) -> str:
+        return names.get(rule.slug, rule.slug)
 
-    critical = [r for r in rules if str(r.get("level", "")).lower() == "critical"]
-    incomplete = next((r for r in critical if r.get("status") == "incomplete"), None)
+    critical = [r for r in result.rules if r.critical]
+    incomplete = next((r for r in critical if r.incomplete), None)
     if incomplete:
         return Outcome.INCONCLUSIVE, reason(incomplete)
 
-    outcome = TIERS.get(result.get("tier_id"))
+    outcome = TIERS.get(result.tier_id or "")
     if outcome is None:
         return Outcome.INCONCLUSIVE, "regis/unknown-tier"
     if outcome is Outcome.DIRECT_PLACEMENT:
         return outcome, None
-    failed = next((r for r in critical if not r.get("passed")), None)
+    failed = next((r for r in critical if not r.passed), None)
     if failed is None:
         # nothing critical failed: if a rule did not finish, the better tier was missed on it,
         # and an evaluation that did not conclude decides nothing (D-23)
-        unfinished = next((r for r in rules if r.get("status") == "incomplete"), None)
+        unfinished = next((r for r in result.rules if r.incomplete), None)
         if unfinished:
             # its own reason: the same slug under inconclusive also means a critical rule did
             # not finish, and the reader must tell the two apart
@@ -83,25 +126,16 @@ def repairable(report: dict | None, slugs: frozenset[str]) -> bool:
     `quarantine`: the playbook said nothing repairs it), at least one failed rule is curable,
     and every failed critical rule is. An unfinished rule is not a failure here; classify has
     already made an incomplete critical rule inconclusive (D-23)."""
-    if not slugs or not isinstance(report, dict):
+    if not slugs:
         return False
-    results = report.get("playbooks") or []
-    if not results or not isinstance(results[0], dict):
+    result = _result(report)
+    if isinstance(result, str):
         return False
-    result = results[0]
-    if TIERS.get(result.get("tier_id")) is not Outcome.REMEDIATION_REQUIRED:
+    if TIERS.get(result.tier_id or "") is not Outcome.REMEDIATION_REQUIRED:
         return False
-    failed = [
-        r
-        for r in result.get("rules") or []
-        if isinstance(r, dict)
-        and not r.get("passed")
-        and r.get("status") != "incomplete"
-    ]
-    critical = {
-        r.get("slug") for r in failed if str(r.get("level", "")).lower() == "critical"
-    }
-    return any(r.get("slug") in slugs for r in failed) and critical <= slugs
+    failed = [r for r in result.rules if not r.passed and not r.incomplete]
+    critical = {r.slug for r in failed if r.critical}
+    return any(r.slug in slugs for r in failed) and critical <= slugs
 
 
 @dataclass(frozen=True)
@@ -167,6 +201,14 @@ REASONS = (
         (Outcome.INCONCLUSIVE,),
         "`regis` left no readable report.",
         "Read the logs of the `regis` step, then check the work volume.",
+    ),
+    Reason(
+        "regis/invalid-report",
+        (Outcome.INCONCLUSIVE,),
+        "The report does not match the shape `regis` publishes for it "
+        "(`report.schema.json`): a verdict uske cannot read is no verdict.",
+        "Check that the `regis` version the workflow runs is one uske reads; the screening "
+        "logs show the report's path.",
     ),
     Reason(
         "regis/no-verdict",

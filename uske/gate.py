@@ -13,6 +13,9 @@ digest and is withheld.
 from __future__ import annotations
 
 import copy
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from uske.outcomes import Outcome
 from uske.policies import Policy
@@ -26,6 +29,85 @@ REMEDIATION_REFUSED = "uske/remediation-refused"
 REMEDIATION_UNDECLARED = "uske/remediation-undeclared"
 TRANSFORMATION_REFUSED = "uske/transformation-refused"
 NO_TRANSIT = "uske/no-transit"
+
+
+class KnockInputError(ValueError):
+    """A document knock wrote that is not in the shape its published schema gives."""
+
+
+# knock's documents, as far as uske reads them (ADR-0005: pydantic at the boundary). The
+# published schemas are knock's docs/reference/schemas/*.schema.json; tests/test_contracts.py
+# checks every field below against a copy of them. Other keys are kept: an approved plan goes
+# back to knock whole.
+class _Knock(BaseModel):
+    model_config = ConfigDict(strict=True, extra="allow")
+
+
+class PlannedOperation(_Knock):
+    policy: str
+    source: str
+    sourceTag: str
+    sourceDigest: str
+    staged: bool = False
+    remediated: bool = False
+    transformVersion: str | None = None
+
+
+class ReconcilePlan(_Knock):
+    apiVersion: Literal["knock.io/v1alpha1"] = "knock.io/v1alpha1"
+    kind: Literal["ReconcilePlan"] = "ReconcilePlan"
+    operations: list[PlannedOperation] = []
+
+
+class AppliedOperation(_Knock):
+    policy: str
+    destination: str
+    tag: str
+    kind: str
+    sourceDigest: str
+    writtenDigest: str | None = None
+    reason: str | None = None
+
+
+class AppliedOperations(_Knock):
+    apiVersion: Literal["knock.io/v1alpha1"] = "knock.io/v1alpha1"
+    kind: Literal["AppliedOperations"] = "AppliedOperations"
+    operations: list[AppliedOperation] = []
+
+
+class StagedEntry(_Knock):
+    policy: str
+    tag: str
+    source: str
+    sourceTag: str
+    sourceDigest: str
+    staged: str
+    stagedDigest: str
+    epoch: str | None = None
+    transformVersion: str | None = None
+
+
+class StagedRebuilds(_Knock):
+    apiVersion: Literal["knock.io/v1alpha1"] = "knock.io/v1alpha1"
+    kind: Literal["StagedRebuilds"] = "StagedRebuilds"
+    entries: list[StagedEntry] = []
+
+
+def first_error(exc: ValidationError) -> str:
+    """The first error of a validation, as `path: message`."""
+    error = exc.errors()[0]
+    where = ".".join(str(p) for p in error["loc"])
+    return f"{where}: {error['msg']}" if where else error["msg"]
+
+
+def checked(model: type[BaseModel], document: object) -> dict:
+    """`document`, once `model` accepts it; the document itself is returned, untouched."""
+    try:
+        model.model_validate(document)
+    except ValidationError as exc:
+        raise KnockInputError(f"knock {model.__name__}: {first_error(exc)}") from exc
+    assert isinstance(document, dict)  # what the model accepted is an object
+    return document
 
 
 def prepare(policy: Policy) -> dict:

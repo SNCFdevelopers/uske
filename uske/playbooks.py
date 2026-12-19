@@ -8,9 +8,12 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import Literal
 
 import yaml
+from pydantic import BaseModel, ConfigDict, ValidationError
 
+from uske.gate import first_error
 from uske.outcomes import RENAMED_TIERS, TIERS
 
 # a label value becomes a file name: never a path (`../x`)
@@ -23,6 +26,64 @@ class PlaybookError(Exception):
     """A playbooks directory uske cannot route to: a technical failure."""
 
 
+class _Regis(BaseModel):
+    model_config = ConfigDict(strict=True, extra="allow")
+
+
+# regis's playbook, as far as uske reads it (ADR-0005: pydantic at the boundary). The rest is
+# regis's to check. tests/test_contracts.py checks every field below against a copy of regis's
+# published playbook/v1alpha1/playbook.schema.json.
+class PlaybookRule(_Regis):
+    slug: str | None = None
+    provider: str | None = None
+    criterion: str | None = None
+    tags: list[str] = []
+
+
+class PlaybookTier(_Regis):
+    name: str
+    id: str | None = None
+
+
+class PlaybookSpec(_Regis):
+    tiers: list[PlaybookTier] = []
+    rules: list[PlaybookRule] = []
+
+
+class Playbook(_Regis):
+    kind: Literal["Playbook"]
+    spec: PlaybookSpec
+
+
+def parse(document: object, where: str) -> Playbook:
+    """A playbook uske can classify with: the shape it reads, and a known `id` on every tier."""
+    try:
+        playbook = Playbook.model_validate(document)
+    except ValidationError as exc:
+        raise PlaybookError(f"{where}: not a Playbook: {first_error(exc)}") from exc
+    for tier in playbook.spec.tiers:
+        if tier.id in TIER_IDS:
+            continue
+        if tier.id in RENAMED_TIERS:
+            raise PlaybookError(
+                f"{where}: tier {tier.name!r} has id {tier.id!r}, "
+                f"now named {RENAMED_TIERS[tier.id]!r}"
+            )
+        raise PlaybookError(
+            f"{where}: tier {tier.name!r} has no id among {', '.join(sorted(TIER_IDS))}"
+        )
+    return playbook
+
+
+def load(path: Path) -> Playbook:
+    """Read and parse one playbook file."""
+    try:
+        document = yaml.safe_load(path.read_text())
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
+        raise PlaybookError(f"{path.name}: {exc}") from exc
+    return parse(document, path.name)
+
+
 def resolve(track: str | None, playbooks_dir: str | Path) -> Path | None:
     """The playbook for `track`, or None: a regime without its file is never evaluated."""
     if not track or not REGIME.fullmatch(track):
@@ -32,13 +93,10 @@ def resolve(track: str | None, playbooks_dir: str | Path) -> Path | None:
     return path if path.is_relative_to(root) and path.is_file() else None
 
 
-def curable(playbook: dict) -> frozenset[str]:
+def curable(playbook: Playbook) -> frozenset[str]:
     """Slugs of the rules a remediation can fix: those the playbook tags `curable`."""
-    rules = (playbook.get("spec") or {}).get("rules") or []
     return frozenset(
-        r["slug"]
-        for r in rules
-        if isinstance(r, dict) and "slug" in r and CURABLE in (r.get("tags") or [])
+        r.slug for r in playbook.spec.rules if r.slug is not None and CURABLE in r.tags
     )
 
 
@@ -48,21 +106,4 @@ def check(playbooks_dir: str | Path) -> None:
     if not root.is_dir():
         raise PlaybookError(f"{root}: not a directory")
     for path in sorted(root.glob("*.yaml")):
-        try:
-            doc = yaml.safe_load(path.read_text())
-        except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
-            raise PlaybookError(f"{path.name}: {exc}") from exc
-        if not isinstance(doc, dict) or doc.get("kind") != "Playbook":
-            raise PlaybookError(f"{path.name}: not a Playbook")
-        for tier in (doc.get("spec") or {}).get("tiers") or []:
-            if not isinstance(tier, dict) or tier.get("id") not in TIER_IDS:
-                name = tier.get("name") if isinstance(tier, dict) else tier
-                old = tier.get("id") if isinstance(tier, dict) else None
-                if isinstance(old, str) and old in RENAMED_TIERS:
-                    raise PlaybookError(
-                        f"{path.name}: tier {name!r} has id {old!r}, "
-                        f"now named {RENAMED_TIERS[old]!r}"
-                    )
-                raise PlaybookError(
-                    f"{path.name}: tier {name!r} has no id among {', '.join(sorted(TIER_IDS))}"
-                )
+        load(path)

@@ -119,11 +119,13 @@ class Curable(unittest.TestCase):
                 {"slug": "untagged"},
             ]
         )
-        self.assertEqual(playbooks.curable(doc), {"cve-critical"})
+        self.assertEqual(
+            playbooks.curable(playbooks.parse(doc, "doc")), {"cve-critical"}
+        )
 
     def test_the_fixture_regimes(self):
         """*Same rule, different tracks*."""
-        load = lambda name: yaml.safe_load((FIXTURES / name).read_text())
+        load = lambda name: playbooks.load(FIXTURES / name)
         self.assertEqual(
             playbooks.curable(load("standard.yaml")), {"cve-critical-os-fixable"}
         )
@@ -132,7 +134,9 @@ class Curable(unittest.TestCase):
 
 class TierId(unittest.TestCase):
     def classify(self, result: dict):
-        return outcomes.classify({"playbooks": [{"rules": [], **result}]}, {})
+        return outcomes.classify(
+            {"playbooks": [{"rules": [], **result}]}, playbooks.parse(playbook(), "doc")
+        )
 
     def test_the_name_is_never_read(self):
         """*Translated label*."""
@@ -149,6 +153,23 @@ class TierId(unittest.TestCase):
                     self.classify(result),
                     (outcomes.Outcome.INCONCLUSIVE, "regis/unknown-tier"),
                 )
+
+
+class ReportShape(unittest.TestCase):
+    def test_a_report_off_its_schema_is_inconclusive(self):
+        """A verdict uske cannot read is no verdict: never a placement."""
+        empty = playbooks.parse(playbook(), "doc")
+        for report in (
+            {"playbooks": "x"},
+            {"playbooks": [{"tier_id": "direct-placement", "rules": [{"slug": "a"}]}]},
+            ["not", "an", "object"],
+        ):
+            with self.subTest(report=report):
+                self.assertEqual(
+                    outcomes.classify(report, empty),
+                    (outcomes.Outcome.INCONCLUSIVE, "regis/invalid-report"),
+                )
+                self.assertFalse(outcomes.repairable(report, frozenset({"a"})))
 
 
 if __name__ == "__main__":

@@ -24,6 +24,7 @@ thing under two states. `<...>` marks a part filled in when the line is written;
 | `regis/exit-3` | `inconclusive` | The call to `regis` was malformed: the metadata does not satisfy a schema the playbook declares. This is not a verdict on the image. | Fix the playbook or the metadata; the report lists the failing fields. |
 | `regis/exit-<N>` | `inconclusive` | `regis` stopped on another code (2: command line rejected). | Read the logs of the workflow's `regis` step. |
 | `regis/no-report` | `inconclusive` | `regis` left no readable report. | Read the logs of the `regis` step, then check the work volume. |
+| `regis/invalid-report` | `inconclusive` | The report does not match the shape `regis` publishes for it (`report.schema.json`): a verdict uske cannot read is no verdict. | Check that the `regis` version the workflow runs is one uske reads; the screening logs show the report's path. |
 | `regis/no-verdict` | `inconclusive` | The report holds no playbook result. | Check that the workflow passes a playbook to `regis`. |
 | `regis/unknown-tier` | `inconclusive` | The tier returned carries no `id`, or one `uske` does not know: `direct-placement`, `remediation-required`, `quarantine`. The tier's `name` is a label and is never read. | Give the playbook's tier this `id`, and check that `regis` writes `tier_id` in its report. |
 | `uske/unknown-track` | `inconclusive` | The policy names a track with no known playbook: the image was not evaluated (D-21). | Add the playbook for this track, or fix the policy's track. |

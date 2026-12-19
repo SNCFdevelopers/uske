@@ -730,7 +730,9 @@ class Names(Fakes):
             [(o["policy"], o["outcome"]) for o in out],
             [("fixture-redistribution", "failed"), ("fixture-standard", "ok")],
         )
-        self.assertIn("error: fixture-redistribution: unexpected input: KeyError", err)
+        self.assertIn(
+            "knock ReconcilePlan: operations.0.sourceDigest: Field required", err
+        )
 
 
 class Journal(Fakes):

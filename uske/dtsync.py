@@ -14,20 +14,15 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
+from typing import Literal
 
+from pydantic import BaseModel, ConfigDict, ValidationError
+
+from uske.gate import first_error
 from uske.policies import Policy, owners
 
 # knock audit's CoverageReport, a published contract since knock 0.12.0 (additive within a version).
 AUDIT_API = ("knock.io/v1alpha1", "CoverageReport")
-AUDIT_FIELDS = (
-    "image_ref",
-    "digest",
-    "covered",
-    "signed",
-    "sbom",
-    "sbom_formats",
-    "policy",
-)
 SBOM_FORMAT = "cyclonedx-json"  # what Dependency-Track reads
 MANAGED_TAG = (
     "dt-sync"  # every project dt-sync writes carries it: the only ones it may retire
@@ -50,38 +45,57 @@ def registry_host(ref: str) -> str:
     return ref.split("/", 1)[0]
 
 
+class ReadOutcome(BaseModel):
+    """An image knock audit could read. Every field is required here, though knock's schema
+    gives them defaults: better no send than a wrong one."""
+
+    model_config = ConfigDict(strict=True, extra="allow")
+    image_ref: str
+    digest: str | None
+    covered: bool
+    signed: bool | None
+    sbom: bool | None
+    sbom_formats: list[str] | None
+    policy: str | None
+    error: None = None
+
+
+class ErroredOutcome(BaseModel):
+    """An image knock audit could not read: knock's to report, not ours to guess."""
+
+    model_config = ConfigDict(strict=True, extra="allow")
+    image_ref: str
+    error: dict
+
+
+class CoverageReport(BaseModel):
+    """knock audit's CoverageReport, as far as dt-sync reads it (ADR-0005). tests/test_contracts.py
+    checks these fields against a copy of knock's published schema."""
+
+    model_config = ConfigDict(strict=True, extra="allow")
+    apiVersion: Literal["knock.io/v1alpha1"]
+    kind: Literal["CoverageReport"]
+    outcomes: list[ReadOutcome | ErroredOutcome]
+
+
 def placed(audit: dict, unverified_registry: str | None = None) -> list[dict]:
     """knock audit's outcomes that are stamped, signed and carry an SBOM. Another report version,
     or a missing field, fails: better no send than a wrong one.
 
     An unsigned image is kept, flagged `unverified`, only from the host `unverified_registry`."""
-    if (
-        not isinstance(audit, dict)
-        or (audit.get("apiVersion"), audit.get("kind")) != AUDIT_API
-    ):
-        found = (
-            (audit.get("apiVersion"), audit.get("kind"))
-            if isinstance(audit, dict)
-            else None
-        )
-        raise SyncError(f"knock audit: expected {AUDIT_API}, got {found}")
-    outcomes = audit.get("outcomes")
-    if not isinstance(outcomes, list):
-        raise SyncError("knock audit: no outcomes list")
+    try:
+        report = CoverageReport.model_validate(audit)
+    except ValidationError as exc:
+        raise SyncError(
+            f"knock audit: expected {AUDIT_API}: {first_error(exc)}"
+        ) from exc
     fleet = []
-    for outcome in outcomes:
-        if outcome.get("error"):
-            continue  # an unreadable image is knock's to report, not ours to guess
-        missing = [f for f in AUDIT_FIELDS if f not in outcome]
-        if missing:
-            raise SyncError(
-                f"knock audit: {outcome.get('image_ref', '?')} lacks {', '.join(missing)}"
-            )
-        if not (outcome["covered"] and outcome["sbom"]):
+    for read, outcome in zip(report.outcomes, audit["outcomes"], strict=True):
+        if isinstance(read, ErroredOutcome) or not (read.covered and read.sbom):
             continue
-        if outcome["signed"]:
+        if read.signed:
             fleet.append(outcome)
-        elif registry_host(outcome["image_ref"]) == unverified_registry:
+        elif registry_host(read.image_ref) == unverified_registry:
             fleet.append({**outcome, "unverified": True})
     return fleet
 

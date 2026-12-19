@@ -119,7 +119,7 @@ class Placed(unittest.TestCase):
     def test_missing_field_fails_rather_than_sends(self):
         broken = outcome("shared/app:1.0")
         del broken["digest"]
-        with self.assertRaisesRegex(dtsync.SyncError, "lacks digest"):
+        with self.assertRaisesRegex(dtsync.SyncError, "digest: Field required"):
             dtsync.placed(audit(broken))
 
     def test_unreadable_image_is_left_to_knock(self):
