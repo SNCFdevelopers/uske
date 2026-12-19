@@ -10,6 +10,7 @@ must be one the publisher writes, with a type it can hold.
 | `knock/applied-operations.schema.json` | knock `docs/reference/schemas/` | `gate.AppliedOperations` |
 | `knock/staged-rebuilds.schema.json` | knock `docs/reference/schemas/` | `gate.StagedRebuilds` |
 | `knock/coverage-report.schema.json` | knock `docs/reference/schemas/` | `dtsync.CoverageReport` |
+| `knock/mirror-policy.schema.json` | knock `docs/reference/schemas/` | `policies.MirrorPolicy` |
 | `regis/report/report.schema.json`, `regis/playbook/result.schema.json` | regis `regis/schemas/` | `outcomes.Report` |
 | `regis/playbook/v1alpha1/playbook.schema.json` | regis `regis/schemas/` | `playbooks.Playbook` |
 

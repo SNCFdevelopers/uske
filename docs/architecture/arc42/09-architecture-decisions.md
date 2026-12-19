@@ -68,7 +68,7 @@ ontrack check` measures it.
 | [ADR-0002](../../adr/ontrack-engineering/ADR-0002-localization.md) | Localization | accepted | 2026-12-12 | **no** — #88 |
 | [ADR-0003](../../adr/ontrack-engineering/ADR-0003-architecture.md) | Software architecture | accepted | 2026-09-20 | **no** — `DEBT-01` |
 | [ADR-0004](../../adr/ontrack-engineering/ADR-0004-languages.md) | Languages | accepted | 2026-09-20 | yes |
-| [ADR-0005](../../adr/ontrack-engineering/ADR-0005-validation.md) | Validation | accepted | 2026-09-20 | **no** — `DEBT-02` |
+| [ADR-0005](../../adr/ontrack-engineering/ADR-0005-validation.md) | Validation | accepted | 2026-09-20 | yes — `DEBT-02` closed |
 | [ADR-0006](../../adr/ontrack-engineering/ADR-0006-commits.md) | Commits | accepted — superseded by SDR-0027 | 2026-12-12 | not applicable — superseded |
 | [ADR-0007](../../adr/ontrack-engineering/ADR-0007-tests.md) | Tests | accepted | 2026-09-20 | yes |
 | [ADR-0008](../../adr/ontrack-engineering/ADR-0008-documentation.md) | Documentation | accepted | 2026-10-17 | yes |

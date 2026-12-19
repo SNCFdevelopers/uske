@@ -94,10 +94,11 @@ model), **the model is authoritative**, and the schema is derived from it or
 aligned by hand in the same pull request.
 
 **Ruling.** Carried over from [SDR-0005](../local/SDR-0005-validation.md),
-ruled on 2026-09-20: the recommendation is adopted as is. Observed: the rule
-is not met yet. `pydantic` is not a dependency of `pyproject.toml`, and the
-boundaries still validate by hand; the architecture document tracks this as
-`DEBT-02`.
+ruled on 2026-09-20: the recommendation is adopted as is. Observed on
+2026-12-19: the rule is met. Journal lines, knock's and regis's documents,
+`MirrorPolicy` files and the usage oracle's answer are read through pydantic
+models; `DEBT-02` is closed. Third-party API answers (Harbor,
+Dependency-Track, cosign) are read field by field: uske does not own them.
 
 ## Consequences
 

@@ -9,12 +9,15 @@ from __future__ import annotations
 import json
 from datetime import date, datetime
 from pathlib import Path
+from typing import Annotated
+
+from pydantic import AfterValidator, Field, ValidationError, model_validator
 
 from uske import events, journal
+from uske.gate import first_error
 from uske.outcomes import Outcome
 
 TS = "%Y-%m-%dT%H:%M:%SZ"
-REQUIRED = ("ts", "digest", "state")
 # the keys uske writes (results.ResultLine); any other key is rendered as found
 WRITTEN = (
     "ts",
@@ -34,6 +37,30 @@ STATES = {o.value for o in Outcome}
 MERMAID = str.maketrans(
     {"#": "#35;", "%": "#37;", ":": "#58;", ";": "#59;", "\r": " ", "\n": " "}
 )
+
+
+def _exact_ts(value: str) -> str:
+    # the round trip rejects what strptime forgives, such as "2026-1-1T0:0:0Z"
+    if datetime.strptime(value, TS).strftime(TS) != value:
+        raise ValueError(f"ts must be {TS}, got {value!r}")
+    return value
+
+
+class FlatLine(events.JournalData):
+    """A journal line as uske's code reads it: what a CloudEvent carries, `time` as `ts` and
+    `subject` as `digest`, or a line written by hand (ADR-0005: pydantic at the boundary).
+    The fields and their types are `events.JournalData`'s, the published `data` schema."""
+
+    ts: Annotated[str, AfterValidator(_exact_ts)]
+    digest: events.NonEmpty
+    owners: list[str] = Field(default_factory=list)  # the envelope's, not the line's
+
+    @model_validator(mode="before")
+    @classmethod
+    def _lifted(cls, value):  # replaces JournalData's: here ts and digest belong
+        if isinstance(value, dict) and "policy" in value:
+            raise ValueError("the key 'policy' is reserved")
+        return value
 
 
 class JournalError(Exception):
@@ -61,20 +88,10 @@ def _parse(name: str, number: int, text: str, event: bool = False) -> dict:
             line = events.unwrap(line)
         except events.EventError as exc:
             raise JournalError(f"{where}: {exc}") from exc
-    missing = [k for k in REQUIRED if k not in line]
-    if missing:
-        raise JournalError(f"{where}: missing {', '.join(missing)}")
-    for key in WRITTEN:  # what is rendered as text must be text (eng review, D16)
-        if key in line and not isinstance(line[key], str):
-            raise JournalError(f"{where}: {key} must be a string")
     try:
-        # the round trip rejects what strptime forgives, such as "2026-1-1T0:0:0Z"
-        if datetime.strptime(line["ts"], TS).strftime(TS) != line["ts"]:
-            raise ValueError(line["ts"])
-    except ValueError as exc:
-        raise JournalError(f"{where}: ts must be {TS}, got {line['ts']!r}") from exc
-    if "policy" in line:
-        raise JournalError(f"{where}: the key 'policy' is reserved")
+        FlatLine.model_validate(line)
+    except ValidationError as exc:
+        raise JournalError(f"{where}: {first_error(exc)}") from exc
     return line
 
 

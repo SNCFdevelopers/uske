@@ -32,6 +32,9 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from typing import Annotated
+
+from pydantic import BaseModel, BeforeValidator, ConfigDict, ValidationError
 
 # knock's definitive provenance signal, read exactly as knock's own coverage predicate reads it
 # (knock/domain/coverage.py, `is_stamped`): the namespaced lineage key under the default prefix.
@@ -176,8 +179,6 @@ def command_oracle(command: str, timeout: int = 30) -> Ask:
             answer = json.loads(done.stdout)
         except json.JSONDecodeError as exc:
             raise CensusError(f"oracle: invalid JSON: {exc}") from exc
-        if not isinstance(answer, dict):
-            raise CensusError(f"oracle: expected an object, got {answer!r}")
         return answer
 
     return ask
@@ -207,11 +208,17 @@ def in_service(
             "since": since.isoformat(),
         }
         try:
-            answer = ask(query)
-            last_seen = _timestamp(answer.get("last_seen"))
+            answer = OracleAnswer.model_validate(ask(query))
+        except ValidationError as exc:
+            error = exc.errors()[0]
+            where = ".".join(str(p) for p in error["loc"])
+            reason = f"oracle: {where + ': ' if where else ''}{error['msg']}"
+            unknown.append({**artifact, "reason": reason})
+            continue
         except CensusError as exc:
             unknown.append({**artifact, "reason": str(exc)})
             continue
+        last_seen = answer.last_seen
         if last_seen is None:
             unseen.append(artifact)
         else:
@@ -219,23 +226,27 @@ def in_service(
                 {
                     **artifact,
                     "last_seen": last_seen.isoformat(),
-                    "detail": str(answer.get("detail", "")),
+                    "detail": answer.detail,
                 }
             )
     return seen, unseen, unknown
 
 
-def _timestamp(value) -> datetime | None:
-    """`null` or absent means genuinely unseen. A malformed value raises rather than pass for
-    one: a bad string must not read as "nobody runs this"."""
-    if value is None:
-        return None
+def _timestamp(value: object) -> datetime:
+    """A malformed value raises rather than pass for `null`: a bad string must not read as
+    "nobody runs this"."""
     if not isinstance(value, str) or not value:
-        raise CensusError(f"oracle: invalid last_seen {value!r}")
-    try:
-        return datetime.fromisoformat(value)
-    except ValueError as exc:
-        raise CensusError(f"oracle: invalid last_seen {value!r}: {exc}") from exc
+        raise ValueError(f"invalid last_seen {value!r}")
+    return datetime.fromisoformat(value)
+
+
+class OracleAnswer(BaseModel):
+    """What the usage oracle prints, as knock's purge reads it (ADR-0005). `null` or absent
+    `last_seen` means genuinely unseen."""
+
+    model_config = ConfigDict(strict=True, extra="allow")
+    last_seen: Annotated[datetime, BeforeValidator(_timestamp)] | None = None
+    detail: str = ""
 
 
 # --- the count ------------------------------------------------------------------------------

@@ -1,0 +1,1071 @@
+{
+  "$defs": {
+    "Archive": {
+      "additionalProperties": false,
+      "properties": {
+        "keep": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Retain the N most-recently-imported tags of each stream.",
+          "title": "Keep"
+        },
+        "olderThanDays": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Of the surplus, only mark tags older than this many days (both conditions hold).",
+          "title": "Olderthandays"
+        }
+      },
+      "title": "Archive",
+      "type": "object"
+    },
+    "ArtifactType": {
+      "enum": [
+        "image",
+        "helmChart",
+        "generic",
+        "skill"
+      ],
+      "title": "ArtifactType",
+      "type": "string"
+    },
+    "Declarations": {
+      "additionalProperties": false,
+      "properties": {
+        "analyzers": {
+          "description": "Inputs of regis analyzers, by analyzer then field, as regis `--meta analyzers.<analyzer>.<field>` takes them (`endoflife: {product: nodejs}`). Names are lower case; a value is 1 to 1024 characters, without control characters. knock does not check them against regis's schemas: regis does, when it reads the attestation.",
+          "patternProperties": {
+            "^[a-z0-9]+([_-][a-z0-9]+)*$": {
+              "patternProperties": {
+                "^[a-z0-9]+([_-][a-z0-9]+)*$": {
+                  "maxLength": 1024,
+                  "minLength": 1,
+                  "not": {
+                    "pattern": "[\\u0000-\\u001f\\u007f-\\u009f]"
+                  },
+                  "type": "string"
+                }
+              },
+              "propertyNames": {
+                "pattern": "^[a-z0-9]+([_-][a-z0-9]+)*$"
+              },
+              "type": "object"
+            }
+          },
+          "propertyNames": {
+            "pattern": "^[a-z0-9]+([_-][a-z0-9]+)*$"
+          },
+          "title": "Analyzers",
+          "type": "object"
+        }
+      },
+      "title": "Declarations",
+      "type": "object"
+    },
+    "Defaults": {
+      "additionalProperties": false,
+      "properties": {
+        "destinations": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Destination"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Default destinations for every import.",
+          "title": "Destinations"
+        },
+        "transform": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/TransformStep"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Default transform steps for every import.",
+          "title": "Transform"
+        },
+        "remediate": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/TransformStep"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Default remediation steps for every import. Applied only to an operation the reconcile plan orders remediated (`remediate: {epoch}`), after the transform steps; `transform` steps are applied to every rebuild. Accepts `upgradePackages`, `rewritePackageSources` and `setUser`, last; `setUser` applies to a source that runs as root only, and is skipped, and recorded as skipped, on any other.",
+          "title": "Remediate"
+        },
+        "archive": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Archive"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Default retention policy for every import."
+        },
+        "tags": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TagSelection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Default tag-selection rules for every import."
+        },
+        "platforms": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[a-z0-9_]+/[a-z0-9_]+(/[a-z0-9_]+)?$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Default platforms for every import. OCI platforms (`os/arch[/variant]`, no duplicates). On an import with `transform` steps, the rebuild builds every listed platform into one OCI index, in this order; absent, it builds the single `KNOCK_BUILD_PLATFORM`. A source tag that lacks a listed platform is refused, never narrowed.",
+          "title": "Platforms"
+        },
+        "owners": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Default owners (Backstage entity refs) for every import.",
+          "title": "Owners"
+        },
+        "vendor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Default vendor for every import, stamped as `org.opencontainers.image.vendor` (the rebuilding organization).",
+          "title": "Vendor"
+        },
+        "probe": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Probe"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Default probe for every import. Run guard for a rebuild: required when the effective transform lists a behavior-altering step (`setUser`, `removePackages`), accepted otherwise, and run after every rebuild. Not part of the transform version: changing it alone plans no rebuild."
+        }
+      },
+      "title": "Defaults",
+      "type": "object"
+    },
+    "DeletionMode": {
+      "enum": [
+        "purge",
+        "mark"
+      ],
+      "title": "DeletionMode",
+      "type": "string"
+    },
+    "Destination": {
+      "additionalProperties": false,
+      "properties": {
+        "registry": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Logical registry name from the roster; may be omitted iff exactly one registry is configured.",
+          "title": "Registry"
+        },
+        "project": {
+          "description": "Destination project / namespace.",
+          "title": "Project",
+          "type": "string"
+        },
+        "repository": {
+          "description": "Destination repository.",
+          "title": "Repository",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project",
+        "repository"
+      ],
+      "title": "Destination",
+      "type": "object"
+    },
+    "GitSource": {
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "description": "Upstream git repository URL, e.g. `https://github.com/o/r.git`.",
+          "title": "Url",
+          "type": "string"
+        },
+        "ref": {
+          "default": "HEAD",
+          "description": "Branch, tag, or commit to ingest. Resolved to an immutable commit sha.",
+          "title": "Ref",
+          "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Sub-directory holding the artifact; the repository root when omitted.",
+          "title": "Path"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "GitSource",
+      "type": "object"
+    },
+    "ImportProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "Import name; part of the three-level policy/import/variant identity in the stamp.",
+          "title": "Name",
+          "type": "string"
+        },
+        "tags": {
+          "$ref": "#/$defs/TagSelection",
+          "description": "Tag-selection rules for this import."
+        },
+        "destinations": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Destination"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Destinations (overrides defaults).",
+          "title": "Destinations"
+        },
+        "transform": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/TransformStep"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Transform steps (overrides defaults).",
+          "title": "Transform"
+        },
+        "remediate": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/TransformStep"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Remediation steps (overrides defaults). Applied only to an operation the reconcile plan orders remediated (`remediate: {epoch}`), after the transform steps; `transform` steps are applied to every rebuild. Accepts `upgradePackages`, `rewritePackageSources` and `setUser`, last; `setUser` applies to a source that runs as root only, and is skipped, and recorded as skipped, on any other.",
+          "title": "Remediate"
+        },
+        "archive": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Archive"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Retention policy (overrides defaults)."
+        },
+        "platforms": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[a-z0-9_]+/[a-z0-9_]+(/[a-z0-9_]+)?$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Platforms (overrides defaults). OCI platforms (`os/arch[/variant]`, no duplicates). On an import with `transform` steps, the rebuild builds every listed platform into one OCI index, in this order; absent, it builds the single `KNOCK_BUILD_PLATFORM`. A source tag that lacks a listed platform is refused, never narrowed.",
+          "title": "Platforms"
+        },
+        "variants": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Variant"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Variants to fan this import into.",
+          "title": "Variants"
+        },
+        "owners": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Owners as Backstage entity refs (stamped as `io.knock.owners`).",
+          "title": "Owners"
+        },
+        "vendor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Vendor (overrides defaults), stamped as `org.opencontainers.image.vendor`.",
+          "title": "Vendor"
+        },
+        "probe": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Probe"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Probe (overrides defaults). Run guard for a rebuild: required when the effective transform lists a behavior-altering step (`setUser`, `removePackages`), accepted otherwise, and run after every rebuild. Not part of the transform version: changing it alone plans no rebuild."
+        },
+        "template": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Template"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Template of this import; its annotations override the policy's, key by key. An import can change a key of the policy, not remove it. As in a Kubernetes Deployment, describes what the policy creates. Changing it alone places nothing again: an artifact already placed keeps its annotations until its next placement."
+        },
+        "declarations": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Declarations"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Declarations of this import; a field overrides the policy's, analyzer by analyzer and field by field. An import can change a field of the policy, not remove it. knock signs them in a `https://regis.dev/predicate/declarations/v1` attestation on every image it places, and attests again an image already placed when they change. Requires a configured signer, and a registry source."
+        }
+      },
+      "required": [
+        "name",
+        "tags"
+      ],
+      "title": "ImportProfile",
+      "type": "object"
+    },
+    "Metadata": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "Policy name; stamped as `io.knock.policy` and used for collision checks.",
+          "title": "Name",
+          "type": "string"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Free-form labels (not stamped).",
+          "title": "Labels",
+          "type": "object"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "Metadata",
+      "type": "object"
+    },
+    "Probe": {
+      "additionalProperties": false,
+      "description": "A command that must exit 0 inside a rebuilt image before knock keeps it.",
+      "properties": {
+        "command": {
+          "description": "Exec-form command (no shell) run inside the rebuilt image, by digest, as the user its config declares, on every platform built. Exit 0 \u21d2 the operation goes on to stamping, SBOM and attestation; anything else fails it, and nothing is listed, tagged or signed.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Command",
+          "type": "array"
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "title": "Probe",
+      "type": "object"
+    },
+    "RegistrySource": {
+      "additionalProperties": false,
+      "properties": {
+        "registry": {
+          "description": "Source registry host, e.g. `docker.io`.",
+          "title": "Registry",
+          "type": "string"
+        },
+        "repository": {
+          "description": "Source repository, e.g. `library/redis`.",
+          "title": "Repository",
+          "type": "string"
+        }
+      },
+      "required": [
+        "registry",
+        "repository"
+      ],
+      "title": "RegistrySource",
+      "type": "object"
+    },
+    "Spec": {
+      "additionalProperties": false,
+      "properties": {
+        "artifactType": {
+          "$ref": "#/$defs/ArtifactType",
+          "description": "Artifact kind: `image` | `helmChart` | `generic` | `skill`."
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RegistrySource"
+            },
+            {
+              "$ref": "#/$defs/GitSource"
+            }
+          ],
+          "description": "Upstream source: a registry, or a git repository.",
+          "title": "Source"
+        },
+        "deletionMode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DeletionMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Policy-level deletion mode; `null` \u21d2 defer to the destination/global cascade."
+        },
+        "admit": {
+          "default": false,
+          "description": "Everything this policy places is admitted: knock also signs what it places (`cosign sign`) with the `KNOCK_ATTEST_*` signer \u2014 an image after its attestations, a git-sourced artifact before its alias designates it. Opt-in because a signature is never removed from a version in service. Requires a configured signer.",
+          "title": "Admit",
+          "type": "boolean"
+        },
+        "defaults": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Defaults"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Defaults inherited by every import."
+        },
+        "template": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Template"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Template for every import. As in a Kubernetes Deployment, describes what the policy creates. Changing it alone places nothing again: an artifact already placed keeps its annotations until its next placement."
+        },
+        "declarations": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Declarations"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What the operator declares about every image the policy places, for regis to read. knock signs them in a `https://regis.dev/predicate/declarations/v1` attestation on every image it places, and attests again an image already placed when they change. Requires a configured signer, and a registry source."
+        },
+        "imports": {
+          "description": "One or more import profiles (at least one).",
+          "items": {
+            "$ref": "#/$defs/ImportProfile"
+          },
+          "minItems": 1,
+          "title": "Imports",
+          "type": "array"
+        }
+      },
+      "required": [
+        "artifactType",
+        "source",
+        "imports"
+      ],
+      "title": "Spec",
+      "type": "object"
+    },
+    "TagSelection": {
+      "additionalProperties": false,
+      "properties": {
+        "includeRegex": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only tags matching this regex are selected (applied before excludes).",
+          "title": "Includeregex"
+        },
+        "excludeRegex": {
+          "description": "Tags matching any of these regexes are dropped.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Excluderegex",
+          "type": "array"
+        },
+        "semverOnly": {
+          "default": true,
+          "description": "Keep only tags parseable as semver (drops `latest`, date tags, \u2026).",
+          "title": "Semveronly",
+          "type": "boolean"
+        },
+        "names": {
+          "description": "Explicit tag names to always include.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Names",
+          "type": "array"
+        },
+        "aliases": {
+          "description": "Moving-tag alias templates (e.g. `{major}.{minor}`, `latest`) re-pointed every run.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Aliases",
+          "type": "array"
+        },
+        "pins": {
+          "additionalProperties": {
+            "pattern": "^(sha256:[0-9a-f]{64}|sha512:[0-9a-f]{128})$",
+            "type": "string"
+          },
+          "description": "Tag \u2192 the digest it must still resolve to upstream (e.g. the digest an evaluator judged). A pin constrains a selected tag, it never selects one. When the upstream digest differs, the tag is withheld for the run \u2014 not imported, updated, signed nor deleted \u2014 and reported as `pin_mismatch`; when it matches, the tag is updated without waiting out the digest-stability window.",
+          "title": "Pins",
+          "type": "object"
+        }
+      },
+      "title": "TagSelection",
+      "type": "object"
+    },
+    "Template": {
+      "additionalProperties": false,
+      "properties": {
+        "metadata": {
+          "$ref": "#/$defs/TemplateMetadata",
+          "description": "Metadata of each placed artifact, not of the policy."
+        }
+      },
+      "required": [
+        "metadata"
+      ],
+      "title": "Template",
+      "type": "object"
+    },
+    "TemplateMetadata": {
+      "additionalProperties": false,
+      "properties": {
+        "annotations": {
+          "additionalProperties": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "not": {
+              "pattern": "[\\u0000-\\u001f\\u007f-\\u009f]"
+            },
+            "type": "string"
+          },
+          "allOf": [
+            {
+              "properties": {
+                "org.opencontainers.image.source": {
+                  "pattern": "^https://\\S+$"
+                }
+              }
+            }
+          ],
+          "description": "Manifest annotations knock copies as is onto what it places, next to its own stamp. The one accepted key is `org.opencontainers.image.source`: the `https://` URL of the source code, refused with a git source, whose URL knock stamps itself. A value is 1 to 1024 characters, without control characters.",
+          "propertyNames": {
+            "pattern": "^org\\.opencontainers\\.image\\.source$"
+          },
+          "title": "Annotations",
+          "type": "object"
+        }
+      },
+      "required": [
+        "annotations"
+      ],
+      "title": "TemplateMetadata",
+      "type": "object"
+    },
+    "TransformStep": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "injectCA": {
+              "additionalProperties": false,
+              "properties": {
+                "certs": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "title": "Certs",
+                  "type": "array"
+                }
+              },
+              "required": [
+                "certs"
+              ],
+              "title": "_InjectCAParams",
+              "type": "object"
+            }
+          },
+          "required": [
+            "injectCA"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "rewritePackageSources": {
+              "additionalProperties": false,
+              "properties": {
+                "mirror": {
+                  "minLength": 1,
+                  "title": "Mirror",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "mirror"
+              ],
+              "title": "_RewritePackageSourcesParams",
+              "type": "object"
+            }
+          },
+          "required": [
+            "rewritePackageSources"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "setTimezone": {
+              "additionalProperties": false,
+              "properties": {
+                "zone": {
+                  "minLength": 1,
+                  "title": "Zone",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "zone"
+              ],
+              "title": "_SetTimezoneParams",
+              "type": "object"
+            }
+          },
+          "required": [
+            "setTimezone"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "upgradePackages": {
+              "additionalProperties": false,
+              "description": "A policy declares the step bare: the epoch comes with the plan's remediation order.",
+              "properties": {},
+              "title": "_UpgradePackagesPolicyParams",
+              "type": "object"
+            }
+          },
+          "required": [
+            "upgradePackages"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "dropSetuid": {
+              "additionalProperties": false,
+              "properties": {},
+              "title": "_DropSetuidParams",
+              "type": "object"
+            }
+          },
+          "required": [
+            "dropSetuid"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "setHealthcheck": {
+              "additionalProperties": false,
+              "properties": {
+                "command": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "title": "Command",
+                  "type": "array"
+                },
+                "interval": {
+                  "anyOf": [
+                    {
+                      "pattern": "^[0-9]+(ms|s|m|h)$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Interval"
+                },
+                "timeout": {
+                  "anyOf": [
+                    {
+                      "pattern": "^[0-9]+(ms|s|m|h)$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Timeout"
+                },
+                "retries": {
+                  "anyOf": [
+                    {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Retries"
+                }
+              },
+              "required": [
+                "command"
+              ],
+              "title": "_SetHealthcheckParams",
+              "type": "object"
+            }
+          },
+          "required": [
+            "setHealthcheck"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "setLabels": {
+              "additionalProperties": false,
+              "properties": {
+                "labels": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "minProperties": 1,
+                  "title": "Labels",
+                  "type": "object"
+                }
+              },
+              "required": [
+                "labels"
+              ],
+              "title": "_SetLabelsParams",
+              "type": "object"
+            }
+          },
+          "required": [
+            "setLabels"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "setUser": {
+              "additionalProperties": false,
+              "properties": {
+                "user": {
+                  "title": "User",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "user"
+              ],
+              "title": "_SetUserParams",
+              "type": "object"
+            }
+          },
+          "required": [
+            "setUser"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "removePackages": {
+              "additionalProperties": false,
+              "properties": {
+                "packages": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "title": "Packages",
+                  "type": "array"
+                }
+              },
+              "required": [
+                "packages"
+              ],
+              "title": "_RemovePackagesParams",
+              "type": "object"
+            }
+          },
+          "required": [
+            "removePackages"
+          ]
+        }
+      ]
+    },
+    "Variant": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "Variant name.",
+          "title": "Name",
+          "type": "string"
+        },
+        "suffix": {
+          "default": "",
+          "description": "Tag suffix appended for this variant, e.g. `-eu`.",
+          "title": "Suffix",
+          "type": "string"
+        },
+        "transform": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/TransformStep"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Per-variant transform; `null` \u21d2 inherit the resolved transform.",
+          "title": "Transform"
+        },
+        "remediate": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/TransformStep"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Per-variant remediation; `null` \u21d2 inherit the resolved remediation.",
+          "title": "Remediate"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "Variant",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": {
+      "const": "knock.io/v1alpha1",
+      "description": "API version; pinned to `knock.io/v1alpha1`.",
+      "title": "Apiversion",
+      "type": "string"
+    },
+    "kind": {
+      "const": "MirrorPolicy",
+      "description": "Resource kind; always `MirrorPolicy`.",
+      "title": "Kind",
+      "type": "string"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata",
+      "description": "Policy metadata (name, labels)."
+    },
+    "spec": {
+      "$ref": "#/$defs/Spec",
+      "description": "Policy specification."
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "MirrorPolicy",
+  "type": "object"
+}
