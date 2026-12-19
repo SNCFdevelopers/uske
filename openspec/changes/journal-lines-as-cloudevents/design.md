@@ -50,7 +50,9 @@ filter, route and deduplicate without reading a policy.
 
 ## Migration Plan
 
-None: no journal is in production. A bench journal is recreated empty.
+None: no journal is in production. The GitHub bench writes to a new branch,
+`uske-journal-example-events`; the old `uske-journal-example` keeps its flat lines until someone
+deletes it.
 
 ## Open Questions
 
