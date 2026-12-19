@@ -101,6 +101,10 @@ run = "deploy/kind/up.sh dt"
 description = "The rebuild path on the bench: buildkitd and two sources to repair (tens of GB)"
 run = "deploy/kind/up.sh repair"
 
+[tasks."bench:harbor"]
+description = "Harbor on the bench, filled from Zot after a screening, for `uske census`"
+run = "deploy/kind/up.sh harbor"
+
 [tasks."bench:down"]
 description = "Delete the bench cluster"
 run = "deploy/kind/up.sh down"

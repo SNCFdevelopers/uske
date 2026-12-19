@@ -697,7 +697,11 @@ def cmd_census(args) -> None:
             line.strip() for line in lines if line.strip() and not line.startswith("#")
         }
     try:
-        fleet = census.walk(census.Harbor(url, user, password), args.project or None)
+        fleet = census.walk(
+            census.Harbor(url, user, password),
+            args.project or None,
+            args.skip_project or None,
+        )
         suspect = census.suspects(fleet, known)
         split = None
         if args.oracle_cmd:
@@ -1122,6 +1126,12 @@ def parser() -> argparse.ArgumentParser:
         "--project",
         action="append",
         help="restrict to these Harbor projects (repeatable)",
+    )
+    s.add_argument(
+        "--skip-project",
+        action="append",
+        help="leave this Harbor project out (repeatable): knock's transit, where rebuilds "
+        "wait unstamped",
     )
     s.add_argument(
         "--known-repositories",

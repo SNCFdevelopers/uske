@@ -24,6 +24,7 @@ apart, as `unknown`, and the report carries them as the bound on its own result.
 
 from __future__ import annotations
 
+import base64
 import json
 import shlex
 import subprocess
@@ -51,31 +52,62 @@ class CensusError(Exception):
 
 
 class Harbor:
-    """Harbor's v2.0 API, read-only and paginated. No image is ever pulled."""
+    """Harbor's v2.0 API, read-only and paginated. No image is ever pulled.
+
+    Two behaviours of a real Harbor (v2.14, checked on 2026-12-19) shape this class:
+
+    - **Credentials go on the first request.** Harbor answers an anonymous `GET /projects` with
+      200 and the public projects alone, never with a 401 challenge, so a client that waits for
+      one (urllib's `HTTPBasicAuthHandler`) never authenticates and the private projects drop
+      out of the count without a word.
+    - **A repository name is escaped twice.** `team/app` travels as `team%252Fapp`; escaped
+      once, Harbor answers 404.
+    """
 
     def __init__(self, url: str, user: str, password: str):
         self.api = url.rstrip("/") + "/api/v2.0"
-        self._auth = urllib.request.HTTPPasswordMgrWithDefaultRealm()
-        self._auth.add_password(None, self.api, user, password)
-        self._opener = urllib.request.build_opener(
-            urllib.request.HTTPBasicAuthHandler(self._auth)
-        )
+        token = base64.b64encode(f"{user}:{password}".encode()).decode("ascii")
+        self._headers = {
+            "Accept": "application/json",
+            "Authorization": f"Basic {token}",
+        }
+        self._opener = urllib.request.build_opener()
+
+    def _get(self, path: str, query: dict | None = None) -> bytes:
+        url = f"{self.api}{path}"
+        if query:
+            url += f"?{urllib.parse.urlencode(query)}"
+        request = urllib.request.Request(url, headers=self._headers)
+        try:
+            with self._opener.open(request, timeout=60) as response:
+                return response.read()
+        except urllib.error.HTTPError as exc:
+            raise CensusError(f"Harbor GET {path}: HTTP {exc.code}") from exc
+        except (urllib.error.URLError, TimeoutError) as exc:
+            raise CensusError(f"Harbor GET {path}: {exc}") from exc
+
+    def authenticate(self) -> None:
+        """Refuse to count with credentials Harbor does not accept.
+
+        Wrong credentials are not refused by the listings: Harbor serves them as anonymous, so
+        the census would come out whole-looking with the public projects alone. This endpoint
+        answers 401 instead, and answers a robot account too (`/users/current` gives a robot
+        412).
+        """
+        try:
+            self._get("/users/current/permissions")
+        except CensusError as exc:
+            raise CensusError(
+                f"{exc}: Harbor refused these credentials, and would have served the "
+                "listings as anonymous, public projects only"
+            ) from exc
 
     def _pages(self, path: str, query: dict | None = None) -> list:
         out, page = [], 1
         while True:
-            params = {**(query or {}), "page": page, "page_size": PAGE_SIZE}
-            url = f"{self.api}{path}?{urllib.parse.urlencode(params)}"
-            request = urllib.request.Request(
-                url, headers={"Accept": "application/json"}
+            raw = self._get(
+                path, {**(query or {}), "page": page, "page_size": PAGE_SIZE}
             )
-            try:
-                with self._opener.open(request, timeout=60) as response:
-                    raw = response.read()
-            except urllib.error.HTTPError as exc:
-                raise CensusError(f"Harbor GET {path}: HTTP {exc.code}") from exc
-            except (urllib.error.URLError, TimeoutError) as exc:
-                raise CensusError(f"Harbor GET {path}: {exc}") from exc
             batch = json.loads(raw) if raw else []
             out += batch
             if len(batch) < PAGE_SIZE:
@@ -98,19 +130,32 @@ class Harbor:
     def artifacts(self, project: str, repository: str) -> list[dict]:
         path = (
             f"/projects/{urllib.parse.quote(project, safe='')}"
-            f"/repositories/{urllib.parse.quote(repository, safe='')}/artifacts"
+            f"/repositories/{_twice(repository)}/artifacts"
         )
         return self._pages(path, {"q": "type=IMAGE", "with_tag": "true"})
 
 
-def walk(harbor, projects: list[str] | None = None) -> list[dict]:
+def _twice(repository: str) -> str:
+    """`team/app` as Harbor wants it in a path: `team%252Fapp`."""
+    return urllib.parse.quote(urllib.parse.quote(repository, safe=""), safe="")
+
+
+def walk(
+    harbor, projects: list[str] | None = None, skip: list[str] | None = None
+) -> list[dict]:
     """Every image artifact in the fleet, as `{project, repository, digest, tags, annotations}`.
+
+    `skip` names projects that hold no fleet: knock's transit, where a rebuild waits unstamped
+    until it is promoted, would otherwise count every held rebuild as a bypass.
 
     An artifact with no digest is dropped: Harbor has nothing we can key on, and inventing a
     key would put a phantom in the count.
     """
+    harbor.authenticate()
     fleet = []
     for project in projects or harbor.projects():
+        if project in (skip or ()):
+            continue
         for repository in harbor.repositories(project):
             for artifact in harbor.artifacts(project, repository):
                 digest = artifact.get("digest")

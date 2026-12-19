@@ -5,6 +5,7 @@
 #   mise run bench:up       # deploy/kind/up.sh
 #   mise run bench:dt       # deploy/kind/up.sh dt: then Dependency-Track, on that cluster
 #   mise run bench:repair   # deploy/kind/up.sh repair: then the rebuild path, buildkitd and two sources to repair
+#   mise run bench:harbor   # deploy/kind/up.sh harbor: then a Harbor filled from Zot, for `uske census`
 #   mise run bench:down     # deploy/kind/up.sh down
 #
 # kind, kubectl, helm and jq come from mise.toml (`mise install --locked`); Docker, curl and
@@ -30,6 +31,8 @@ REGIS="$(pinned regis)"
 ARGO_WORKFLOWS_CHART=2.0.11
 # renovate: datasource=helm registryUrl=https://dependencytrack.github.io/helm-charts depName=dependency-track
 DEPENDENCY_TRACK_CHART=2.4.0
+# renovate: datasource=helm registryUrl=https://helm.goharbor.io depName=harbor
+HARBOR_CHART=1.20.0  # Harbor 2.16.0
 REGISTRY="registry.$NS.svc.cluster.local:5000"
 
 CRANE="gcr.io/go-containerregistry/crane/debug@sha256:94f61956845714bea3b788445454ae4827f49a90dcd9dac28255c4cccb6220ad"  # v0.20.3
@@ -136,6 +139,81 @@ if [[ "${1:-}" == "dt" ]]; then
   echo "  kubectl -n $NS create -f $HERE/sync.yaml && kubectl -n $NS get wf -w"
   echo "API: kubectl -n $DT port-forward svc/dependency-track-api-server 8083:8080"
   echo "UI:  kubectl -n $DT port-forward svc/dependency-track-frontend 8084:8080  → http://localhost:8084"
+  exit 0
+fi
+
+# Harbor, on a cluster `up.sh` has built and a screening has filled: `uske census` reads Harbor's
+# own API (v2.0), which Zot does not speak (issue #116). Zot stays the registry the screenings
+# place into; Harbor gets a copy of it, tag by tag, by digest, so knock's stamp travels inside each
+# manifest. Every project is private, as in the house: the census must see what an anonymous
+# reader cannot. Throwaway: no volume, a fixed admin password, plain HTTP inside the cluster, and
+# a census robot that lists every project (system level, all projects, list rights only).
+if [[ "${1:-}" == "harbor" ]]; then
+  HB=harbor
+  HB_PASSWORD=Harbor12345
+  HB_HOST="harbor.$HB.svc.cluster.local"
+  kubectl config use-context "kind-$CLUSTER" >/dev/null
+  helm repo add harbor https://helm.goharbor.io >/dev/null 2>&1 || true
+  helm upgrade --install harbor harbor/harbor --version "$HARBOR_CHART" \
+    --namespace "$HB" --create-namespace --wait --timeout 15m \
+    --set expose.type=clusterIP --set expose.clusterIP.name=harbor --set expose.tls.enabled=false \
+    --set externalURL="http://$HB_HOST" \
+    --set persistence.enabled=false --set trivy.enabled=false \
+    --set harborAdminPassword="$HB_PASSWORD"
+
+  # What Zot holds, read through a port of its own (8082 is the registry UI's).
+  kubectl -n "$NS" port-forward svc/registry 15000:5000 >/dev/null 2>&1 &
+  zot_forward=$!
+  kubectl -n "$HB" port-forward svc/harbor 18085:80 >/dev/null 2>&1 &
+  hb_forward=$!
+  trap 'kill $zot_forward $hb_forward' EXIT
+  ca="$(mktemp)"
+  kubectl -n "$NS" get secret registry-ca -o jsonpath='{.data.bundle\.pem}' | base64 -d > "$ca"
+  zot() { curl -fsS --cacert "$ca" --resolve "registry:15000:127.0.0.1" "https://registry:15000$1"; }
+  api=http://localhost:18085/api/v2.0
+  until zot /v2/ >/dev/null 2>&1 && curl -fsS "$api/ping" >/dev/null 2>&1; do sleep 2; done
+  repositories="$(zot /v2/_catalog | jq -r '.repositories[]')"
+  [[ -n "$repositories" ]] || { echo "Zot holds nothing: run up.sh, then a screening, first" >&2; exit 1; }
+
+  # Harbor pushes nothing into a project that does not exist: one per first path segment.
+  for project in $(cut -d/ -f1 <<<"$repositories" | sort -u); do
+    curl -sS -o /dev/null -u "admin:$HB_PASSWORD" -H 'Content-Type: application/json' -X POST \
+      "$api/projects" -d "{\"project_name\": \"$project\", \"metadata\": {\"public\": \"false\"}}"  # 409 if present
+  done
+  # The census robot, created once: its secret is shown only at creation.
+  if ! kubectl -n "$NS" get secret uske-census >/dev/null 2>&1; then
+    robot="$(curl -fsS -u "admin:$HB_PASSWORD" -H 'Content-Type: application/json' -X POST "$api/robots" -d '{
+      "name": "census", "level": "system", "duration": -1,
+      "permissions": [{"kind": "project", "namespace": "*", "access": [
+        {"resource": "repository", "action": "list"}, {"resource": "artifact", "action": "list"}]}]}')"
+    kubectl -n "$NS" create secret generic uske-census --from-literal=HARBOR_URL="http://$HB_HOST" \
+      --from-literal=HARBOR_USER="$(jq -r .name <<<"$robot")" \
+      --from-literal=HARBOR_PASSWORD="$(jq -r .secret <<<"$robot")"
+  fi
+
+  # The copy, from inside the cluster. cosign's `sha256-….sig/.att` tags are left out: Harbor files
+  # signatures as accessories of their image, not as images of their own.
+  pairs="$(while read -r repository; do
+    zot "/v2/$repository/tags/list" | jq -r --arg r "$repository" '.tags // [] | .[] | select(startswith("sha256-") | not) | "\($r):\(.)"'
+  done <<<"$repositories")"
+  script='crane auth login "$HARBOR" -u admin -p "$PASSWORD" >/dev/null
+while read -r ref; do
+  [ -n "$ref" ] || continue
+  crane copy --insecure "$REGISTRY/$ref" "$HARBOR/$ref" >/dev/null && echo "copied $ref"
+done'
+  kubectl -n "$NS" delete pod harbor-fill --ignore-not-found >/dev/null
+  kubectl -n "$NS" run harbor-fill --rm -i --restart=Never --image="$CRANE" --overrides="$(jq -n \
+    --arg image "$CRANE" --arg script "$script" --arg refs "$pairs" --arg registry "$REGISTRY" \
+    --arg harbor "$HB_HOST" --arg password "$HB_PASSWORD" '{spec: {
+    containers: [{name: "f", image: $image, command: ["sh", "-c", ($script + " <<EOF\n" + $refs + "\nEOF")],
+      env: [{name: "REGISTRY", value: $registry}, {name: "HARBOR", value: $harbor},
+            {name: "PASSWORD", value: $password}, {name: "SSL_CERT_FILE", value: "/ca/bundle.pem"}],
+      volumeMounts: [{name: "ca", mountPath: "/ca"}]}],
+    volumes: [{name: "ca", secret: {secretName: "registry-ca"}}]}}')"
+  rm -f "$ca"
+  echo "Harbor ready (admin / $HB_PASSWORD), filled from Zot. Count the bypass:"
+  echo "  kubectl -n $NS create -f $HERE/census.yaml && kubectl -n $NS get wf -w"
+  echo "UI: kubectl -n $HB port-forward svc/harbor 8085:80  → http://localhost:8085"
   exit 0
 fi
 
