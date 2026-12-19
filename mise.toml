@@ -111,7 +111,7 @@ run = """
 set -eu
 knock=https://raw.githubusercontent.com/SNCFdevelopers/knock/main/docs/reference/schemas
 regis=https://raw.githubusercontent.com/SNCFdevelopers/regis/main/regis/schemas
-for f in reconcile-plan applied-operations staged-rebuilds coverage-report mirror-policy; do
+for f in reconcile-plan applied-operations staged-rebuilds coverage-report mirror-policy usage-oracle-answer; do
   curl -fsSL "$knock/$f.schema.json" -o "tests/contracts/knock/$f.schema.json"
 done
 for f in report/report playbook/result playbook/v1alpha1/playbook; do

@@ -1,0 +1,28 @@
+{
+  "additionalProperties": true,
+  "description": "What a usage oracle prints on stdout (published as usage-oracle-answer.schema.json).\n\n`last_seen` null or absent means genuinely unseen (purgeable). A present but malformed\ntimestamp fails validation (fail-closed): a bad value never passes for \"unseen\".",
+  "properties": {
+    "last_seen": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Last time the image was seen in production (ISO-8601), or null if never.",
+      "title": "Last Seen"
+    },
+    "detail": {
+      "default": "",
+      "description": "Free text kept with the observation.",
+      "title": "Detail",
+      "type": "string"
+    }
+  },
+  "title": "UsageAnswer (what a usage oracle prints on stdout)",
+  "type": "object"
+}
