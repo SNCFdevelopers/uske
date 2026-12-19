@@ -153,8 +153,8 @@ if [[ "${1:-}" == "harbor" ]]; then
   HB_PASSWORD=Harbor12345
   HB_HOST="harbor.$HB.svc.cluster.local"
   kubectl config use-context "kind-$CLUSTER" >/dev/null
-  helm repo add harbor https://helm.goharbor.io >/dev/null 2>&1 || true
-  helm upgrade --install harbor harbor/harbor --version "$HARBOR_CHART" \
+  # --repo: `helm repo add` keeps an index the machine already holds, which may predate the pin.
+  helm upgrade --install harbor harbor --repo https://helm.goharbor.io --version "$HARBOR_CHART" \
     --namespace "$HB" --create-namespace --wait --timeout 15m \
     --set expose.type=clusterIP --set expose.clusterIP.name=harbor --set expose.tls.enabled=false \
     --set externalURL="http://$HB_HOST" \
