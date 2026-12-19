@@ -56,9 +56,31 @@ def read_json(path: str):
         raise Failure(f"{path}: {exc}") from exc
 
 
+def read_knock(path: str, model: type[gate.BaseModel]) -> dict:
+    """A document knock wrote, checked against `model`, its shape as uske reads it."""
+    try:
+        return gate.checked(model, read_json(path))
+    except gate.KnockInputError as exc:
+        raise Failure(f"{path}: {exc}") from exc
+
+
+def read_plan(path: str) -> dict:
+    """knock's ReconcilePlan (reconcile --plan-out)."""
+    return read_knock(path, gate.ReconcilePlan)
+
+
+def read_applied(path: str) -> dict:
+    """knock's AppliedOperations (reconcile --applied-out)."""
+    return read_knock(path, gate.AppliedOperations)
+
+
 def read_staged(path: str) -> dict:
     """knock's StagedRebuilds. No file: knock held nothing, or did not get that far."""
-    return read_json(path) if Path(path).exists() else {"entries": []}
+    return (
+        read_knock(path, gate.StagedRebuilds)
+        if Path(path).exists()
+        else {"entries": []}
+    )
 
 
 def _policy(path: str) -> policies.Policy:
@@ -210,7 +232,7 @@ def cmd_pending(args) -> None:
     if args.staged:
         found = gate.staged_candidates(read_staged(args.staged), policy)
     else:
-        found = gate.candidates(read_json(args.plan), policy)
+        found = gate.candidates(read_plan(args.plan), policy)
     _json([target(c) for c in results.pending(found, lines)])
 
 
@@ -254,13 +276,13 @@ def classify_lines(
     report_path = report
     if playbook is None:
         # unknown regime: never evaluated, recorded as such (D-21, D-23)
-        ruleset, report_path, document, rules = "none", None, None, {}
+        ruleset, report_path, document, rules = "none", None, None, None
         outcome, reason = outcomes.Outcome.INCONCLUSIVE, "uske/unknown-track"
     else:
         try:
             raw = Path(playbook).read_bytes()
-            rules = yaml.safe_load(raw) or {}
-        except (OSError, yaml.YAMLError) as exc:
+            rules = playbooks.parse(yaml.safe_load(raw), str(playbook))
+        except (OSError, yaml.YAMLError, playbooks.PlaybookError) as exc:
             raise Failure(f"{playbook}: {exc}") from exc
         ruleset = "sha256:" + hashlib.sha256(raw).hexdigest()
         try:
@@ -271,6 +293,7 @@ def classify_lines(
     repairable = (
         outcome is outcomes.Outcome.REMEDIATION_REQUIRED
         and not source_digest  # a repaired image is judged, never repaired again
+        and rules is not None
         and outcomes.repairable(document, playbooks.curable(rules))
     )
     line = results.ResultLine(
@@ -380,7 +403,7 @@ def record_lines(
     if applied and Path(applied).exists():
         found.extend(
             gate.from_applied(
-                read_json(str(applied)),
+                read_applied(str(applied)),
                 policy,
                 existing,
                 ts=_now(),
@@ -472,7 +495,7 @@ def approve_plan(
     """The plan minus its refused operations, and its count; the transit lines go to `lines_out`."""
     lines = journal.open_store(results_dir).read(policy.name)
     approved, discarded, written = gate.approve(
-        read_json(str(plan)),
+        read_plan(str(plan)),
         policy,
         lines,
         transit,

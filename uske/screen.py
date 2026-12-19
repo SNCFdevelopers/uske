@@ -29,7 +29,7 @@ from uske.cli import (
     approve_plan,
     approve_staged,
     classify_lines,
-    read_json,
+    read_plan,
     read_staged,
     record_lines,
     target,
@@ -209,7 +209,7 @@ class _Screening:
         ):
             raise Failure("knock reconcile --plan-out failed")
         # pending, resolve
-        found = gate.candidates(read_json(str(p.plan)), self.policy)
+        found = gate.candidates(read_plan(str(p.plan)), self.policy)
         todo = [target(c) for c in results.pending(found, self.journal())]
         playbook = playbooks.resolve(self.policy.track, self.playbooks)
         # evaluate, unevaluated

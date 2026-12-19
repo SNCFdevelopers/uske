@@ -1,0 +1,336 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/SNCFdevelopers/regis/main/regis/schemas/playbook/v1alpha1/playbook.schema.json",
+  "title": "playbook.v1alpha1.Playbook",
+  "description": "Schema for regis Playbook resources (Kubernetes-style envelope).",
+  "type": "object",
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": {
+      "const": "regis.io/v1alpha1",
+      "description": "API group and version. Must equal 'regis.io/v1alpha1'."
+    },
+    "kind": {
+      "const": "Playbook",
+      "description": "Resource kind. Must equal 'Playbook'."
+    },
+    "metadata": {
+      "type": "object",
+      "required": ["name", "labels"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+          "maxLength": 63,
+          "description": "Machine identifier (RFC 1123 DNS label): lowercase alphanumerics and '-'."
+        },
+        "title": {
+          "type": "string",
+          "description": "Human-readable display name."
+        },
+        "description": {
+          "type": "string",
+          "description": "Human-readable description of what this playbook evaluates."
+        },
+        "labels": {
+          "type": "object",
+          "required": ["app.kubernetes.io/version"],
+          "additionalProperties": { "type": "string" },
+          "properties": {
+            "app.kubernetes.io/version": {
+              "type": "string",
+              "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$",
+              "description": "SemVer of the playbook bundle (e.g. \"1.2.3\")."
+            }
+          }
+        },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Free-form non-identifying metadata."
+        }
+      }
+    },
+    "spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Playbook body: rules, tiers, badges, presentation, links, analyzers.",
+      "properties": {
+        "analyzers": {
+          "type": "array",
+          "description": "Analyzers to run although no rule reads them, for results that only a template shows. `regis analyze --playbook` runs the analyzers its rules and expressions read, plus these.",
+          "items": {
+            "type": "string",
+            "description": "Analyzer name, as `regis list` prints it (e.g. 'size')."
+          },
+          "uniqueItems": true
+        },
+        "links": {
+          "type": "array",
+          "description": "Optional custom links to display as actions for this playbook.",
+          "items": {
+            "type": "object",
+            "required": ["label", "url"],
+            "properties": {
+              "label": {
+                "type": "string",
+                "description": "Display label for the link."
+              },
+              "url": {
+                "type": "string",
+                "description": "URL template which can use {metadata[key]} placeholders or Jinja2 syntax."
+              },
+              "condition": {
+                "$ref": "#/$defs/condition"
+              }
+            }
+          }
+        },
+        "presentation": {
+          "type": "object",
+          "description": "Platform-neutral presentation directives surfaced to downstream integrations (labels, checklists, templates).",
+          "additionalProperties": false,
+          "properties": {
+            "badges": {
+              "type": "array",
+              "description": "Badge slugs to surface as labels for consuming integrations.",
+              "items": { "type": "string" }
+            },
+            "checklists": {
+              "type": "array",
+              "description": "Conditional checklists surfaced by integrations (e.g. in an MR/PR description).",
+              "items": {
+                "type": "object",
+                "required": ["items"],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "description": "Display title for the checklist."
+                  },
+                  "items": {
+                    "type": "array",
+                    "description": "Items in this checklist.",
+                    "items": { "$ref": "#/$defs/checklist_item" }
+                  }
+                }
+              }
+            },
+            "templates": {
+              "type": "array",
+              "description": "Conditional Cookiecutter templates surfaced to integrations.",
+              "items": {
+                "type": "object",
+                "anyOf": [{ "required": ["url"] }, { "required": ["package"] }],
+                "additionalProperties": false,
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "description": "Cookiecutter template URL or local path (a git URL is cloned)."
+                  },
+                  "package": {
+                    "type": "string",
+                    "description": "Installed Python package shipping the template (e.g. 'regis'); resolved to a local path with 'directory', so no clone is performed."
+                  },
+                  "directory": {
+                    "type": "string",
+                    "description": "Subdirectory containing the template (relative to the repo for 'url', or to the package root for 'package')."
+                  },
+                  "condition": {
+                    "$ref": "#/$defs/condition"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "rules": {
+          "type": "array",
+          "description": "Custom rule overrides or template instantiations.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string",
+                "description": "Unique identifier for the rule instance."
+              },
+              "provider": {
+                "type": "string",
+                "description": "Analyzer name (e.g. 'cve')."
+              },
+              "criterion": {
+                "type": "string",
+                "description": "Criterion template name within the provider (e.g. 'cve-max')."
+              },
+              "rule": {
+                "type": "string",
+                "description": "(Deprecated) Alias of 'criterion'. Template name within the provider (e.g. 'cve-max')."
+              },
+              "options": {
+                "type": "object",
+                "description": "Configuration parameters for the rule template.",
+                "additionalProperties": true
+              },
+              "enable": {
+                "type": "boolean",
+                "description": "Whether to enable this rule.",
+                "default": true
+              },
+              "level": {
+                "type": "string",
+                "enum": ["info", "warning", "critical", "none"],
+                "description": "Severity level of the rule."
+              },
+              "tags": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "Arbitrary tags."
+              },
+              "messages": {
+                "type": "object",
+                "properties": {
+                  "pass": { "type": "string" },
+                  "fail": { "type": "string" }
+                }
+              }
+            },
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "provider": { "const": "provenance" },
+                    "criterion": { "const": "signed-by" }
+                  },
+                  "required": ["provider", "criterion"]
+                },
+                "then": {
+                  "properties": {
+                    "options": {
+                      "properties": {
+                        "signers": {
+                          "type": "array",
+                          "description": "Accepted signers: a keyless identity and OIDC issuer pair, or the fingerprint of a trusted public key.",
+                          "items": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "required": ["identity", "issuer"],
+                                "properties": {
+                                  "identity": { "type": "string" },
+                                  "issuer": { "type": "string" }
+                                },
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "required": ["key"],
+                                "properties": {
+                                  "key": {
+                                    "type": "string",
+                                    "pattern": "^sha256:[0-9a-f]{64}$",
+                                    "description": "`sha256:` and the lowercase hex SHA-256 of the public key's DER SubjectPublicKeyInfo."
+                                  }
+                                },
+                                "additionalProperties": false
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "tiers": {
+          "type": "array",
+          "description": "Compliance tier thresholds. Each tier is awarded when its CEL condition is true, evaluated in order.",
+          "items": {
+            "type": "object",
+            "required": ["name", "condition"],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Tier name (e.g. Gold, Silver, Bronze)."
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]*$",
+                "description": "Optional stable identifier, for machines reading the report. Unique within the playbook; the name stays the displayed label."
+              },
+              "icon": {
+                "type": "string",
+                "description": "Optional display icon (emoji) for the tier."
+              },
+              "condition": {
+                "$ref": "#/$defs/condition"
+              }
+            }
+          }
+        },
+        "badges": {
+          "type": "array",
+          "description": "Dynamic status badges displayed in the report header. Each badge is shown when its CEL condition is true.",
+          "items": {
+            "type": "object",
+            "required": ["slug", "scope", "value", "condition", "class"],
+            "additionalProperties": false,
+            "properties": {
+              "slug": {
+                "type": "string",
+                "description": "Unique identifier for the badge."
+              },
+              "scope": {
+                "type": "string",
+                "description": "Category label displayed on the left part of the badge (e.g. CVE, Freshness)."
+              },
+              "value": {
+                "type": "string",
+                "description": "Value displayed on the right part of the badge."
+              },
+              "condition": {
+                "$ref": "#/$defs/condition"
+              },
+              "class": {
+                "type": "string",
+                "enum": ["success", "warning", "error", "information"],
+                "description": "Visual style class for the badge."
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "condition": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A CEL expression (https://cel.dev) that returns a bool. It reads `request`, `results`, `metadata`, and in a rule `criterion`; tiers, badges, links and presentation also read `rules` (by slug) and `rules_summary`. It is compiled, and its `results.<analyzer>` fields checked, when the playbook loads. A condition that reads a missing field is `incomplete`; `has(x.y)` tests presence."
+    },
+    "checklist_item": {
+      "type": "object",
+      "required": ["label"],
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "Text of the checkbox item."
+        },
+        "show_if": {
+          "$ref": "#/$defs/condition",
+          "description": "Optional CEL condition. The item is included only when it is true."
+        },
+        "check_if": {
+          "$ref": "#/$defs/condition",
+          "description": "Optional CEL condition. When it is true, the checkbox renders checked (- [x]); otherwise unchecked (- [ ])."
+        }
+      }
+    }
+  }
+}

@@ -105,6 +105,20 @@ run = "deploy/kind/up.sh repair"
 description = "Delete the bench cluster"
 run = "deploy/kind/up.sh down"
 
+[tasks.contracts]
+description = "Refresh the copies of the schemas knock and regis publish for what uske reads (tests/contracts/)"
+run = """
+set -eu
+knock=https://raw.githubusercontent.com/SNCFdevelopers/knock/main/docs/reference/schemas
+regis=https://raw.githubusercontent.com/SNCFdevelopers/regis/main/regis/schemas
+for f in reconcile-plan applied-operations staged-rebuilds coverage-report; do
+  curl -fsSL "$knock/$f.schema.json" -o "tests/contracts/knock/$f.schema.json"
+done
+for f in report/report playbook/result playbook/v1alpha1/playbook; do
+  curl -fsSL "$regis/$f.schema.json" -o "tests/contracts/regis/$f.schema.json"
+done
+"""
+
 [tasks.settings]
 description = "Apply .github/settings.json to the repository"
 run = ".github/apply-settings.sh"
