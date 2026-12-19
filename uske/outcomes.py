@@ -24,17 +24,8 @@ TIERS = {
     )
 }
 
-# Old state -> current one. Journals are append-only: a line written under an old name is read
-# under the new one and never rewritten. Journals only: a playbook tier under an old `id` is refused.
-LEGACY_STATES = {"transformation-required": Outcome.REMEDIATION_REQUIRED.value}
-
-
-def current_state(line: dict) -> dict:
-    """The line as read, with an old state under its current name; the file is untouched."""
-    state = line.get("state")
-    if isinstance(state, str) and state in LEGACY_STATES:
-        line["state"] = LEGACY_STATES[state]
-    return line
+# A tier `id` renamed since: a playbook still using it is refused with its new name.
+RENAMED_TIERS = {"transformation-required": Outcome.REMEDIATION_REQUIRED.value}
 
 
 def criteria(playbook: dict) -> dict[str, str]:
@@ -275,10 +266,6 @@ def reference() -> str:
         "`inconclusive`), or a state a person writes by hand to record a decision `uske` did",
         "not take (`placed-by-exception`, `abandoned`). A reopening is also written by hand,",
         "under `inconclusive` (reason `uske/reopened`).",
-        "",
-        "A line written under `transformation-required`, the former name of",
-        "`remediation-required`, is read as `remediation-required` and never rewritten: a",
-        "reader of the journal outside `uske` must accept both values.",
         "",
         "Under `inconclusive`, nothing is placed, as for a refusal, but nothing is decided",
         "either: the image is not refused, and the next screening judges it again.",

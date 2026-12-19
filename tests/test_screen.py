@@ -20,7 +20,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from uske import cli, journal, policies, screen
+from tests.envelope import dumps
+from uske import cli, journal, policies, results, screen
 
 HERE = Path(__file__).parent
 FAKES = HERE / "fakes"
@@ -114,7 +115,7 @@ class Fakes(unittest.TestCase):
         path = self.results / f"{name}.jsonl"
         if not path.exists():
             return []
-        return [json.loads(line) for line in path.read_text().splitlines()]
+        return results.read(path)
 
 
 def step(*argv: str) -> object:
@@ -273,12 +274,7 @@ class Parity(Fakes):
                     "--policy", str(policy_file), "--transit", "transit", "--run", "41"
                 )
                 self.assertEqual(code, 0)
-                by_steps = [
-                    json.loads(line)
-                    for line in (steps_results / f"{name}.jsonl")
-                    .read_text()
-                    .splitlines()
-                ]
+                by_steps = results.read(steps_results / f"{name}.jsonl")
                 self.assertEqual(
                     report_folders(without_ts(self.journal(name))),
                     report_folders(without_ts(by_steps)),
@@ -547,10 +543,10 @@ class Policies(Fakes):
     def test_a_journal_error_fails_its_policy_only(self):
         append = journal.DirStore.append
 
-        def broken(store, policy, lines):
+        def broken(store, policy, lines, **kwargs):
             if policy == "fixture-redistribution":
                 raise journal.JournalError("s3://uske: unreachable")
-            return append(store, policy, lines)
+            return append(store, policy, lines, **kwargs)
 
         with mock.patch.object(journal.DirStore, "append", broken):
             code, out, err = self.screen("--policies", str(FIXTURES))
@@ -775,7 +771,7 @@ class LateLine(Fakes):
             "reason": "by hand",
         }  # open, so the digest is still owed a verdict
         (self.results / "fixture-redistribution.jsonl").write_text(
-            json.dumps(hand) + "\n"
+            dumps(hand, "fixture-redistribution") + "\n"
         )
         hook = self.tmp / "hook"
         err = io.StringIO()

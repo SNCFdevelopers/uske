@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import contextlib
 import io
-import json
 import os
 import tempfile
 import unittest
@@ -13,8 +12,9 @@ from unittest import mock
 
 from botocore.exceptions import ClientError, EndpointConnectionError, NoCredentialsError
 
+from tests.envelope import INSTANCE, dumps
 from tests.fakes.s3 import FakeS3
-from uske import cli
+from uske import cli, events
 from uske.journal import DirStore, JournalError, S3Store, open_store
 
 POLICY = Path(__file__).parent / "fixtures" / "policies" / "standard.yaml"
@@ -33,6 +33,7 @@ def line(digest, ts, state="sound", run="r1"):
 
 A = line("A", "2026-11-14T05:00:00Z")
 B = line("B", "2026-11-14T05:01:00Z")
+ENV = events.Envelope(INSTANCE, "p")
 
 
 class StoreCase(unittest.TestCase):
@@ -52,8 +53,8 @@ class JournalTest(StoreCase):
     def test_same_lines_on_both_stores(self):
         for name, store, _ in self.stores():
             with self.subTest(store=name):
-                self.assertEqual(store.append("p", [A]), (1, []))
-                self.assertEqual(store.append("p", [B]), (1, []))
+                self.assertEqual(store.append("p", [A], envelope=ENV), (1, []))
+                self.assertEqual(store.append("p", [B], envelope=ENV), (1, []))
                 self.assertEqual([x["digest"] for x in store.read("p")], ["A", "B"])
                 self.assertEqual(len(store.raw("p")), 2)
 
@@ -64,10 +65,10 @@ class JournalTest(StoreCase):
             dt.now.side_effect = lambda tz=None: mock.Mock(
                 strftime=lambda f: next(stamps)
             )
-            store.append("p", [A])
+            store.append("p", [A], envelope=ENV)
             (first,) = fake.objects
             before = fake.objects[first]
-            store.append("p", [B])
+            store.append("p", [B], envelope=ENV)
         keys = sorted(fake.objects)
         self.assertEqual(len(keys), 2)
         for k in keys:
@@ -77,16 +78,16 @@ class JournalTest(StoreCase):
 
     def test_segments_read_in_key_order(self):
         store, fake = self.s3()
-        fake.objects["results/p/2-b.jsonl"] = b'{"digest": "B"}\n'
-        fake.objects["results/p/1-a.jsonl"] = b'{"digest": "A"}\r\n\n'
+        fake.objects["results/p/2-b.jsonl"] = (dumps(B) + "\n").encode()
+        fake.objects["results/p/1-a.jsonl"] = (dumps(A) + "\r\n\n").encode()
         self.assertEqual([x["digest"] for x in store.read("p")], ["A", "B"])
 
     def test_replay_writes_nothing(self):
         for name, store, fake in self.stores():
             with self.subTest(store=name):
-                store.append("p", [A])
+                store.append("p", [A], envelope=ENV)
                 count = len(fake.objects) if fake else None
-                self.assertEqual(store.append("p", [A]), (0, []))
+                self.assertEqual(store.append("p", [A], envelope=ENV), (0, []))
                 if fake:
                     self.assertEqual(len(fake.objects), count)
 
@@ -94,13 +95,13 @@ class JournalTest(StoreCase):
         store, fake = self.s3()
         fake.fail_puts = True
         with self.assertRaises(JournalError):
-            store.append("p", [A])
+            store.append("p", [A], envelope=ENV)
 
     def test_unversioned_bucket(self):
         store, fake = self.s3()
         fake.versioning = "Suspended"
         for call in (
-            lambda: store.append("p", [A]),
+            lambda: store.append("p", [A], envelope=ENV),
             lambda: store.put_report("reports/p/d/x.html", b"<html/>"),
         ):
             with self.assertRaises(JournalError) as cm:
@@ -114,7 +115,7 @@ class JournalTest(StoreCase):
         denied = ClientError({"Error": {"Code": "403"}}, "GetBucketVersioning")
         fake.get_bucket_versioning = mock.Mock(side_effect=denied)
         with self.assertRaises(JournalError):
-            store.append("p", [A])
+            store.append("p", [A], envelope=ENV)
 
     def test_report_never_rewritten(self):
         for name, store, _ in self.stores():
@@ -133,7 +134,7 @@ class JournalTest(StoreCase):
             with self.subTest(store=name):
                 self.assertEqual(store.names(), [])
                 for p in ("a", "b", "c"):
-                    store.append(p, [A])
+                    store.append(p, [A], envelope=ENV)
                 if fake:
                     fake.objects["results/reports/a/d/x.html"] = b""
                 else:
@@ -164,7 +165,7 @@ class JournalTest(StoreCase):
 
     def test_get_failure(self):
         store, fake = self.s3()
-        store.append("p", [A])
+        store.append("p", [A], envelope=ENV)
         fake.get_object = mock.Mock(
             side_effect=ClientError({"Error": {"Code": "403"}}, "GetObject")
         )
@@ -184,19 +185,17 @@ class JournalTest(StoreCase):
     def test_dir_lock_file_is_not_a_journal(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = DirStore(tmp)
-            store.append("p", [A])
+            store.append("p", [A], envelope=ENV)
             self.assertTrue((Path(tmp) / "p.jsonl.lock").exists())
             self.assertEqual(store.names(), ["p"])
-            self.assertEqual(store.append("p", [B]), (1, []))
+            self.assertEqual(store.append("p", [B], envelope=ENV), (1, []))
 
     def test_a_bad_line_is_a_journal_error(self):
         with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / "fixture-standard.jsonl").write_text(
-                json.dumps(A) + "\n{oops\n"
-            )
+            (Path(tmp) / "fixture-standard.jsonl").write_text(dumps(A) + "\n{oops\n")
             for call in (
                 lambda: DirStore(tmp).read("fixture-standard"),
-                lambda: DirStore(tmp).append("fixture-standard", [B]),
+                lambda: DirStore(tmp).append("fixture-standard", [B], envelope=ENV),
             ):
                 with self.assertRaisesRegex(
                     JournalError, r"fixture-standard\.jsonl:2: "
@@ -219,7 +218,7 @@ class JournalTest(StoreCase):
 
     def test_a_bad_segment_is_a_journal_error(self):
         store, fake = self.s3()
-        fake.objects["results/p/1-a.jsonl"] = (json.dumps(A) + "\n{oops\n").encode()
+        fake.objects["results/p/1-a.jsonl"] = (dumps(A) + "\n{oops\n").encode()
         with self.assertRaisesRegex(JournalError, r"1-a\.jsonl:2: "):
             store.read("p")
 
@@ -238,7 +237,7 @@ class JournalTest(StoreCase):
         for call in (
             lambda: store.read("reports"),
             lambda: store.raw("reports"),
-            lambda: store.append("reports", [A]),
+            lambda: store.append("reports", [A], envelope=ENV),
         ):
             with self.assertRaisesRegex(JournalError, "reserved"):
                 call()

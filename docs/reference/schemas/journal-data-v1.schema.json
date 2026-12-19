@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/SNCFdevelopers/uske/main/docs/reference/schemas/journal-data-v1.schema.json",
+  "title": "uske journal line data, version 1",
+  "description": "The `data` of a uske journal line, a CloudEvent of type io.github.sncfdevelopers.uske.decision.recorded or io.github.sncfdevelopers.uske.placement.recorded. The digest is the event's `subject`, the time of the write its `time`. A line written by hand may carry keys of its own.",
+  "type": "object",
+  "required": ["state", "owners"],
+  "properties": {
+    "state": {
+      "type": "string",
+      "description": "An outcome uske writes (direct-placement, remediation-required, quarantine, inconclusive), or a state written by hand (placed-by-exception, abandoned)."
+    },
+    "owners": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "The policy's owners, Backstage entity refs, as knock stamps them in io.knock.owners: every import's, each once."
+    },
+    "ref": {"type": "string", "description": "The image reference that was judged."},
+    "ruleset": {"type": "string", "description": "The rule set the verdict was given under."},
+    "reason": {"type": "string", "description": "Why, as listed in docs/reference/reasons.md."},
+    "report": {"type": "string", "description": "The report, as a path relative to the journal's root."},
+    "run": {"type": "string", "description": "The screening that wrote the line: an id or its URL."},
+    "source": {"type": "string", "description": "On a held image's line: the source digest it was built from."},
+    "rebuilt": {"type": "string", "description": "On a closing line: the held image that was refused."},
+    "repairable": {"type": "boolean", "description": "On a first-gate refusal: every failed rule is repairable."},
+    "epoch": {"type": "string", "description": "On a held image's line: the remediation order it was built under."},
+    "placed": {"type": "string", "description": "On a placement line: the digest the placer wrote at the destination."},
+    "transform_version": {"type": "string", "description": "On a uske/transformation-refused closing line: the transform version refused."},
+    "ts_origin": {"type": "string", "description": "On a line written by hand: the date its author wrote."},
+    "arbitration": {"type": "object", "description": "On a line written by hand: who decided, and why."}
+  },
+  "not": {"anyOf": [{"required": ["ts"]}, {"required": ["digest"]}]},
+  "additionalProperties": true
+}

@@ -14,6 +14,7 @@ from unittest import mock
 
 from botocore.exceptions import EndpointConnectionError
 
+from tests.envelope import journal_text
 from tests.fakes.s3 import FakeS3
 from uske import cli, decisions, journal
 
@@ -39,11 +40,14 @@ class Journal(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.dir)
-        shutil.copy(JOURNAL, self.dir / "a-4711-redis-7.jsonl")
+        (self.dir / "a-4711-redis-7.jsonl").write_text(
+            journal_text(JOURNAL.read_text(), "a-4711-redis-7")
+        )
 
     def write(self, name: str, *lines: str) -> Path:
+        """A journal in the results directory: its flat lines as CloudEvents."""
         path = self.dir / name
-        path.write_text("\n".join(lines) + "\n")
+        path.write_text(journal_text("\n".join(lines) + "\n", path.stem))
         return path
 
     def call(self, *argv: str) -> tuple[int, str, str]:
@@ -104,7 +108,8 @@ class Read(Journal):
         }
         for case, text in bad.items():
             with self.subTest(case):
-                path = self.write("bad.jsonl", line(), "", text)
+                path = self.dir / "bad.journal.jsonl"  # written by hand: flat
+                path.write_text(f"{line()}\n\n{text}\n")
                 with self.assertRaisesRegex(decisions.JournalError, f"^{path}:3: "):
                     decisions.read_journal(path)
 
@@ -482,9 +487,11 @@ class ObjectPrefix(unittest.TestCase):
 
     def test_a_read_under_an_s3_prefix(self):
         put = self.fake.objects
-        put["results/p1/0001.jsonl"] = (line() + "\n").encode()
-        put["results/p1/0002.jsonl"] = (line(state="abandoned") + "\n").encode()
-        put["results/p2/0001.jsonl"] = (line(digest=S) + "\n").encode()
+        put["results/p1/0001.jsonl"] = (journal_text(line()) + "\n").encode()
+        put["results/p1/0002.jsonl"] = (
+            journal_text(line(state="abandoned")) + "\n"
+        ).encode()
+        put["results/p2/0001.jsonl"] = (journal_text(line(digest=S)) + "\n").encode()
         put["results/reports/p1/x.html"] = b"<html>"
         before = dict(put)
         calls = []
@@ -500,7 +507,9 @@ class ObjectPrefix(unittest.TestCase):
         self.assertIn("s3://uske/results/p2: 1 lines", err)
 
     def test_a_bad_segment_names_its_segment_and_line(self):
-        self.fake.objects["results/p1/0001.jsonl"] = (line() + "\n{\n").encode()
+        self.fake.objects["results/p1/0001.jsonl"] = (
+            journal_text(line()) + "\n{\n"
+        ).encode()
         code, out, err = self.call()
         self.assertEqual((code, out), (1, ""))
         self.assertIn("s3://uske/results/p1/0001.jsonl:2: ", err)
@@ -519,8 +528,12 @@ class ObjectPrefix(unittest.TestCase):
         self.assertIn("the directory or S3 prefix where the journals live", err)
 
     def test_one_policy_by_its_name_and_an_unknown_one(self):
-        self.fake.objects["results/p1/0001.jsonl"] = (line() + "\n").encode()
-        self.fake.objects["results/p2/0001.jsonl"] = (line(digest=S) + "\n").encode()
+        self.fake.objects["results/p1/0001.jsonl"] = (
+            journal_text(line()) + "\n"
+        ).encode()
+        self.fake.objects["results/p2/0001.jsonl"] = (
+            journal_text(line(digest=S)) + "\n"
+        ).encode()
         code, out, _ = self.call("--policy-name", "p1")
         self.assertEqual(code, 0)
         self.assertEqual({l["policy"] for l in json.loads(out)}, {"p1"})

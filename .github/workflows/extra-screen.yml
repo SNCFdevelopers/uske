@@ -276,6 +276,8 @@ jobs:
           KNOCK_TRANSFORM_PACKAGE_MIRRORS: ${{ inputs.package-mirrors }}
           COSIGN_PASSWORD: ${{ secrets.cosign-password }}
           GITHUB_TOKEN: ${{ github.token }}
+          # the calling repository names the installation: the source of every journal line
+          USKE_INSTANCE: ${{ github.server_url }}/${{ github.repository }}
         run: |
           set -- --policy "$POLICY" --results "$RESULTS" --work "$USKE_WORK" \
             --playbooks "$PLAYBOOKS" --run "$RUN_URL"

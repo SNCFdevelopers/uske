@@ -11,7 +11,7 @@ from pathlib import Path
 
 import yaml
 
-from uske.outcomes import LEGACY_STATES, TIERS
+from uske.outcomes import RENAMED_TIERS, TIERS
 
 # a label value becomes a file name: never a path (`../x`)
 REGIME = re.compile(r"[a-z0-9][a-z0-9-]*")
@@ -58,10 +58,10 @@ def check(playbooks_dir: str | Path) -> None:
             if not isinstance(tier, dict) or tier.get("id") not in TIER_IDS:
                 name = tier.get("name") if isinstance(tier, dict) else tier
                 old = tier.get("id") if isinstance(tier, dict) else None
-                if isinstance(old, str) and old in LEGACY_STATES:
+                if isinstance(old, str) and old in RENAMED_TIERS:
                     raise PlaybookError(
                         f"{path.name}: tier {name!r} has id {old!r}, "
-                        f"now named {LEGACY_STATES[old]!r}"
+                        f"now named {RENAMED_TIERS[old]!r}"
                     )
                 raise PlaybookError(
                     f"{path.name}: tier {name!r} has no id among {', '.join(sorted(TIER_IDS))}"
