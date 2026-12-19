@@ -91,6 +91,19 @@ journal:
 - Write a journal line only through `uske.events.Envelope`; never append a flat line to a journal, and never write `ts` or `digest` inside `data`.
 - Never rename a journal event type, nor edit a released `journal-data-v<N>.schema.json`: a breaking change to `data` gets a new schema file and a new `dataschema`.
 
+### A notify step sends journal events to adapters, GitHub Issues first (local/0034-notify-sends-journal-events)
+
+```yaml
+notify:
+  transport: cloudevents-http-structured
+  failure: never-fails-the-screening
+  first_adapter: github-issues
+```
+
+- Never let a failed delivery fail a screening: `notify` reports it and exits 0; only an unreadable journal or configuration exits 1.
+- Never teach uske a target: a new target is an adapter that receives the journal events, under `uske adapt <target>` or elsewhere.
+- Never grant `issues: write` in `extra-screen.yml`: the issues come from the opt-in `extra-notify.yml`.
+
 ### Commit scopes without socle (local/SDR-0027-commit-scopes-without-socle)
 
 ```yaml

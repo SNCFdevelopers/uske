@@ -18,6 +18,7 @@ Two more are not workflow steps. `screen` runs a whole screening in one command,
 cluster, and is the only one that runs `regis` and `knock` (see [Screen locally](#screen-locally)).
 `decisions` reads the journal for a person (see
 [Why was an image not placed?](#why-was-an-image-not-placed)).
+`notify` and `adapt github` tell the owning teams (see [Notify the owners](#notify-the-owners)).
 
 ```bash
 docker build -t uske .        # the image the workflow runs
@@ -193,6 +194,33 @@ its prefix or its noncurrent versions: they are the journal's history.
 
 Artifact GC needs the controller's finalizer on each Workflow and the `uske` account's right to
 report its GC tasks (Role `uske-executor`).
+
+### Notify the owners
+
+Each child runs `notify` after its policy, failed or not. It sends the policy's new journal lines
+to the URLs of the ConfigMap `uske-notify`. Without it, nothing is sent. A sink that fails
+never fails the child: the next screening sends the same lines again
+([reference](../reference/notify.md)).
+
+```bash
+kubectl -n uske create configmap uske-notify --from-literal=USKE_NOTIFY_SINKS=http://uske-github:8080/
+kubectl -n uske create secret generic uske-notify --from-literal=token="$(openssl rand -hex 24)"
+```
+
+To open GitHub issues, run the adapter next to the workflow, with the same token:
+
+```yaml
+containers:
+  - name: github
+    image: uske   # the image of the workflow
+    args: [python, -m, uske, adapt, github, --config, /config/adapter.yaml, --listen, ":8080"]
+    env:
+      - {name: GITHUB_TOKEN, valueFrom: {secretKeyRef: {name: uske-github, key: token}}}
+      - {name: USKE_ADAPTER_TOKEN, valueFrom: {secretKeyRef: {name: uske-notify, key: token}}}
+```
+
+Give `GITHUB_TOKEN` `issues: write` on the mapped repositories, never more: a GitHub App
+installation is best. Run one replica: the adapter applies one request at a time.
 
 ### Close or reopen an image by hand
 

@@ -1,0 +1,92 @@
+# Reusable workflow: keeps one GitHub issue per owner and policy, listing the images in quarantine,
+# from the journal `extra-screen.yml` writes (change notify-owners). Opt-in: a caller that wants
+# the issues calls it after the screening and grants `issues: write`; one that does not never
+# grants it. No sink, no cursor: the adapter replays the journal, and a line it already took
+# changes nothing. Guide: docs/how-to/screen-from-github.md.
+name: uske notify
+
+on:
+  workflow_call:
+    inputs:
+      journal-branch:
+        description: branch of the calling repository where the journal lives
+        type: string
+        default: uske-journal
+      config:
+        description: >-
+          the adapter's configuration in the calling repository (owners to repositories);
+          empty, every issue goes to the calling repository
+        type: string
+        default: ""
+      uske-ref:
+        description: reserved for this repository's bench; installs uske from this commit
+        type: string
+        default: ""
+    secrets:
+      issues-token:
+        description: >-
+          a token with issues: write on the repositories of `config`; absent, GITHUB_TOKEN,
+          which reaches the calling repository only
+        required: false
+
+permissions: {}
+
+env:
+  USKE_VERSION: 0.12.0 # x-release-please-version
+
+jobs:
+  issues:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    concurrency:
+      # one adapter at a time per repository: two runs never race on one issue
+      group: uske-notify-${{ github.repository }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - id: journal
+        name: Check out the journal branch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          JOURNAL_BRANCH: ${{ inputs.journal-branch }}
+          JOURNAL_REMOTE: ${{ github.server_url }}/${{ github.repository }}.git
+        run: |
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')"
+          if git -c "http.extraheader=$auth" ls-remote --exit-code --heads "$JOURNAL_REMOTE" "$JOURNAL_BRANCH" >/dev/null; then
+            git -c "http.extraheader=$auth" clone -q --depth 1 --single-branch --branch "$JOURNAL_BRANCH" "$JOURNAL_REMOTE" "$RUNNER_TEMP/journal"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::no journal branch $JOURNAL_BRANCH yet: nothing to notify"
+          fi
+      - if: steps.journal.outputs.found == 'true'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false # holds a write permission: no cache (ADR-0030)
+      # The bench installs uske from the commit under test, as extra-screen.yml does.
+      - if: steps.journal.outputs.found == 'true' && inputs.uske-ref != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: SNCFdevelopers/uske
+          ref: ${{ inputs.uske-ref }}
+          path: .uske-src
+          persist-credentials: false
+      - if: steps.journal.outputs.found == 'true'
+        name: Open, update or close the issues
+        env:
+          GITHUB_TOKEN: ${{ secrets.issues-token || github.token }}
+          CONFIG: ${{ inputs.config }}
+          USKE_REF: ${{ inputs.uske-ref }}
+          REPOSITORY: ${{ github.repository }}
+          REPORTS_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ inputs.journal-branch }}
+        run: |
+          if [ -n "$USKE_REF" ]; then uv tool install -q ./.uske-src; else uv tool install -q "git+https://github.com/SNCFdevelopers/uske@v$USKE_VERSION"; fi
+          if [ -z "$CONFIG" ]; then
+            CONFIG="$RUNNER_TEMP/adapter.yaml"
+            printf 'default_repository: %s\nreports_url: %s\n' "$REPOSITORY" "$REPORTS_URL" > "$CONFIG"
+          fi
+          uske adapt github --config "$CONFIG" --results "$RUNNER_TEMP/journal"

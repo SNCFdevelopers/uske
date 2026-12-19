@@ -26,7 +26,9 @@ from uske import (
     dtsync,
     events,
     gate,
+    github_issues,
     journal,
+    notify,
     outcomes,
     playbooks,
     policies,
@@ -754,6 +756,116 @@ def cmd_decisions(args) -> None:
         print(render(found))
 
 
+def _policy_names(store, wanted: list[str] | None) -> list[str]:
+    names = store.names()
+    if not wanted:
+        return names
+    unknown = [n for n in wanted if n not in names]
+    if unknown:
+        raise Failure(f"no journal for: {', '.join(unknown)}")
+    return wanted
+
+
+def cmd_notify(args) -> None:
+    """Send each policy's new journal lines to the sinks; a sink that fails fails nothing."""
+    try:
+        urls = notify.sinks(args.sink, os.environ.get(notify.ENV_SINKS))
+    except notify.ConfigError as exc:
+        raise Failure(str(exc)) from exc
+    if not urls:
+        print(
+            f"no sink: set --sink or {notify.ENV_SINKS}; nothing sent", file=sys.stderr
+        )
+        _json([])
+        return
+    store = journal.open_store(args.results)
+    post = notify.http_post(os.environ.get(notify.ENV_TOKEN) or None)
+    report = []
+    for name in _policy_names(store, args.policy_name):
+        for d in notify.deliver(store, name, urls, post):
+            for note in d.notes:
+                print(f"{name}: {d.sink}: {note}", file=sys.stderr)
+            if (
+                d.error
+            ):  # reported, never an exit code: the next screening sends them again
+                print(
+                    f"{name}: {d.sink}: {d.error}; {d.pending} line(s) kept for the next screening",
+                    file=sys.stderr,
+                )
+            report.append({"policy": name, **d.as_dict()})
+    _json(report)
+
+
+def _github_adapter(args) -> github_issues.GitHubIssues:
+    token = os.environ.get("GITHUB_TOKEN")
+    if not token:
+        raise Failure(
+            "GITHUB_TOKEN is required: a token with issues: write, never more"
+        )
+    try:
+        config = github_issues.load_config(args.config)
+    except github_issues.AdapterError as exc:
+        raise Failure(str(exc)) from exc
+    api = os.environ.get("GITHUB_API_URL") or github_issues.API
+    return github_issues.GitHubIssues(config, github_issues.http_request(token, api))
+
+
+def _address(text: str) -> tuple[str, int]:
+    host, _, port = text.rpartition(":")
+    try:
+        return host or "0.0.0.0", int(port)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"expected [host]:port, got {text!r}") from exc
+
+
+def cmd_adapt_github(args) -> None:
+    adapter = _github_adapter(args)
+    if args.listen:
+        from uske import receive
+
+        def handle(received: list[dict]) -> list[dict]:
+            try:
+                checked = [github_issues.check(e) for e in received]
+            except github_issues.AdapterError as exc:
+                raise receive.Rejected(str(exc)) from exc
+            return adapter.apply(checked)
+
+        token = os.environ.get("USKE_ADAPTER_TOKEN") or None
+        httpd = receive.server(args.listen, handle, token, github_issues.AdapterError)
+        print(
+            f"listening on {args.listen[0]}:{httpd.server_address[1]}", file=sys.stderr
+        )
+        httpd.serve_forever()  # pragma: no cover - stopped by a signal
+        return  # pragma: no cover
+    # Replay: every line of the journal, no cursor. The issue keeps the time of the last event
+    # it took on each image, so lines it already took change nothing.
+    store = journal.open_store(args.results)
+    changes = []
+    for name in _policy_names(store, args.policy_name):
+        lines = [json.loads(text) for _, _, text in store.raw(name)]
+        try:
+            changes += adapter.apply(lines)
+        except github_issues.AdapterError as exc:
+            raise Failure(f"{name}: {exc}") from exc
+    _json(changes)
+
+
+ADAPT_EPILOG = """\
+environment:
+  GITHUB_TOKEN        a GitHub App installation token or a token with issues: write on the
+                      configured repositories, never more
+  GITHUB_API_URL      the API of a GitHub Enterprise Server; default https://api.github.com
+  USKE_ADAPTER_TOKEN  with --listen: the bearer token notify must send (USKE_NOTIFY_TOKEN)
+
+configuration (YAML):
+  default_repository: acme/policies          # for an owner not listed
+  repositories:                              # Backstage entity ref of an owner -> owner/name
+    group:default/team-a: acme/team-a
+  states: [quarantine]                       # what an issue lists; default quarantine
+  reports_url: https://github.com/acme/policies/blob/uske-journal   # optional
+"""
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="uske", description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="command", required=True)
@@ -1051,6 +1163,46 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--since", type=_day, help="YYYY-MM-DD, a UTC day, inclusive")
     s.add_argument("--format", choices=("json", "text", "md"), default="json")
     s.set_defaults(run=cmd_decisions)
+
+    s = sub.add_parser(
+        "notify",
+        help="send the journal lines each sink has not accepted yet, as CloudEvents",
+        epilog=f"environment:\n  {notify.ENV_SINKS}  the sinks, unless --sink; none, nothing is sent\n"
+        f"  {notify.ENV_TOKEN}  sent as a bearer token to every sink\n"
+        "A sink that fails is reported and exits 0: the next screening sends its lines again.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    s.add_argument(
+        "--results", required=True, help="the directory or S3 prefix of the journals"
+    )
+    s.add_argument(
+        "--policy-name",
+        action="append",
+        help="a policy's metadata.name (repeatable); default all",
+    )
+    s.add_argument("--sink", action="append", help="an http(s) URL (repeatable)")
+    s.set_defaults(run=cmd_notify)
+
+    s = sub.add_parser(
+        "adapt", help="the adapters that carry journal events to other tools"
+    )
+    adapters = s.add_subparsers(dest="adapter", required=True)
+    a = adapters.add_parser(
+        "github",
+        help="one GitHub issue per owner and policy, listing the images in quarantine",
+        epilog=ADAPT_EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    a.add_argument("--config", required=True, help="the adapter's YAML configuration")
+    mode = a.add_mutually_exclusive_group(required=True)
+    mode.add_argument(
+        "--listen", type=_address, help="[host]:port: receive the events notify posts"
+    )
+    mode.add_argument(
+        "--results", help="read the journals instead, every line, no cursor"
+    )
+    a.add_argument("--policy-name", action="append", help="with --results (repeatable)")
+    a.set_defaults(run=cmd_adapt_github)
     return p
 
 

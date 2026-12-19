@@ -56,6 +56,7 @@ which is a log and not the list of what is in force.
 | [0031](../../adr/local/0031-renovate-for-mise.md) | Renovate also updates `mise.toml` and the bench's Helm charts (extends 0029) | accepted | 2026-12-17 | Operability | yes — `renovate.json5` enables the `mise` manager; the first Renovate pass will show it |
 | [0032](../../adr/local/0032-grype-cache-in-screen.md) | The `screen` job keeps its grype database cache (supersedes ADR-0030 for that one cache) | accepted | 2026-12-18 | Operability | yes — `.github/check-pipeline.sh` excuses only that cache |
 | [0033](../../adr/local/0033-journal-lines-are-cloudevents.md) | Journal lines are CloudEvents, the contract with the adapters that carry decisions | accepted | 2026-12-19 | Contestability | yes — `tests/test_events.py`; change `journal-lines-as-cloudevents` |
+| [0034](../../adr/local/0034-notify-sends-journal-events.md) | A notify step sends journal events to adapters, GitHub Issues first | accepted | 2026-12-19 | Contestability | yes — `tests/test_notify.py`, `tests/test_github_issues.py`; change `notify-owners` |
 
 ### The ontrack-engineering track
 

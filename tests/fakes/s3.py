@@ -49,6 +49,8 @@ class FakeS3:
         self.objects[Key] = Body
 
     def get_object(self, Bucket, Key):
+        if Key not in self.objects:
+            raise ClientError({"Error": {"Code": "NoSuchKey"}}, "GetObject")
         return {"Body": io.BytesIO(self.objects[Key])}
 
     def head_object(self, Bucket, Key):

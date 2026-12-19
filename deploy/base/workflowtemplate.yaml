@@ -277,6 +277,14 @@ spec:
             continueOn:  # the failure is this policy's, named below
               failed: true
               error: true
+        # Sends the lines the policy wrote to the sinks of the ConfigMap `uske-notify`, after a
+        # failed policy too: what it recorded is decided. A failed delivery fails nothing; the
+        # next screening sends the same lines again (change `notify-owners`).
+        - - name: notify
+            template: notify
+            continueOn:
+              failed: true
+              error: true
         - - name: failed
             template: fail
             when: "{{steps.policy.status}} != Succeeded"
@@ -900,3 +908,24 @@ spec:
             archive: {none: {}}
             artifactGC: {strategy: Never}  # read by the parent's summary
             s3: {key: "runs/{{workflow.parameters.run}}/done/{{workflow.parameters.name}}"}
+
+    # Without the ConfigMap `uske-notify`, or with an empty USKE_NOTIFY_SINKS, nothing is sent.
+    - name: notify
+      container:
+        image: uske
+        command: [sh, -c]
+        args: ["python -m uske notify --results {{workflow.parameters.results}} --policy-name {{workflow.parameters.name}}"]
+        workingDir: /app
+        env:
+          - name: AWS_ACCESS_KEY_ID
+            valueFrom: {secretKeyRef: {name: uske-journal, key: accesskey}}
+          - name: AWS_SECRET_ACCESS_KEY
+            valueFrom: {secretKeyRef: {name: uske-journal, key: secretkey}}
+          - name: AWS_ENDPOINT_URL
+            valueFrom: {configMapKeyRef: {name: uske-journal, key: AWS_ENDPOINT_URL}}
+          - name: AWS_DEFAULT_REGION
+            valueFrom: {configMapKeyRef: {name: uske-journal, key: AWS_DEFAULT_REGION}}
+          - name: USKE_NOTIFY_SINKS  # space-separated URLs
+            valueFrom: {configMapKeyRef: {name: uske-notify, key: USKE_NOTIFY_SINKS, optional: true}}
+          - name: USKE_NOTIFY_TOKEN  # sent as a bearer token to every sink
+            valueFrom: {secretKeyRef: {name: uske-notify, key: token, optional: true}}

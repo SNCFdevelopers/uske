@@ -1,0 +1,48 @@
+## Context
+
+The journal is one append-only series of CloudEvents per policy (ADR 0033). The child Workflow
+writes one policy's journal under a mutex. Off the cluster, `extra-screen.yml` writes it to a
+branch of the calling repository, and no server runs there.
+
+## Goals / Non-Goals
+
+**Goals:** a quarantine reaches its owners' repository within one screening; a resent event
+changes nothing; a failed sink loses nothing.
+
+**Non-Goals:** GitLab and ServiceNow adapters; a broker; reading owners from Backstage.
+
+## Decisions
+
+- **Lines are sent unchanged, one per request**, in structured mode. Batched mode is accepted
+  by the receiver but not sent: every sink understands structured.
+- **The cursor is the id of the last accepted event**, per policy and sink, stored as
+  `cursors/<policy>/<sha256(url)[:16]>.json`. The URL is hashed: it may carry a secret. A
+  cursor missing from the journal resends everything, which ids make harmless.
+- **The cursor moves to the last success**: a sink failing on the third line gets the third
+  line again next time, not the first two.
+- **The adapter stores its state in the issue**, in two hidden comments. One holds the issue
+  key (source, owner). The other holds, per digest, the time of its last event and what the
+  issue lists. An event older than the stored time is ignored. Rejected: a database next to
+  the adapter.
+- **Which states an issue lists is configuration**, `quarantine` by default. `inconclusive`
+  repeated over screenings can be added there by an operator.
+- **Issues are found by label (`uske`) and marker**, not by the search API, whose index lags.
+- **The receiver serializes requests**: two events on one issue never race.
+- **Off the cluster, the adapter replays the journal** instead of a cursor. The issue's state
+  makes the replay idempotent. The job then needs no write access to the journal branch.
+
+## Risks / Trade-offs
+
+- [A large fleet under one owner] → the table shows 200 rows, and the state keeps all. An
+  issue body caps at 65,536 characters: thousands of digests need a split, left for later.
+- [`GITHUB_TOKEN` reaches only the calling repository] → `extra-notify.yml` takes an
+  `issues-token` secret for a map to other repositories.
+
+## Migration Plan
+
+None: nothing is deployed.
+
+## Open Questions
+
+- The adapter as a Deployment: the guide shows one; `deploy/base` gets it once a cluster
+  needs it.
