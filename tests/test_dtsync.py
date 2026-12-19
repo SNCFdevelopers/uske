@@ -144,6 +144,14 @@ class Plan(unittest.TestCase):
     def plan(self, fleet, known):
         return dtsync.plan(dtsync.placed(audit(*fleet)), self.policies, known)
 
+    def test_an_import_without_owners_inherits_the_default_ones(self):
+        inherited = policy()
+        inherited.document["spec"] = {
+            "defaults": {"owners": ["group:default/platform"]},
+            "imports": [{"name": "a"}],
+        }
+        self.assertIn("owner:group:default/platform", dtsync.tags("pilot", inherited))
+
     def test_new_image_is_sent_with_its_identity_and_owners(self):
         result = self.plan([outcome("shared-test/app:2.0")], [])
         self.assertEqual(

@@ -80,6 +80,17 @@ pipeline:
 - Before adding a cache, read the job's permissions and secrets. Never cache in a job that publishes, deploys, signs, reads a secret or holds a write permission; the one exception is the grype database of the `screen` job in `extra-screen.yml`.
 - Give every job a timeout within `pipeline.timeout`. Let a new push cancel the superseded run of a change, never a run on the default branch or a release.
 
+### Journal lines are CloudEvents (local/0033-journal-lines-are-cloudevents)
+
+```yaml
+journal:
+  format: cloudevents
+  type_prefix: io.github.sncfdevelopers.uske
+```
+
+- Write a journal line only through `uske.events.Envelope`; never append a flat line to a journal, and never write `ts` or `digest` inside `data`.
+- Never rename a journal event type, nor edit a released `journal-data-v<N>.schema.json`: a breaking change to `data` gets a new schema file and a new `dataschema`.
+
 ### Commit scopes without socle (local/SDR-0027-commit-scopes-without-socle)
 
 ```yaml

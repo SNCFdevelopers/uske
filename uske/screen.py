@@ -142,6 +142,7 @@ class _Screening:
         after_record: str | None,
         judge_only: bool,
         since: str,
+        instance: str,
     ) -> None:
         self.policy = policy
         self.work = work
@@ -149,6 +150,7 @@ class _Screening:
         self.results = results_dir
         self.store = journal.open_store(results_dir)
         self.since = since
+        self.instance = instance  # the journal lines' CloudEvents source (ADR-0033)
         self.playbooks = playbooks_dir
         self.transit = transit
         self.epoch = epoch
@@ -396,6 +398,7 @@ class _Screening:
                 promoted,
                 self.run,
                 self.since,
+                instance=self.instance,
             )
         except Refused as exc:
             # the others are written: the hook sees them, then the policy stops
@@ -452,6 +455,7 @@ def screen_policy(
     after_record: str | None,
     judge_only: bool,
     since: str = "",
+    instance: str = "",
 ) -> dict:
     """Screen one policy; never raises for the policy's own failure.
 
@@ -472,4 +476,5 @@ def screen_policy(
         after_record,
         judge_only,
         since,
+        instance,
     ).screen()

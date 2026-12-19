@@ -145,6 +145,9 @@ spec:
             valueFrom: {configMapKeyRef: {name: uske-journal, key: AWS_ENDPOINT_URL}}
           - name: AWS_DEFAULT_REGION
             valueFrom: {configMapKeyRef: {name: uske-journal, key: AWS_DEFAULT_REGION}}
+          # the URI naming this installation: the CloudEvents source of every journal line
+          - name: USKE_INSTANCE
+            valueFrom: {configMapKeyRef: {name: uske-journal, key: USKE_INSTANCE}}
         volumeMounts:
           - {name: work, mountPath: /work}
 
@@ -653,6 +656,9 @@ spec:
             valueFrom: {configMapKeyRef: {name: uske-journal, key: AWS_ENDPOINT_URL}}
           - name: AWS_DEFAULT_REGION
             valueFrom: {configMapKeyRef: {name: uske-journal, key: AWS_DEFAULT_REGION}}
+          # the URI naming this installation: the CloudEvents source of every journal line
+          - name: USKE_INSTANCE
+            valueFrom: {configMapKeyRef: {name: uske-journal, key: USKE_INSTANCE}}
       outputs:
         artifacts:
           - *work-out

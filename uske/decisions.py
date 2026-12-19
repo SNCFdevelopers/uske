@@ -10,8 +10,8 @@ import json
 from datetime import date, datetime
 from pathlib import Path
 
-from uske import journal
-from uske.outcomes import Outcome, current_state
+from uske import events, journal
+from uske.outcomes import Outcome
 
 TS = "%Y-%m-%dT%H:%M:%SZ"
 REQUIRED = ("ts", "digest", "state")
@@ -44,8 +44,9 @@ def _no_constant(name: str):
     raise ValueError(f"{name} is not valid JSON")
 
 
-def _parse(name: str, number: int, text: str) -> dict:
-    """One journal line, strictly; `name:number` is where an error points."""
+def _parse(name: str, number: int, text: str, event: bool = False) -> dict:
+    """One line, strictly; `name:number` is where an error points. `event`: a journal line,
+    a CloudEvent read as its flat line; otherwise a line written by hand, flat."""
     where = f"{name}:{number}"
     try:
         line = json.loads(text, parse_constant=_no_constant)
@@ -55,6 +56,11 @@ def _parse(name: str, number: int, text: str) -> dict:
         raise JournalError(f"{where}: {exc}") from exc
     if not isinstance(line, dict):
         raise JournalError(f"{where}: not a JSON object")
+    if event:
+        try:
+            line = events.unwrap(line)
+        except events.EventError as exc:
+            raise JournalError(f"{where}: {exc}") from exc
     missing = [k for k in REQUIRED if k not in line]
     if missing:
         raise JournalError(f"{where}: missing {', '.join(missing)}")
@@ -69,7 +75,7 @@ def _parse(name: str, number: int, text: str) -> dict:
         raise JournalError(f"{where}: ts must be {TS}, got {line['ts']!r}") from exc
     if "policy" in line:
         raise JournalError(f"{where}: the key 'policy' is reserved")
-    return current_state(line)
+    return line
 
 
 def read_journal(path: Path) -> list[dict]:
@@ -110,7 +116,9 @@ def load(
             raw = store.raw(name)
         except (OSError, UnicodeDecodeError) as exc:
             raise JournalError(f"{where}: {exc}") from exc
-        found = [_parse(f"{where}/{n}" if s3 else where, i, t) for n, i, t in raw]
+        found = [
+            _parse(f"{where}/{n}" if s3 else where, i, t, event=True) for n, i, t in raw
+        ]
         read.append(f"{where}: {len(found)} lines")
         lines.extend({"policy": name, **line} for line in found)
     return annotate(lines), read

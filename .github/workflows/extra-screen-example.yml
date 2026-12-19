@@ -39,7 +39,8 @@ jobs:
       registries: '{"ghcr": {"host": "ghcr.io"}, "transit": {"host": "ghcr.io/sncfdevelopers/uske-transit"}}'
       transit: transit
       playbooks: examples/github/playbooks
-      journal-branch: uske-journal-example
+      # a new branch for CloudEvents lines (ADR 0033): uske-journal-example holds flat ones
+      journal-branch: uske-journal-example-events
       package-mirrors: '{"public": {"apt": "http://deb.debian.org", "apk": "https://dl-cdn.alpinelinux.org"}}'
       uske-ref: ${{ github.event.pull_request.head.sha || github.sha }}
     secrets:

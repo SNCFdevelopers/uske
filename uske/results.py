@@ -1,4 +1,7 @@
-"""One append-only results file per policy; its refusal lines are journal lines (D-22)."""
+"""One append-only results file per policy; its refusal lines are journal lines (D-22).
+
+On disk each line is a CloudEvent (ADR-0033); here, as everywhere in uske, lines are flat.
+"""
 
 from __future__ import annotations
 
@@ -6,7 +9,8 @@ import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from uske.outcomes import Outcome, current_state
+from uske import events
+from uske.outcomes import Outcome
 
 
 @dataclass(frozen=True)
@@ -48,7 +52,7 @@ def read(path: Path) -> list[dict]:
     # Split on "\n" only: splitlines() also breaks on U+2028, U+2029, \x0b, \x0c and
     # \x1c, which JSON allows raw inside a string (a hand-written arbitration line).
     lines = (line.removesuffix("\r") for line in path.read_text("utf-8").split("\n"))
-    return [current_state(json.loads(line)) for line in lines if line.strip()]
+    return [events.unwrap(json.loads(line)) for line in lines if line.strip()]
 
 
 def last_states(lines: list[dict]) -> dict[str, str]:
@@ -143,13 +147,25 @@ def overridden(
     return kept, refused
 
 
-def append(path: Path, new_lines: list[dict], rule=keep) -> tuple[int, list[str]]:
-    """Append in a single write; returns (written, stale), see `keep` (the default `rule`)."""
+def encode(lines: list[dict], envelope: events.Envelope | None) -> str:
+    """The lines as the journal holds them: one CloudEvent per line."""
+    wrapped = [envelope.wrap(line) for line in lines] if envelope else lines
+    return "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in wrapped)
+
+
+def append(
+    path: Path,
+    new_lines: list[dict],
+    rule=keep,
+    *,
+    envelope: events.Envelope | None,
+) -> tuple[int, list[str]]:
+    """Append in a single write; returns (written, stale), see `keep` (the default `rule`).
+
+    `envelope` wraps each kept line; without one, the lines are already events (a migration)."""
     kept, stale = rule(read(path), new_lines)
     if kept:
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a") as out:
-            out.write(
-                "".join(json.dumps(line, ensure_ascii=False) + "\n" for line in kept)
-            )
+            out.write(encode(kept, envelope))
     return len(kept), stale

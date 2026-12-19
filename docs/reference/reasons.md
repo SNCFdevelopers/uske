@@ -8,10 +8,6 @@ outcomes `uske` writes (`direct-placement`, `remediation-required`, `quarantine`
 not take (`placed-by-exception`, `abandoned`). A reopening is also written by hand,
 under `inconclusive` (reason `uske/reopened`).
 
-A line written under `transformation-required`, the former name of
-`remediation-required`, is read as `remediation-required` and never rewritten: a
-reader of the journal outside `uske` must accept both values.
-
 Under `inconclusive`, nothing is placed, as for a refusal, but nothing is decided
 either: the image is not refused, and the next screening judges it again.
 

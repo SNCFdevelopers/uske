@@ -19,6 +19,7 @@ from unittest import mock
 
 import yaml
 
+from tests.envelope import dumps, envelope
 from tests.fakes.s3 import FakeS3
 from uske import cli, journal, outcomes, results
 
@@ -485,25 +486,13 @@ class Record(Workdir):
             self.write("in.json", lines),
         )
 
-    def test_a_legacy_line_without_ts_is_the_oldest(self):
-        self.results.mkdir(exist_ok=True)
-        journal = self.results / "fixture-standard.jsonl"
-        journal.write_text(json.dumps({"digest": D1, "state": "inconclusive"}) + "\n")
-        line = {
-            "ts": now(),
-            "ref": "r:1",
-            "digest": D1,
-            "state": "quarantine",
-            "ruleset": "x",
-        }
-        self.assertEqual(self.record_lines([line]), (0, {"written": 1}))
-
     def test_a_new_line_with_an_unreadable_ts_is_refused(self):
         self.results.mkdir(exist_ok=True)
         journal = self.results / "fixture-standard.jsonl"
         journal.write_text(
-            json.dumps(
-                {"ts": "2026-01-01T00:00:00Z", "digest": D1, "state": "inconclusive"}
+            dumps(
+                {"ts": "2026-01-01T00:00:00Z", "digest": D1, "state": "inconclusive"},
+                "fixture-standard",
             )
             + "\n"
         )
@@ -540,7 +529,7 @@ class Record(Workdir):
             {"ts": "2026-05-01T00:00:00Z", "digest": D1, "state": "quarantine"},
             {"ts": "2026-01-01T00:00:00Z", "digest": D1, "state": "abandoned"},
         ]  # added by hand, backdated
-        journal.write_text("".join(json.dumps(r) + "\n" for r in rows))
+        journal.write_text("".join(dumps(r, "fixture-standard") + "\n" for r in rows))
         replay = {**rows[0], "ref": "r:1", "ruleset": "x"}
         self.assertEqual(self.record_lines([replay]), (0, {"written": 0, "stale": 1}))
         self.assertEqual(len(journal.read_text().splitlines()), 3)
@@ -612,11 +601,7 @@ class Screening(Workdir):
 
     def results_of(self, name: str) -> list[dict]:
         path = self.results / f"{name}.jsonl"
-        return (
-            [json.loads(l) for l in path.read_text().splitlines()]
-            if path.exists()
-            else []
-        )
+        return results.read(path) if path.exists() else []
 
     def test_two_policies_each_get_their_playbook(self):
         self.screening(
@@ -745,10 +730,14 @@ class Read(unittest.TestCase):
     def test_a_raw_line_separator_inside_a_value_stays_in_its_line(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "p.jsonl"
-            path.write_text(
-                f'{{"digest": "{D1}", "reason": "a\u2028b"}}\r\n\n', "utf-8"
-            )
-            self.assertEqual(results.read(path), [{"digest": D1, "reason": "a\u2028b"}])
+            line = {
+                "ts": "2026-10-01T00:00:00Z",
+                "digest": D1,
+                "state": "quarantine",
+                "reason": "a\u2028b",
+            }
+            path.write_text(dumps(line) + "\r\n\n", "utf-8")
+            self.assertEqual(results.read(path), [line])
 
 
 class Rebuild(Workdir):
@@ -796,7 +785,7 @@ class Rebuild(Workdir):
 
     def journal(self) -> list[dict]:
         path = self.results / f"{self.NAME}.jsonl"
-        return [json.loads(l) for l in path.read_text().splitlines()]
+        return results.read(path)
 
     def pending_held(self, value: dict | None) -> list[dict]:
         path = (
@@ -1679,7 +1668,7 @@ class ObjectStore(Workdir):
         key = (
             "results/fixture-redistribution/20261114T051000000000Z-none-00000000.jsonl"
         )
-        self.fake.objects[key] = (json.dumps(hand) + "\n").encode()
+        self.fake.objects[key] = (dumps(hand, "fixture-redistribution") + "\n").encode()
         sound = {**hand, "ts": "2026-11-14T05:20:00Z", "state": "sound", "run": "R"}
         lines = [sound, {**sound, "digest": D2}]
         code, err = run_err(
@@ -1752,7 +1741,9 @@ class Import(Workdir):
             **closure, "state": "quarantine", "ts": "2026-09-22T09:10:00Z", "run": "S",
         }  # fmt: skip
         screening.pop("arbitration")
-        journal.open_store(self.results).append(self.NAME, [screening])
+        journal.open_store(self.results).append(
+            self.NAME, [screening], envelope=envelope(self.NAME)
+        )
         code, out = self.do_import()
         self.assertEqual(code, 0)
         self.assertEqual(out, [{"policy": self.NAME, "imported": 5}])
@@ -1775,10 +1766,14 @@ class Import(Workdir):
         origin = [json.loads(t) for t in JOURNAL.read_text().splitlines()]
         first = origin[0]  # quarantine 09-14
         earlier = {**first, "ts": "2026-09-01T00:00:00Z"}
-        journal.open_store(self.results).append(self.NAME, [earlier])
+        journal.open_store(self.results).append(
+            self.NAME, [earlier], envelope=envelope(self.NAME)
+        )
         self.assertEqual(self.do_import()[1][0]["imported"], 5)
         placed = {**first, "state": "direct-placement", "ts": "2026-11-01T00:00:00Z"}
-        journal.open_store(self.results).append(self.NAME, [placed])
+        journal.open_store(self.results).append(
+            self.NAME, [placed], envelope=envelope(self.NAME)
+        )
         self.assertEqual(self.do_import()[1][0]["imported"], 0)
         lines = journal.open_store(self.results).read(self.NAME)
         mine = [x for x in lines if x["digest"] == first["digest"]]
@@ -1795,7 +1790,9 @@ class Import(Workdir):
         later = {**origin[0], "state": "placed", "ts": "2026-10-01T00:00:00Z"}
         later.pop("report")
         migrated = sorted([*origin, later], key=lambda x: x["ts"])
-        journal.open_store(self.results).append(self.NAME, migrated)
+        journal.open_store(self.results).append(
+            self.NAME, migrated, envelope=envelope(self.NAME)
+        )
         self.assertEqual(self.do_import()[1], [{"policy": self.NAME, "imported": 0}])
         lines = journal.open_store(self.results).read(self.NAME)
         self.assertEqual(len(lines), 6)
@@ -1870,13 +1867,13 @@ class FromResults(Workdir):
         (self.volume / "reports" / "p" / "sha256-a" / "r.json").write_text("{}")
         self.lines = [
             {"digest": "sha256:a", "state": "quarantine", "ts": "2026-09-01T00:00:00Z",
-             "run": "old-1", "report": "/results/reports/p/sha256-a/r.html"},
+             "run": "old-1", "report": "reports/p/sha256-a/r.html"},
             {"digest": "sha256:a", "state": "direct-placement", "ts": "2026-09-02T00:00:00Z",
              "run": "old-2", "report": "reports/p/sha256-a/r.json", "extra": "é"},
             {"digest": "sha256:b", "state": "quarantine", "ts": "2026-09-03T00:00:00Z"},
         ]  # fmt: skip
         (self.volume / "p.jsonl").write_text(
-            "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in self.lines)
+            "".join(dumps(x) + "\n" for x in self.lines)
         )
         (self.volume / "q.jsonl").write_text("")
         (self.volume / "reports" / "link").symlink_to(self.volume / "p.jsonl")
@@ -1898,9 +1895,7 @@ class FromResults(Workdir):
         segments = [k for k in self.fake.objects if k.endswith(".jsonl")]
         self.assertEqual(len(segments), 1)
         got = journal.open_store(self.URL).read("p")
-        want = [dict(x) for x in self.lines]
-        want[0]["report"] = "reports/p/sha256-a/r.html"
-        self.assertEqual(got, want)
+        self.assertEqual(got, self.lines)
         self.assertEqual(
             self.fake.objects["results/reports/p/sha256-a/r.html"], b"<html>"
         )
@@ -1929,8 +1924,7 @@ class FromResults(Workdir):
         self.assertEqual(self.migrate(self.URL, back)[1][0]["imported"], 0)
 
     def test_a_line_missing_from_the_destination_is_added_alone(self):
-        there = {**self.lines[0], "report": "reports/p/sha256-a/r.html"}
-        journal.open_store(self.URL).append("p", [there])
+        journal.open_store(self.URL).append("p", self.lines[:1], envelope=envelope())
         self.assertEqual(self.migrate(str(self.volume), self.URL)[1][0]["imported"], 2)
         self.assertEqual(len(journal.open_store(self.URL).read("p")), 3)
 
