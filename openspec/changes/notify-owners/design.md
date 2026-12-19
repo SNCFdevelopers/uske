@@ -35,6 +35,10 @@ changes nothing; a failed sink loses nothing.
 
 - [A large fleet under one owner] → the table shows 200 rows, and the state keeps all. An
   issue body caps at 65,536 characters: thousands of digests need a split, left for later.
+- [GitHub's issue list lags a write by seconds] → the adapter remembers the issues it wrote
+  while it runs. Two replays a few seconds apart could still open a second issue;
+  `extra-notify.yml` runs one at a time per repository. Of two issues on one key, the open one
+  wins.
 - [`GITHUB_TOKEN` reaches only the calling repository] → `extra-notify.yml` takes an
   `issues-token` secret for a map to other repositories.
 

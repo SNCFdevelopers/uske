@@ -256,6 +256,9 @@ class GitHubIssues:
 
     def __init__(self, config: Config, request: Request):
         self.config, self.request = config, request
+        # The issues this adapter wrote, as it wrote them. GitHub's issue list lags a write by
+        # seconds: without this, a second request right after the first opens a second issue.
+        self.known: dict[str, dict[tuple[str, str], dict]] = {}
 
     def _issues(self, repo: str) -> dict[tuple[str, str], dict]:
         """The repository's uske issues, open or closed, by (source, owner)."""
@@ -275,8 +278,12 @@ class GitHubIssues:
                     else Tracked.parse(issue.get("body"))
                 )
                 key = tracked and (tracked.source, tracked.owner)
-                # the most recent issue wins, should a person have opened a second one by hand
-                if key and (key not in found or issue["number"] > found[key]["number"]):
+                # should two issues carry one key, an open one wins, then the most recent
+                rank = (issue.get("state") == "open", issue["number"])
+                if key and (
+                    key not in found
+                    or rank > (found[key].get("state") == "open", found[key]["number"])
+                ):
                     found[key] = issue
             if not batch or len(batch) < 100:
                 return found
@@ -293,7 +300,7 @@ class GitHubIssues:
         out = []
         for (repo, source, owner), todo in groups.items():
             if repo not in cache:
-                cache[repo] = self._issues(repo)
+                cache[repo] = {**self._issues(repo), **self.known.get(repo, {})}
             issue = cache[repo].get((source, owner))
             tracked = Tracked.parse(issue["body"]) if issue else Tracked(source, owner)
             changed = False
@@ -302,6 +309,7 @@ class GitHubIssues:
             done = self._sync(repo, issue, tracked, changed)
             if done:
                 cache[repo][(source, owner)] = done["issue"]
+                self.known.setdefault(repo, {})[(source, owner)] = done["issue"]
                 out.append(done["report"])
         return out
 

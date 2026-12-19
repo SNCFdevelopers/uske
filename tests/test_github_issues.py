@@ -44,6 +44,7 @@ class FakeGitHub:
     """The four calls the adapter makes, on issues kept in memory."""
 
     def __init__(self):
+        self.lag = False  # the list misses what was written: GitHub's list lags a write
         self.issues: dict[str, list[dict]] = {}
         self.calls: list[tuple[str, str]] = []
         self.fail = False
@@ -57,7 +58,7 @@ class FakeGitHub:
         if method == "GET":
             page = int(re.search(r"[?&]page=(\d+)", path).group(1))
             label = re.search(r"labels=([^&]+)", path).group(1)
-            mine = [i for i in issues if label in i["labels"]]
+            mine = [i for i in issues if label in i["labels"] and not self.lag]
             return mine[(page - 1) * 100 : page * 100]
         if method == "POST":
             made = {"number": len(issues) + 1, "state": "open", **payload}
@@ -144,6 +145,25 @@ class AdapterTest(unittest.TestCase):
         self.assertEqual(self.adapter.apply([first, later]), [])
         self.assertEqual([m for m, _ in self.gh.calls], ["GET"])
         self.assertIn("1 image in", self.gh.only("acme/team-a")["title"])
+
+    def test_of_two_issues_on_one_key_the_open_one_is_kept(self):
+        self.adapter.apply([event("sha256:a", "2026-12-19T10:00:00Z")])
+        [first] = self.gh.issues["acme/team-a"]
+        self.gh.issues["acme/team-a"].append({**first, "number": 2, "state": "closed"})
+        adapter = GitHubIssues(CONFIG, self.gh)
+        changes = adapter.apply(
+            [event("sha256:a", "2026-12-19T11:00:00Z", "abandoned")]
+        )
+        self.assertEqual(
+            changes, [{"repository": "acme/team-a", "issue": 1, "action": "closed"}]
+        )
+
+    def test_a_lagging_list_never_opens_a_second_issue(self):
+        self.gh.lag = True
+        self.adapter.apply([event("sha256:a", "2026-12-19T10:00:00Z")])
+        changes = self.adapter.apply([event("sha256:b", "2026-12-19T10:01:00Z")])
+        self.assertEqual(changes[0]["action"], "updated")
+        self.assertIn("2 images", self.gh.only("acme/team-a")["title"])
 
     def test_no_issue_for_images_never_in_quarantine(self):
         self.assertEqual(
