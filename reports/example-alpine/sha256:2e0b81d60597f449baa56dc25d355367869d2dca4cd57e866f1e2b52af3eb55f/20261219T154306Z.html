@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>docker.io/library/alpine:sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f — regis report</title>
+  <style>
+    :root {
+      --bg:#fff; --fg:#18181b; --muted:#71717a; --line:#e4e4e7; --panel:#fafafa;
+      --crit:#991b1b; --crit-bg:#fef2f2; --high:#c2410c; --high-bg:#fff7ed;
+      --med:#a16207; --low:#166534; --low-bg:#f0fdf4; --accent:#18181b;
+    }
+    *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:system-ui,-apple-system,sans-serif; font-size:14px; line-height:1.5; color:var(--fg); background:var(--bg); }
+    .mono { font-family:ui-monospace,"SF Mono",Menlo,monospace; }
+    .muted { color:var(--muted); }
+    a { color:inherit; }
+    .layout { display:grid; grid-template-columns:200px 1fr; max-width:1200px; margin:0 auto; min-height:100vh; }
+    .sidebar { position:sticky; top:0; align-self:start; max-height:100vh; overflow:auto; background:var(--panel); border-right:1px solid var(--line); padding:1.25rem 1rem; }
+    .brand { font-weight:800; letter-spacing:.05em; margin-bottom:1rem; }
+    .toc a { display:flex; justify-content:space-between; gap:.5rem; text-decoration:none; color:var(--muted); padding:.2rem 0; font-size:13px; }
+    .toc a:hover { color:var(--fg); }
+    .st-fail { color:var(--crit); font-weight:700; }
+    .st-pass { color:var(--low); }
+    main { padding:1.5rem 2rem; min-width:0; }
+    header.rep { border-bottom:1px solid var(--line); padding-bottom:1rem; margin-bottom:1.25rem; }
+    header.rep h1 { font-size:1.3rem; word-break:break-all; }
+    header.rep .meta { display:grid; grid-template-columns:max-content 1fr; gap:.1rem .75rem; font-size:13px; margin-top:.5rem; }
+    header.rep .meta dt { font-weight:600; color:var(--muted); }
+    header.rep .meta dd { color:var(--fg); word-break:break-all; }
+    .verdict { margin:1rem 0 1.25rem; }
+    .hero { display:flex; align-items:center; gap:1rem; }
+    .ring { width:64px; height:64px; border-radius:50%; border:5px solid var(--accent); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:1.3rem; flex:0 0 auto; }
+    .verdict-headline { font-size:1.2rem; margin:0; }
+    .counts { color:var(--muted); font-size:13px; margin-top:.15rem; }
+    .verdict-badges { margin-top:.5rem; }
+    .pill, .badge { display:inline-block; padding:.12rem .5rem; border-radius:999px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.02em; }
+    .badge { border-radius:3px; }
+    .badge-critical { background:var(--crit-bg); color:var(--crit); }
+    .badge-high { background:var(--high-bg); color:var(--high); }
+    .badge-medium { background:#fefce8; color:var(--med); }
+    .badge-low { background:var(--low-bg); color:var(--low); }
+    .badge-pass, .badge-passed { background:var(--low-bg); color:var(--low); }
+    .badge-fail, .badge-failed { background:var(--crit-bg); color:var(--crit); }
+    .badge-warn, .badge-warning, .badge-incomplete { background:var(--high-bg); color:var(--high); }
+    .badge-none { background:var(--panel); color:var(--muted); }
+    .triage { border:1px solid var(--line); border-left:3px solid var(--high); border-radius:6px; background:var(--panel); padding:.75rem 1rem; margin:1rem 0; }
+    .triage.clear { border-left-color:var(--low); }
+    .triage h2 { font-size:.95rem; margin-bottom:.4rem; }
+    .triage table { width:100%; border-collapse:collapse; font-size:13px; margin:0; }
+    .triage td { padding:.25rem .4rem; border:none; border-top:1px solid var(--line); vertical-align:top; background:transparent; }
+    .triage-source { font-size:12px; margin:0 0 .4rem; }
+    .triage th { padding:.25rem .4rem; border:none; border-bottom:1px solid var(--line); text-align:left; font-size:11px; text-transform:uppercase; color:var(--muted); background:transparent; }
+    .sev { display:grid; grid-template-columns:repeat(4,1fr); gap:.5rem; margin:1rem 0; }
+    .sev .cell { border:1px solid var(--line); border-radius:6px; text-align:center; padding:.5rem; }
+    .sev .n { display:block; font-size:1.4rem; font-weight:800; line-height:1; }
+    .sev .l { font-size:11px; text-transform:uppercase; color:var(--muted); }
+    .sev .critical .n { color:var(--crit); } .sev .high .n { color:var(--high); }
+    .sev .medium .n { color:var(--med); } .sev .low .n { color:var(--low); }
+    h2.section-title { font-size:1rem; margin:1.5rem 0 .5rem; }
+    details.an { border:1px solid var(--line); border-radius:6px; margin:.75rem 0; }
+    details.an > summary { cursor:pointer; padding:.5rem .75rem; font-weight:700; list-style:none; display:flex; justify-content:space-between; align-items:center; }
+    details.an > summary::-webkit-details-marker { display:none; }
+    details.an > summary::before { content:"▸"; margin-right:.5rem; color:var(--muted); }
+    details.an[open] > summary::before { content:"▾"; }
+    details.an .an-body { padding:.25rem .75rem .75rem; }
+    details.an:target { border-color:var(--accent); }
+    table { border-collapse:collapse; width:100%; margin:.5rem 0; font-size:13px; }
+    th { background:var(--panel); text-align:left; padding:.4rem .75rem; border:1px solid var(--line); font-weight:600; color:#52525b; }
+    td { padding:.35rem .75rem; border:1px solid var(--line); vertical-align:top; }
+    ul { padding-left:1.2rem; } li { margin:.1rem 0; }
+    dl.scalars { display:grid; grid-template-columns:max-content 1fr; gap:.15rem .75rem; font-size:13px; }
+    dl.scalars dt { font-weight:600; color:var(--muted); }
+    em { color:var(--muted); font-style:normal; }
+    footer { margin-top:2rem; padding-top:1rem; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
+    @media (max-width:720px) {
+      .layout { grid-template-columns:1fr; }
+      .sidebar { position:sticky; top:0; max-height:none; height:auto; border-right:none; border-bottom:1px solid var(--line); padding:.6rem .75rem; z-index:5; }
+      .brand { display:inline-block; margin:0 .5rem 0 0; }
+      .toc { display:flex; gap:.4rem; overflow-x:auto; white-space:nowrap; }
+      .toc a { flex:0 0 auto; border:1px solid var(--line); border-radius:999px; padding:.2rem .6rem; }
+      .sev { grid-template-columns:repeat(2,1fr); }
+      main { padding:1rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">regis</div>
+    <nav class="toc">
+      <a href="#verdict"><span>Verdict</span></a>
+      <a href="#triage"><span>Triage</span></a>
+      
+      <a href="#endoflife"><span>endoflife</span><span class="st-pass">✓</span></a>
+      
+      <a href="#dockle"><span>dockle</span><span class="st-pass">✓</span></a>
+      
+      <a href="#hadolint"><span>hadolint</span><span class="st-pass">✓</span></a>
+      
+      <a href="#popularity"><span>popularity</span><span class="st-pass">✓</span></a>
+      
+      <a href="#cve"><span>cve</span><span class="st-fail">✗</span></a>
+      
+      <a href="#sbom"><span>sbom</span><span class="st-pass">✓</span></a>
+      
+      <a href="#freshness"><span>freshness</span><span class="st-pass">✓</span></a>
+      
+      <a href="#scorecarddev"><span>scorecarddev</span><span class="st-pass">✓</span></a>
+      
+      <a href="#oci"><span>oci</span><span class="st-fail">✗</span></a>
+      
+      <a href="#provenance"><span>provenance</span><span class="st-pass">✓</span></a>
+      
+      <a href="#size"><span>size</span><span class="st-pass">✓</span></a>
+      
+      <a href="#versioning"><span>versioning</span><span class="st-pass">✓</span></a>
+      
+      <a href="#secrets"><span>secrets</span><span class="st-pass">✓</span></a>
+      
+      <a href="#metadata"><span>metadata</span><span class="st-pass">✓</span></a>
+      
+    </nav>
+  </aside>
+
+  <main>
+    <header class="rep" id="top">
+      <h1>docker.io/library/alpine:sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f</h1>
+      <dl class="meta">
+        <dt>Registry</dt><dd>docker.io</dd>
+        <dt>Repository</dt><dd>library/alpine</dd>
+        <dt>Tag</dt><dd class="mono">sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f</dd>
+        
+        <dt>Digest</dt><dd class="mono">sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f</dd>
+        
+        
+        <dt>Analysis date</dt><dd>2026-12-19T15:45:17.036765+00:00</dd>
+        
+      </dl>
+    </header>
+
+    
+    <section id="verdict" class="verdict">
+      <div class="hero">
+        <div class="ring" aria-label="Score 64 out of 100">64</div>
+        <div>
+          <h2 class="verdict-headline">🏷️ Remediation required, then placement · 64/100</h2>
+          <p class="counts">7/11 rules · 4 failed · worst: 🟥 critical</p>
+        </div>
+      </div>
+      
+    </section>
+    
+
+    
+    
+    <section id="triage" class="triage ">
+      <h2>⚠ Attention required</h2>
+      
+      
+      <p class="triage-source">
+        Playbook <strong>Evaluation of a version</strong> <span class="muted">1.0.0</span>
+        · ruleset <span class="mono">sha256:576e59735b272a7a07d01152aa4fd19a2591187bceff9034f1534951dbbebcce</span>
+      </p>
+      <table>
+        <thead><tr><th></th><th>Rule</th><th>Severity</th><th>Observed</th><th>Threshold</th><th>Detail</th></tr></thead>
+        <tbody>
+          
+          <tr class="rule-failed">
+            <td>✗</td>
+            <td><span class="mono">cve-critical-os-fixable</span><br><span class="muted">Max allowed vulnerabilities of a severity in some package types (grype artifact types: deb, apk, rpm, go-module, binary, java-archive, python, npm, …), optionally only those with or without a fix.</span></td>
+            <td>critical</td>
+            <td><span class="mono">results.cve.targets</span> = <strong>&lt;list of 1&gt;</strong></td>
+            <td><span class="mono">exclude_package_types</span> = <strong>False</strong><br><span class="mono">fix</span> = <strong>available</strong><br><span class="mono">fix_states</span> = <strong></strong><br><span class="mono">known_exploited</span> = <strong>any</strong><br><span class="mono">level</span> = <strong>critical</strong><br><span class="mono">max_count</span> = <strong>0</strong><br><span class="mono">min_epss</span> = <strong>0</strong><br><span class="mono">package_types</span> = <strong>deb, apk</strong></td>
+            <td>Image has more than 0 critical vulnerabilities in package types [&#39;deb&#39;, &#39;apk&#39;] (excluded: False, fix: available).</td>
+          </tr>
+          
+          <tr class="rule-failed">
+            <td>✗</td>
+            <td><span class="mono">no-root</span><br><span class="muted">Image must not run as root. An empty user is root; a user name is not resolved to its uid.</span></td>
+            <td>critical</td>
+            <td><span class="muted">—</span></td>
+            <td><span class="muted">—</span></td>
+            <td>Image runs as root or as &#39;root&#39; (user &#39;&#39;; no user means root).</td>
+          </tr>
+          
+          <tr class="rule-failed">
+            <td>✗</td>
+            <td><span class="mono">cve-fixable</span><br><span class="muted">All vulnerabilities should be fixed if a patch exists.</span></td>
+            <td>warning</td>
+            <td><span class="mono">results.cve.fixed_count</span> = <strong>43</strong></td>
+            <td><span class="mono">max_count</span> = <strong>0</strong></td>
+            <td>Image has 43 vulnerabilities with available fixes.</td>
+          </tr>
+          
+          <tr class="rule-failed">
+            <td>✗</td>
+            <td><span class="mono">cve-high</span><br><span class="muted">Max allowed violations for a given severity level.</span></td>
+            <td>warning</td>
+            <td><span class="mono">results.cve.high_count</span> = <strong>33</strong></td>
+            <td><span class="mono">level</span> = <strong>high</strong><br><span class="mono">max_count</span> = <strong>10</strong></td>
+            <td>Image has 33 high CVEs (max allowed: 10).</td>
+          </tr>
+          
+          
+        </tbody>
+      </table>
+      
+    </section>
+    
+
+    
+    <section class="sev">
+      
+      <div class="cell critical"><span class="n">1</span><span class="l">critical</span></div>
+      
+      <div class="cell high"><span class="n">33</span><span class="l">high</span></div>
+      
+      <div class="cell medium"><span class="n">13</span><span class="l">medium</span></div>
+      
+      <div class="cell low"><span class="n">0</span><span class="l">low</span></div>
+      
+    </section>
+    
+
+    
+    <section id="playbooks">
+      <h2 class="section-title">Playbook results</h2>
+      <table>
+        <thead>
+          <tr><th>Playbook</th><th>Tier</th><th>Score</th><th>Failing rules</th></tr>
+        </thead>
+        <tbody>
+          
+          <tr>
+            <td>Evaluation of a version <span class="muted">1.0.0</span></td>
+            <td>None Remediation required, then placement</td>
+            <td>64%</td>
+            <td>4</td>
+          </tr>
+          
+        </tbody>
+      </table>
+    </section>
+    
+
+    
+    
+    <details class="an" id="endoflife">
+      <summary>
+        <span>endoflife</span>
+        <span class="st-pass">✓</span>
+      </summary>
+      <div class="an-body">
+        
+          <table>
+      <tbody>
+        
+        <tr><th>analyzer</th><td>endoflife</td></tr>
+        
+        <tr><th>repository</th><td>library/alpine</td></tr>
+        
+        <tr><th>product</th><td>alpine</td></tr>
+        
+        <tr><th>product_found</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+        <tr><th>tag</th><td>sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f</td></tr>
+        
+        <tr><th>matched_cycle</th><td><em>—</em></td></tr>
+        
+        <tr><th>is_eol</th><td><em>—</em></td></tr>
+        
+        <tr><th>active_cycles_count</th><td>0</td></tr>
+        
+        <tr><th>eol_cycles_count</th><td>33</td></tr>
+        
+      </tbody>
+    </table>
+        
+      </div>
+    </details>
+    
+    
+    
+    <details class="an" id="dockle">
+      <summary>
+        <span>dockle</span>
+        <span class="st-pass">✓</span>
+      </summary>
+      <div class="an-body">
+        
+          <table>
+      <tbody>
+        
+        <tr><th>analyzer</th><td>dockle</td></tr>
+        
+        <tr><th>repository</th><td>library/alpine</td></tr>
+        
+        <tr><th>tag</th><td>sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f</td></tr>
+        
+        <tr><th>passed</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+        <tr><th>issues_count</th><td>3</td></tr>
+        
+        <tr><th>issues_by_level</th><td><table>
+      <tbody>
+        
+        <tr><th>FATAL</th><td>0</td></tr>
+        
+        <tr><th>WARN</th><td>1</td></tr>
+        
+        <tr><th>INFO</th><td>2</td></tr>
+        
+        <tr><th>SKIP</th><td>0</td></tr>
+        
+        <tr><th>PASS</th><td>0</td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+        <tr><th>issues</th><td><table>
+    <thead><tr><th>code</th><th>level</th><th>title</th><th>alerts</th></tr></thead>
+    <tbody>
+      
+      <tr><td>CIS-DI-0001</td><td>WARN</td><td>Create a user for the container</td><td>[&#39;Last user should not be root&#39;]</td></tr>
+      
+      <tr><td>CIS-DI-0005</td><td>INFO</td><td>Enable Content trust for Docker</td><td>[&#39;export DOCKER_CONTENT_TRUST=1 before docker pull/build&#39;]</td></tr>
+      
+      <tr><td>CIS-DI-0006</td><td>INFO</td><td>Add HEALTHCHECK instruction to the container image</td><td>[&#39;not found HEALTHCHECK statement&#39;]</td></tr>
+      
+    </tbody>
+  </table></td></tr>
+        
+      </tbody>
+    </table>
+        
+      </div>
+    </details>
+    
+    
+    
+    <details class="an" id="hadolint">
+      <summary>
+        <span>hadolint</span>
+        <span class="st-pass">✓</span>
+      </summary>
+      <div class="an-body">
+        
+          <table>
+      <tbody>
+        
+        <tr><th>analyzer</th><td>hadolint</td></tr>
+        
+        <tr><th>repository</th><td>library/alpine</td></tr>
+        
+        <tr><th>tag</th><td>sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f</td></tr>
+        
+        <tr><th>passed</th><td><span class="badge badge-fail">no</span></td></tr>
+        
+        <tr><th>issues_count</th><td>1</td></tr>
+        
+        <tr><th>issues_by_level</th><td><table>
+      <tbody>
+        
+        <tr><th>error</th><td>0</td></tr>
+        
+        <tr><th>warning</th><td>0</td></tr>
+        
+        <tr><th>info</th><td>1</td></tr>
+        
+        <tr><th>style</th><td>0</td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+        <tr><th>issues</th><td><table>
+    <thead><tr><th>code</th><th>level</th><th>message</th><th>line</th></tr></thead>
+    <tbody>
+      
+      <tr><td>DL3059</td><td>info</td><td>Multiple consecutive `RUN` instructions. Consider consolidation.</td><td>3</td></tr>
+      
+    </tbody>
+  </table></td></tr>
+        
+        <tr><th>dockerfile</th><td>FROM scratch
+RUN ADD alpine-minirootfs-3.22.7-x86_64.tar.gz / # buildkit
+RUN CMD [&#34;/bin/sh&#34;]</td></tr>
+        
+      </tbody>
+    </table>
+        
+      </div>
+    </details>
+    
+    
+    
+    <details class="an" id="popularity">
+      <summary>
+        <span>popularity</span>
+        <span class="st-pass">✓</span>
+      </summary>
+      <div class="an-body">
+        
+          <table>
+      <tbody>
+        
+        <tr><th>analyzer</th><td>popularity</td></tr>
+        
+        <tr><th>repository</th><td>library/alpine</td></tr>
+        
+        <tr><th>available</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+        <tr><th>pull_count</th><td>12742665326</td></tr>
+        
+        <tr><th>star_count</th><td>11588</td></tr>
+        
+        <tr><th>description</th><td>A minimal Docker image based on Alpine Linux with a complete package index and only 5 MB in size!</td></tr>
+        
+        <tr><th>date_registered</th><td>2015-03-17T23:16:05.407728Z</td></tr>
+        
+        <tr><th>is_official</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+        <tr><th>source</th><td><table>
+      <tbody>
+        
+        <tr><th>fetched_at</th><td>2026-12-19T15:45:07.303637+00:00</td></tr>
+        
+        <tr><th>built_at</th><td>2026-12-16T05:24:35.896105Z</td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+      </tbody>
+    </table>
+        
+      </div>
+    </details>
+    
+    
+    
+    <details class="an" id="cve" open>
+      <summary>
+        <span>cve</span>
+        <span class="st-fail">✗</span>
+      </summary>
+      <div class="an-body">
+        
+          <table>
+      <tbody>
+        
+        <tr><th>analyzer</th><td>cve</td></tr>
+        
+        <tr><th>repository</th><td>library/alpine</td></tr>
+        
+        <tr><th>tag</th><td>sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f</td></tr>
+        
+        <tr><th>scanner_version</th><td>0.112.0</td></tr>
+        
+        <tr><th>vulnerability_count</th><td>47</td></tr>
+        
+        <tr><th>critical_count</th><td>1</td></tr>
+        
+        <tr><th>high_count</th><td>33</td></tr>
+        
+        <tr><th>medium_count</th><td>13</td></tr>
+        
+        <tr><th>low_count</th><td>0</td></tr>
+        
+        <tr><th>negligible_count</th><td>0</td></tr>
+        
+        <tr><th>unknown_count</th><td>0</td></tr>
+        
+        <tr><th>fixed_count</th><td>43</td></tr>
+        
+        <tr><th>targets</th><td><table>
+    <thead><tr><th>Target</th><th>Vulnerabilities</th></tr></thead>
+    <tbody>
+      
+      <tr><td>apk</td><td>[{&#39;VulnerabilityID&#39;: &#39;CVE-2026-140044&#39;, &#39;PkgName&#39;: &#39;busybox&#39;, &#39;InstalledVersion&#39;: &#39;1.37.0-r20&#39;, &#39;FixedVersion&#39;: &#39;1.37.0-r21&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-140044&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00726, &#39;EPSSPercentile&#39;: 0.55907, &#39;Risk&#39;: 0.58806}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-140044&#39;, &#39;PkgName&#39;: &#39;busybox-binsh&#39;, &#39;InstalledVersion&#39;: &#39;1.37.0-r20&#39;, &#39;FixedVersion&#39;: &#39;1.37.0-r21&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-140044&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00726, &#39;EPSSPercentile&#39;: 0.55907, &#39;Risk&#39;: 0.58806}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-140044&#39;, &#39;PkgName&#39;: &#39;ssl_client&#39;, &#39;InstalledVersion&#39;: &#39;1.37.0-r20&#39;, &#39;FixedVersion&#39;: &#39;1.37.0-r21&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-140044&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00726, &#39;EPSSPercentile&#39;: 0.55907, &#39;Risk&#39;: 0.58806}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-84785&#39;, &#39;PkgName&#39;: &#39;libcrypto3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.10-r0&#39;, &#39;Severity&#39;: &#39;MEDIUM&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-84785&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00719, &#39;EPSSPercentile&#39;: 0.55662, &#39;Risk&#39;: 0.413425}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-84785&#39;, &#39;PkgName&#39;: &#39;libssl3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.10-r0&#39;, &#39;Severity&#39;: &#39;MEDIUM&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-84785&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00719, &#39;EPSSPercentile&#39;: 0.55662, &#39;Risk&#39;: 0.413425}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-124709&#39;, &#39;PkgName&#39;: &#39;libcrypto3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.9-r2&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-124709&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00518, &#39;EPSSPercentile&#39;: 0.45624, &#39;Risk&#39;: 0.38849999999999996}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-124709&#39;, &#39;PkgName&#39;: &#39;libssl3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.9-r2&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-124709&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00518, &#39;EPSSPercentile&#39;: 0.45624, &#39;Risk&#39;: 0.38849999999999996}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-107494&#39;, &#39;PkgName&#39;: &#39;libcrypto3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.10-r0&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-107494&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00499, &#39;EPSSPercentile&#39;: 0.44379, &#39;Risk&#39;: 0.37424999999999997}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-107494&#39;, &#39;PkgName&#39;: &#39;libssl3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.10-r0&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-107494&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00499, &#39;EPSSPercentile&#39;: 0.44379, &#39;Risk&#39;: 0.37424999999999997}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-4738&#39;, &#39;PkgName&#39;: &#39;zlib&#39;, &#39;InstalledVersion&#39;: &#39;1.3.2-r1&#39;, &#39;FixedVersion&#39;: &#39;1.4-r0&#39;, &#39;Severity&#39;: &#39;CRITICAL&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-4738&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00373, &#39;EPSSPercentile&#39;: 0.33049, &#39;Risk&#39;: 0.34316}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-95692&#39;, &#39;PkgName&#39;: &#39;libcrypto3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.9-r1&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-95692&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00449, &#39;EPSSPercentile&#39;: 0.40674, &#39;Risk&#39;: 0.33675}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-95692&#39;, &#39;PkgName&#39;: &#39;libssl3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.9-r1&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-95692&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00449, &#39;EPSSPercentile&#39;: 0.40674, &#39;Risk&#39;: 0.33675}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-107496&#39;, &#39;PkgName&#39;: &#39;libcrypto3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.9-r1&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-107496&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00414, &#39;EPSSPercentile&#39;: 0.376, &#39;Risk&#39;: 0.31049999999999994}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-107496&#39;, &#39;PkgName&#39;: &#39;libssl3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.9-r1&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-107496&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00414, &#39;EPSSPercentile&#39;: 0.376, &#39;Risk&#39;: 0.31049999999999994}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-124747&#39;, &#39;PkgName&#39;: &#39;busybox&#39;, &#39;InstalledVersion&#39;: &#39;1.37.0-r20&#39;, &#39;FixedVersion&#39;: &#39;1.37.0-r24&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-124747&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00357, &#39;EPSSPercentile&#39;: 0.31235, &#39;Risk&#39;: 0.26775}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-124747&#39;, &#39;PkgName&#39;: &#39;busybox-binsh&#39;, &#39;InstalledVersion&#39;: &#39;1.37.0-r20&#39;, &#39;FixedVersion&#39;: &#39;1.37.0-r24&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-124747&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00357, &#39;EPSSPercentile&#39;: 0.31235, &#39;Risk&#39;: 0.26775}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-124747&#39;, &#39;PkgName&#39;: &#39;ssl_client&#39;, &#39;InstalledVersion&#39;: &#39;1.37.0-r20&#39;, &#39;FixedVersion&#39;: &#39;1.37.0-r24&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-124747&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00357, &#39;EPSSPercentile&#39;: 0.31235, &#39;Risk&#39;: 0.26775}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-88823&#39;, &#39;PkgName&#39;: &#39;libcrypto3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.9-r1&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-88823&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.0034, &#39;EPSSPercentile&#39;: 0.29188, &#39;Risk&#39;: 0.25499999999999995}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-88823&#39;, &#39;PkgName&#39;: &#39;libssl3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.9-r1&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-88823&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.0034, &#39;EPSSPercentile&#39;: 0.29188, &#39;Risk&#39;: 0.25499999999999995}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-121482&#39;, &#39;PkgName&#39;: &#39;libcrypto3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.10-r0&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-121482&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00319, &#39;EPSSPercentile&#39;: 0.26561, &#39;Risk&#39;: 0.23925000000000002}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-84786&#39;, &#39;PkgName&#39;: &#39;libcrypto3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.10-r0&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-84786&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00319, &#39;EPSSPercentile&#39;: 0.26561, &#39;Risk&#39;: 0.23925000000000002}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-121482&#39;, &#39;PkgName&#39;: &#39;libssl3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.10-r0&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-121482&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00319, &#39;EPSSPercentile&#39;: 0.26561, &#39;Risk&#39;: 0.23925000000000002}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-84786&#39;, &#39;PkgName&#39;: &#39;libssl3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.10-r0&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-84786&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00319, &#39;EPSSPercentile&#39;: 0.26561, &#39;Risk&#39;: 0.23925000000000002}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-120666&#39;, &#39;PkgName&#39;: &#39;libcrypto3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.10-r0&#39;, &#39;Severity&#39;: &#39;MEDIUM&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-120666&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00411, &#39;EPSSPercentile&#39;: 0.37314, &#39;Risk&#39;: 0.23632499999999998}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-120666&#39;, &#39;PkgName&#39;: &#39;libssl3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.10-r0&#39;, &#39;Severity&#39;: &#39;MEDIUM&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-120666&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00411, &#39;EPSSPercentile&#39;: 0.37314, &#39;Risk&#39;: 0.23632499999999998}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-95691&#39;, &#39;PkgName&#39;: &#39;libcrypto3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.9-r1&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-95691&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.0029, &#39;EPSSPercentile&#39;: 0.22765, &#39;Risk&#39;: 0.2262}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-95691&#39;, &#39;PkgName&#39;: &#39;libssl3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.9-r1&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-95691&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.0029, &#39;EPSSPercentile&#39;: 0.22765, &#39;Risk&#39;: 0.2262}, {&#39;VulnerabilityID&#39;: &#39;CVE-2025-60876&#39;, &#39;PkgName&#39;: &#39;busybox&#39;, &#39;InstalledVersion&#39;: &#39;1.37.0-r20&#39;, &#39;FixedVersion&#39;: &#39;1.37.0-r24&#39;, &#39;Severity&#39;: &#39;MEDIUM&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2025-60876&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00312, &#39;EPSSPercentile&#39;: 0.25683, &#39;Risk&#39;: 0.17939999999999998}, {&#39;VulnerabilityID&#39;: &#39;CVE-2025-60876&#39;, &#39;PkgName&#39;: &#39;busybox-binsh&#39;, &#39;InstalledVersion&#39;: &#39;1.37.0-r20&#39;, &#39;FixedVersion&#39;: &#39;1.37.0-r24&#39;, &#39;Severity&#39;: &#39;MEDIUM&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2025-60876&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00312, &#39;EPSSPercentile&#39;: 0.25683, &#39;Risk&#39;: 0.17939999999999998}, {&#39;VulnerabilityID&#39;: &#39;CVE-2025-60876&#39;, &#39;PkgName&#39;: &#39;ssl_client&#39;, &#39;InstalledVersion&#39;: &#39;1.37.0-r20&#39;, &#39;FixedVersion&#39;: &#39;1.37.0-r24&#39;, &#39;Severity&#39;: &#39;MEDIUM&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2025-60876&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00312, &#39;EPSSPercentile&#39;: 0.25683, &#39;Risk&#39;: 0.17939999999999998}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-38754&#39;, &#39;PkgName&#39;: &#39;busybox&#39;, &#39;InstalledVersion&#39;: &#39;1.37.0-r20&#39;, &#39;FixedVersion&#39;: &#39;1.37.0-r22&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-38754&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00235, &#39;EPSSPercentile&#39;: 0.15154, &#39;Risk&#39;: 0.17625000000000002}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-38754&#39;, &#39;PkgName&#39;: &#39;busybox-binsh&#39;, &#39;InstalledVersion&#39;: &#39;1.37.0-r20&#39;, &#39;FixedVersion&#39;: &#39;1.37.0-r22&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-38754&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00235, &#39;EPSSPercentile&#39;: 0.15154, &#39;Risk&#39;: 0.17625000000000002}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-38754&#39;, &#39;PkgName&#39;: &#39;ssl_client&#39;, &#39;InstalledVersion&#39;: &#39;1.37.0-r20&#39;, &#39;FixedVersion&#39;: &#39;1.37.0-r22&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-38754&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00235, &#39;EPSSPercentile&#39;: 0.15154, &#39;Risk&#39;: 0.17625000000000002}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-88822&#39;, &#39;PkgName&#39;: &#39;libcrypto3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.9-r1&#39;, &#39;Severity&#39;: &#39;MEDIUM&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-88822&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00305, &#39;EPSSPercentile&#39;: 0.24785, &#39;Risk&#39;: 0.17537499999999998}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-88822&#39;, &#39;PkgName&#39;: &#39;libssl3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.9-r1&#39;, &#39;Severity&#39;: &#39;MEDIUM&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-88822&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00305, &#39;EPSSPercentile&#39;: 0.24785, &#39;Risk&#39;: 0.17537499999999998}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-38755&#39;, &#39;PkgName&#39;: &#39;busybox&#39;, &#39;InstalledVersion&#39;: &#39;1.37.0-r20&#39;, &#39;FixedVersion&#39;: &#39;1.37.0-r24&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-38755&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00207, &#39;EPSSPercentile&#39;: 0.11072, &#39;Risk&#39;: 0.15524999999999997}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-38755&#39;, &#39;PkgName&#39;: &#39;busybox-binsh&#39;, &#39;InstalledVersion&#39;: &#39;1.37.0-r20&#39;, &#39;FixedVersion&#39;: &#39;1.37.0-r24&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-38755&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00207, &#39;EPSSPercentile&#39;: 0.11072, &#39;Risk&#39;: 0.15524999999999997}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-38755&#39;, &#39;PkgName&#39;: &#39;ssl_client&#39;, &#39;InstalledVersion&#39;: &#39;1.37.0-r20&#39;, &#39;FixedVersion&#39;: &#39;1.37.0-r24&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-38755&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00207, &#39;EPSSPercentile&#39;: 0.11072, &#39;Risk&#39;: 0.15524999999999997}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-95690&#39;, &#39;PkgName&#39;: &#39;libcrypto3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;&#39;, &#39;Severity&#39;: &#39;MEDIUM&#39;, &#39;Fixed&#39;: False, &#39;FixState&#39;: &#39;unknown&#39;, &#39;Title&#39;: &#39;CVE-2026-95690&#39;, &#39;Description&#39;: &#39;Issue summary: Receiving crafted out-of-sequence DTLS handshake fragments may\ncause OpenSSL to allocate a full message-length reassembly buffer for each\nbuffered message, so a small amount of wire data consumes a large amount of\nmemory.\n\nImpact summary: A remote attacker can send a few small crafted DTLS handshake\nfragments to make a DTLS server or client allocate well over a megabyte of\nmemory per connection, which may lead to memory exhaustion and Denial of\nService if many connections are made.\n\nCWE: CWE-770: Allocation of Resources Without Limits or Throttling\n\nDescription: DTLS handshake messages can arrive out of order and fragmented,\nso OpenSSL buffers fragments of up to ten out-of-sequence messages until\nreassembly is possible. When the first fragment of a new message arrives,\nOpenSSL allocates a buffer sized to the full message length declared in the\nfragment header, plus a reassembly bitmap, instead of storing only the bytes\nactually received. The declared length is capped by the maximum certificate\nlist size, 128KB by default, and that cap applies to every handshake message\ntype rather than only to Certificate messages.\n\nOnly DTLS endpoints reach this code. TLS, QUIC and applications that do not\nuse DTLS are unaffected. An attacker sends fragments that declare a large\nmessage length but carry almost no data, using up to ten distinct message\nsequence numbers.\n\nA single connection can then hold roughly 1.4MB of buffers from about 156\nbytes on the wire. Because the number of buffered messages is capped, memory\nexhaustion requires many connections or many peers, which is why the severity\nis Low.\n\nFIPS impact: no\nThe affected code is outside the FIPS module boundary.&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00273, &#39;EPSSPercentile&#39;: 0.20657, &#39;Risk&#39;: 0.140595}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-95690&#39;, &#39;PkgName&#39;: &#39;libssl3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;&#39;, &#39;Severity&#39;: &#39;MEDIUM&#39;, &#39;Fixed&#39;: False, &#39;FixState&#39;: &#39;unknown&#39;, &#39;Title&#39;: &#39;CVE-2026-95690&#39;, &#39;Description&#39;: &#39;Issue summary: Receiving crafted out-of-sequence DTLS handshake fragments may\ncause OpenSSL to allocate a full message-length reassembly buffer for each\nbuffered message, so a small amount of wire data consumes a large amount of\nmemory.\n\nImpact summary: A remote attacker can send a few small crafted DTLS handshake\nfragments to make a DTLS server or client allocate well over a megabyte of\nmemory per connection, which may lead to memory exhaustion and Denial of\nService if many connections are made.\n\nCWE: CWE-770: Allocation of Resources Without Limits or Throttling\n\nDescription: DTLS handshake messages can arrive out of order and fragmented,\nso OpenSSL buffers fragments of up to ten out-of-sequence messages until\nreassembly is possible. When the first fragment of a new message arrives,\nOpenSSL allocates a buffer sized to the full message length declared in the\nfragment header, plus a reassembly bitmap, instead of storing only the bytes\nactually received. The declared length is capped by the maximum certificate\nlist size, 128KB by default, and that cap applies to every handshake message\ntype rather than only to Certificate messages.\n\nOnly DTLS endpoints reach this code. TLS, QUIC and applications that do not\nuse DTLS are unaffected. An attacker sends fragments that declare a large\nmessage length but carry almost no data, using up to ten distinct message\nsequence numbers.\n\nA single connection can then hold roughly 1.4MB of buffers from about 156\nbytes on the wire. Because the number of buffered messages is capped, memory\nexhaustion requires many connections or many peers, which is why the severity\nis Low.\n\nFIPS impact: no\nThe affected code is outside the FIPS module boundary.&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00273, &#39;EPSSPercentile&#39;: 0.20657, &#39;Risk&#39;: 0.140595}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-35190&#39;, &#39;PkgName&#39;: &#39;libcrypto3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;&#39;, &#39;Severity&#39;: &#39;MEDIUM&#39;, &#39;Fixed&#39;: False, &#39;FixState&#39;: &#39;unknown&#39;, &#39;Title&#39;: &#39;CVE-2026-35190&#39;, &#39;Description&#39;: &#39;Issue summary: A server configured with the Suite B certificate flag through\nSSL_CTX_set_cert_flags() and with TLS 1.3 enabled may read past the end of a\nfixed group list when it processes a ClientHello whose supported_groups and\nkey_share contain no Suite B group.\n\nImpact summary: A remote client can send a ClientHello that makes the server\nread past the end of a static array. The values read are never returned to the\nclient, so no memory is disclosed; on builds with sanitizers or hardened\nallocators the read may crash the process, causing Denial of Service.\n\nCWE: CWE-125: Out-of-bounds Read\n\nDescription: When the Suite B certificate flag is set, OpenSSL restricts the\naccepted groups to P-256 and P-384 by substituting a fixed two-element list\nfor the configured group list. The tuple machinery used for key-share\nselection was not updated for this substitution: tls1_get_group_tuples() still\nreturns the configured tuples, which by default describe eight groups. The\nserver-side walk in tls_parse_ctos_key_share() then advances through the\ntwo-element list using those tuple counts without checking the cumulative\noffset against the number of groups present.\n\nOnly applications that call SSL_CTX_set_cert_flags() with\nSSL_CERT_FLAG_SUITEB_128_LOS and leave TLS 1.3 enabled are affected. The\nopenssl s_server -suiteB_128 option sets an X.509 verification parameter\ninstead, so the stock command line server is not vulnerable. Default\nconfigurations do not reach this code.\n\nA client that offers only groups outside the Suite B set, such as X25519,\nforces every tuple to be walked and the read to run past the array. The bytes\nread are compared against client group IDs and never sent back, so no memory\nis disclosed. On builds with address sanitizers or hardened allocators the\nread can abort the process; in ordinary release builds it reads a few bytes of\nadjacent constant data.\n\nFIPS impact: no\nThe affected code is outside the FIPS module boundary.&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00254, &#39;EPSSPercentile&#39;: 0.17643, &#39;Risk&#39;: 0.13081}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-35190&#39;, &#39;PkgName&#39;: &#39;libssl3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;&#39;, &#39;Severity&#39;: &#39;MEDIUM&#39;, &#39;Fixed&#39;: False, &#39;FixState&#39;: &#39;unknown&#39;, &#39;Title&#39;: &#39;CVE-2026-35190&#39;, &#39;Description&#39;: &#39;Issue summary: A server configured with the Suite B certificate flag through\nSSL_CTX_set_cert_flags() and with TLS 1.3 enabled may read past the end of a\nfixed group list when it processes a ClientHello whose supported_groups and\nkey_share contain no Suite B group.\n\nImpact summary: A remote client can send a ClientHello that makes the server\nread past the end of a static array. The values read are never returned to the\nclient, so no memory is disclosed; on builds with sanitizers or hardened\nallocators the read may crash the process, causing Denial of Service.\n\nCWE: CWE-125: Out-of-bounds Read\n\nDescription: When the Suite B certificate flag is set, OpenSSL restricts the\naccepted groups to P-256 and P-384 by substituting a fixed two-element list\nfor the configured group list. The tuple machinery used for key-share\nselection was not updated for this substitution: tls1_get_group_tuples() still\nreturns the configured tuples, which by default describe eight groups. The\nserver-side walk in tls_parse_ctos_key_share() then advances through the\ntwo-element list using those tuple counts without checking the cumulative\noffset against the number of groups present.\n\nOnly applications that call SSL_CTX_set_cert_flags() with\nSSL_CERT_FLAG_SUITEB_128_LOS and leave TLS 1.3 enabled are affected. The\nopenssl s_server -suiteB_128 option sets an X.509 verification parameter\ninstead, so the stock command line server is not vulnerable. Default\nconfigurations do not reach this code.\n\nA client that offers only groups outside the Suite B set, such as X25519,\nforces every tuple to be walked and the read to run past the array. The bytes\nread are compared against client group IDs and never sent back, so no memory\nis disclosed. On builds with address sanitizers or hardened allocators the\nread can abort the process; in ordinary release builds it reads a few bytes of\nadjacent constant data.\n\nFIPS impact: no\nThe affected code is outside the FIPS module boundary.&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00254, &#39;EPSSPercentile&#39;: 0.17643, &#39;Risk&#39;: 0.13081}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-107493&#39;, &#39;PkgName&#39;: &#39;libcrypto3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.9-r2&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-107493&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.0015, &#39;EPSSPercentile&#39;: 0.04204, &#39;Risk&#39;: 0.11399999999999999}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-107493&#39;, &#39;PkgName&#39;: &#39;libssl3&#39;, &#39;InstalledVersion&#39;: &#39;3.5.9-r0&#39;, &#39;FixedVersion&#39;: &#39;3.5.9-r2&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-107493&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.0015, &#39;EPSSPercentile&#39;: 0.04204, &#39;Risk&#39;: 0.11399999999999999}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-38753&#39;, &#39;PkgName&#39;: &#39;busybox&#39;, &#39;InstalledVersion&#39;: &#39;1.37.0-r20&#39;, &#39;FixedVersion&#39;: &#39;1.37.0-r23&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-38753&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00145, &#39;EPSSPercentile&#39;: 0.03805, &#39;Risk&#39;: 0.10874999999999999}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-38753&#39;, &#39;PkgName&#39;: &#39;busybox-binsh&#39;, &#39;InstalledVersion&#39;: &#39;1.37.0-r20&#39;, &#39;FixedVersion&#39;: &#39;1.37.0-r23&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-38753&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00145, &#39;EPSSPercentile&#39;: 0.03805, &#39;Risk&#39;: 0.10874999999999999}, {&#39;VulnerabilityID&#39;: &#39;CVE-2026-38753&#39;, &#39;PkgName&#39;: &#39;ssl_client&#39;, &#39;InstalledVersion&#39;: &#39;1.37.0-r20&#39;, &#39;FixedVersion&#39;: &#39;1.37.0-r23&#39;, &#39;Severity&#39;: &#39;HIGH&#39;, &#39;Fixed&#39;: True, &#39;FixState&#39;: &#39;fixed&#39;, &#39;Title&#39;: &#39;CVE-2026-38753&#39;, &#39;Description&#39;: &#39;&#39;, &#39;KnownExploited&#39;: False, &#39;EPSS&#39;: 0.00145, &#39;EPSSPercentile&#39;: 0.03805, &#39;Risk&#39;: 0.10874999999999999}]</td></tr>
+      
+    </tbody>
+  </table></td></tr>
+        
+        <tr><th>source</th><td><table>
+      <tbody>
+        
+        <tr><th>fetched_at</th><td>2026-12-19T15:45:10.125395+00:00</td></tr>
+        
+        <tr><th>built_at</th><td>2026-12-19T06:18:18Z</td></tr>
+        
+        <tr><th>version</th><td>v6.1.11</td></tr>
+        
+        <tr><th>checksum</th><td>sha256:b2273e712e655cf2df05338916610b14046281d97cbacafb5dad77f26f8c7c29</td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+      </tbody>
+    </table>
+        
+      </div>
+    </details>
+    
+    
+    
+    <details class="an" id="sbom">
+      <summary>
+        <span>sbom</span>
+        <span class="st-pass">✓</span>
+      </summary>
+      <div class="an-body">
+        
+          <table>
+      <tbody>
+        
+        <tr><th>analyzer</th><td>sbom</td></tr>
+        
+        <tr><th>scanner_version</th><td>1.44.0</td></tr>
+        
+        <tr><th>repository</th><td>library/alpine</td></tr>
+        
+        <tr><th>tag</th><td>sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f</td></tr>
+        
+        <tr><th>has_sbom</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+        <tr><th>sbom_format</th><td>CycloneDX</td></tr>
+        
+        <tr><th>sbom_version</th><td>1.6</td></tr>
+        
+        <tr><th>total_components</th><td>98</td></tr>
+        
+        <tr><th>component_types</th><td><table>
+      <tbody>
+        
+        <tr><th>library</th><td>16</td></tr>
+        
+        <tr><th>operating-system</th><td>1</td></tr>
+        
+        <tr><th>file</th><td>81</td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+        <tr><th>total_dependencies</th><td>12</td></tr>
+        
+        <tr><th>licenses</th><td><ul><li>Apache-2.0</li><li>GPL-2.0-only</li><li>MIT</li><li>Zlib</li></ul></td></tr>
+        
+        <tr><th>copyleft_licenses</th><td><ul><li>GPL-2.0-only</li></ul></td></tr>
+        
+        <tr><th>components</th><td><table>
+    <thead><tr><th>name</th><th>version</th><th>type</th><th>purl</th><th>licenses</th></tr></thead>
+    <tbody>
+      
+      <tr><td>alpine-baselayout</td><td>3.7.0-r0</td><td>library</td><td>pkg:apk/alpine/alpine-baselayout@3.7.0-r0?arch=x86_64&amp;distro=alpine-3.22.7</td><td>[&#39;GPL-2.0-only&#39;]</td></tr>
+      
+      <tr><td>alpine-baselayout-data</td><td>3.7.0-r0</td><td>library</td><td>pkg:apk/alpine/alpine-baselayout-data@3.7.0-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=alpine-baselayout</td><td>[&#39;GPL-2.0-only&#39;]</td></tr>
+      
+      <tr><td>alpine-keys</td><td>2.5-r0</td><td>library</td><td>pkg:apk/alpine/alpine-keys@2.5-r0?arch=x86_64&amp;distro=alpine-3.22.7</td><td>[&#39;MIT&#39;]</td></tr>
+      
+      <tr><td>alpine-release</td><td>3.22.7-r0</td><td>library</td><td>pkg:apk/alpine/alpine-release@3.22.7-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=alpine-base</td><td>[&#39;MIT&#39;]</td></tr>
+      
+      <tr><td>apk-tools</td><td>2.14.12-r0</td><td>library</td><td>pkg:apk/alpine/apk-tools@2.14.12-r0?arch=x86_64&amp;distro=alpine-3.22.7</td><td>[&#39;GPL-2.0-only&#39;]</td></tr>
+      
+      <tr><td>busybox</td><td>1.37.0-r20</td><td>library</td><td>pkg:apk/alpine/busybox@1.37.0-r20?arch=x86_64&amp;distro=alpine-3.22.7</td><td>[&#39;GPL-2.0-only&#39;]</td></tr>
+      
+      <tr><td>busybox-binsh</td><td>1.37.0-r20</td><td>library</td><td>pkg:apk/alpine/busybox-binsh@1.37.0-r20?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=busybox</td><td>[&#39;GPL-2.0-only&#39;]</td></tr>
+      
+      <tr><td>ca-certificates-bundle</td><td>20261020-r0</td><td>library</td><td>pkg:apk/alpine/ca-certificates-bundle@20261020-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=ca-certificates</td><td>[]</td></tr>
+      
+      <tr><td>libapk2</td><td>2.14.12-r0</td><td>library</td><td>pkg:apk/alpine/libapk2@2.14.12-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=apk-tools</td><td>[&#39;GPL-2.0-only&#39;]</td></tr>
+      
+      <tr><td>libcrypto3</td><td>3.5.9-r0</td><td>library</td><td>pkg:apk/alpine/libcrypto3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td><td>[&#39;Apache-2.0&#39;]</td></tr>
+      
+      <tr><td>libssl3</td><td>3.5.9-r0</td><td>library</td><td>pkg:apk/alpine/libssl3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td><td>[&#39;Apache-2.0&#39;]</td></tr>
+      
+      <tr><td>musl</td><td>1.2.5-r13</td><td>library</td><td>pkg:apk/alpine/musl@1.2.5-r13?arch=x86_64&amp;distro=alpine-3.22.7</td><td>[&#39;MIT&#39;]</td></tr>
+      
+      <tr><td>musl-utils</td><td>1.2.5-r13</td><td>library</td><td>pkg:apk/alpine/musl-utils@1.2.5-r13?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=musl</td><td>[]</td></tr>
+      
+      <tr><td>scanelf</td><td>1.3.8-r1</td><td>library</td><td>pkg:apk/alpine/scanelf@1.3.8-r1?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=pax-utils</td><td>[&#39;GPL-2.0-only&#39;]</td></tr>
+      
+      <tr><td>ssl_client</td><td>1.37.0-r20</td><td>library</td><td>pkg:apk/alpine/ssl_client@1.37.0-r20?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=busybox</td><td>[&#39;GPL-2.0-only&#39;]</td></tr>
+      
+      <tr><td>zlib</td><td>1.3.2-r1</td><td>library</td><td>pkg:apk/alpine/zlib@1.3.2-r1?arch=x86_64&amp;distro=alpine-3.22.7</td><td>[&#39;Zlib&#39;]</td></tr>
+      
+      <tr><td>alpine</td><td>3.22.7</td><td>operating-system</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/bin/busybox</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/alpine-release</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/apk/keys/alpine-devel@lists.alpinelinux.org-4a6a0840.rsa.pub</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/apk/keys/alpine-devel@lists.alpinelinux.org-5243ef4b.rsa.pub</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/apk/keys/alpine-devel@lists.alpinelinux.org-5261cecb.rsa.pub</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/apk/keys/alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/apk/keys/alpine-devel@lists.alpinelinux.org-61666e3f.rsa.pub</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/busybox-paths.d/busybox</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/crontabs/root</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/fstab</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/group</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/hostname</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/hosts</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/inittab</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/issue</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/logrotate.d/acpid</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/modprobe.d/aliases.conf</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/modprobe.d/blacklist.conf</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/modprobe.d/i386.conf</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/modules</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/motd</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/network/if-up.d/dad</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/nsswitch.conf</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/passwd</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/profile</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/profile.d/20locale.sh</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/profile.d/README</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/profile.d/color_prompt.sh.disabled</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/protocols</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/secfixes.d/alpine</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/securetty</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/services</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/shadow</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/shells</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/ssl/certs/ca-certificates.crt</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/ssl/ct_log_list.cnf</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/ssl/ct_log_list.cnf.dist</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/ssl/openssl.cnf</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/ssl/openssl.cnf.dist</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/sysctl.conf</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/etc/udhcpc/udhcpc.conf</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/lib/apk/db/installed</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/lib/ld-musl-x86_64.so.1</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/sbin/apk</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/sbin/ldconfig</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/bin/getconf</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/bin/getent</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/bin/iconv</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/bin/ldd</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/bin/scanelf</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/bin/ssl_client</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/lib/engines-3/afalg.so</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/lib/engines-3/capi.so</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/lib/engines-3/loader_attic.so</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/lib/engines-3/padlock.so</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/lib/libapk.so.2.14.10</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/lib/libcrypto.so.3</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/lib/libssl.so.3</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/lib/libz.so.1.3.2</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/lib/os-release</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/lib/ossl-modules/legacy.so</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/lib/sysctl.d/00-alpine.conf</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-4a6a0840.rsa.pub</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-5243ef4b.rsa.pub</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-524d27bb.rsa.pub</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-5261cecb.rsa.pub</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-58199dcc.rsa.pub</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-58cbb476.rsa.pub</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-58e4f17d.rsa.pub</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-5e69ca50.rsa.pub</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-60ac2099.rsa.pub</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-61666e3f.rsa.pub</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-616a9724.rsa.pub</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-616abc23.rsa.pub</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-616ac3bc.rsa.pub</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-616adfeb.rsa.pub</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-616ae350.rsa.pub</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-616db30d.rsa.pub</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-66ba20fe.rsa.pub</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+      <tr><td>/usr/share/udhcpc/default.script</td><td><em>—</em></td><td>file</td><td><em>—</em></td><td>[]</td></tr>
+      
+    </tbody>
+  </table></td></tr>
+        
+      </tbody>
+    </table>
+        
+      </div>
+    </details>
+    
+    
+    
+    <details class="an" id="freshness">
+      <summary>
+        <span>freshness</span>
+        <span class="st-pass">✓</span>
+      </summary>
+      <div class="an-body">
+        
+          <table>
+      <tbody>
+        
+        <tr><th>analyzer</th><td>freshness</td></tr>
+        
+        <tr><th>repository</th><td>library/alpine</td></tr>
+        
+        <tr><th>tag</th><td>sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f</td></tr>
+        
+        <tr><th>tag_created</th><td>2026-10-21T20:47:08.545668189Z</td></tr>
+        
+        <tr><th>latest_created</th><td>2026-12-16T01:13:48.182679512Z</td></tr>
+        
+        <tr><th>age_days</th><td>58</td></tr>
+        
+        <tr><th>behind_latest_days</th><td>55</td></tr>
+        
+        <tr><th>reproducible_build</th><td><span class="badge badge-fail">no</span></td></tr>
+        
+        <tr><th>is_latest</th><td><span class="badge badge-fail">no</span></td></tr>
+        
+      </tbody>
+    </table>
+        
+      </div>
+    </details>
+    
+    
+    
+    <details class="an" id="scorecarddev">
+      <summary>
+        <span>scorecarddev</span>
+        <span class="st-pass">✓</span>
+      </summary>
+      <div class="an-body">
+        
+          <table>
+      <tbody>
+        
+        <tr><th>analyzer</th><td>scorecarddev</td></tr>
+        
+        <tr><th>repository</th><td>library/alpine</td></tr>
+        
+        <tr><th>source_repo</th><td>https://github.com/alpinelinux/docker-alpine</td></tr>
+        
+        <tr><th>scorecard_available</th><td><span class="badge badge-fail">no</span></td></tr>
+        
+        <tr><th>score</th><td><em>—</em></td></tr>
+        
+        <tr><th>checks</th><td><em>none</em></td></tr>
+        
+      </tbody>
+    </table>
+        
+      </div>
+    </details>
+    
+    
+    
+    <details class="an" id="oci" open>
+      <summary>
+        <span>oci</span>
+        <span class="st-fail">✗</span>
+      </summary>
+      <div class="an-body">
+        
+          <table>
+      <tbody>
+        
+        <tr><th>analyzer</th><td>oci</td></tr>
+        
+        <tr><th>repository</th><td>library/alpine</td></tr>
+        
+        <tr><th>tag</th><td>sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f</td></tr>
+        
+        <tr><th>platforms</th><td><table>
+    <thead><tr><th>architecture</th><th>os</th><th>created</th><th>labels</th><th>user</th><th>env</th><th>exposed_ports</th><th>layers_count</th><th>size</th><th>digest</th></tr></thead>
+    <tbody>
+      
+      <tr><td>amd64</td><td>linux</td><td>2026-10-21T20:47:08.545668189Z</td><td>{}</td><td></td><td>[&#39;PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin&#39;]</td><td>[]</td><td>1</td><td>3794968</td><td>sha256:dc92f017beea8e7f43263073d717f7bc011228c95d5312e440deb4d035bb4eec</td></tr>
+      
+      <tr><td>arm</td><td>linux</td><td>2026-10-21T20:47:09.959912353Z</td><td>{}</td><td></td><td>[&#39;PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin&#39;]</td><td>[]</td><td>1</td><td>3502017</td><td>sha256:178826c1dd598b7636fe5b93cfc2bd295db998bfec7dc5e7bd346fbb2aed023e</td></tr>
+      
+      <tr><td>arm</td><td>linux</td><td>2026-10-21T20:47:06.868031715Z</td><td>{}</td><td></td><td>[&#39;PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin&#39;]</td><td>[]</td><td>1</td><td>3216032</td><td>sha256:2194dc1bfe94f405f30e34670f777f3a9a37c944ccd454e3953cd943ea068f74</td></tr>
+      
+      <tr><td>arm64</td><td>linux</td><td>2026-10-21T20:47:02.239161075Z</td><td>{}</td><td></td><td>[&#39;PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin&#39;]</td><td>[]</td><td>1</td><td>4128008</td><td>sha256:3e07a4f627d12468155eb812785e10f2453a447c346872b47788a62437366764</td></tr>
+      
+      <tr><td>386</td><td>linux</td><td>2026-10-21T20:47:11.702350423Z</td><td>{}</td><td></td><td>[&#39;PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin&#39;]</td><td>[]</td><td>1</td><td>3613959</td><td>sha256:d4765993de94c6ec171d307847b0bebbeb5eba069dbc1896e65cee9581a35376</td></tr>
+      
+      <tr><td>ppc64le</td><td>linux</td><td>2026-10-22T02:46:11.569352533Z</td><td>{}</td><td></td><td>[&#39;PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin&#39;]</td><td>[]</td><td>1</td><td>3726051</td><td>sha256:380029807118f811bdc84dcea1ee5e9c76d5c978ac7a21ac5a1c2ab104335655</td></tr>
+      
+      <tr><td>riscv64</td><td>linux</td><td>2026-10-23T04:58:08.842263098Z</td><td>{}</td><td></td><td>[&#39;PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin&#39;]</td><td>[]</td><td>1</td><td>3513512</td><td>sha256:f1741b288dd710ea85e722f65dbb33d476eb965b7ec94062606352ee9624e557</td></tr>
+      
+      <tr><td>s390x</td><td>linux</td><td>2026-10-21T20:45:57.054141719Z</td><td>{}</td><td></td><td>[&#39;PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin&#39;]</td><td>[]</td><td>1</td><td>3643833</td><td>sha256:afba41359a0fa90a66e23561cd60aa499f3a464c31478b1b0acac374412b76a4</td></tr>
+      
+    </tbody>
+  </table></td></tr>
+        
+        <tr><th>platforms_supported</th><td><ul><li>linux/amd64</li><li>linux/arm/v6</li><li>linux/arm/v7</li><li>linux/arm64/v8</li><li>linux/386</li><li>linux/ppc64le</li><li>linux/riscv64</li><li>linux/s390x</li></ul></td></tr>
+        
+        <tr><th>tags</th><td><ul><li>2.6</li><li>2.7</li><li>20190228</li><li>20190408</li><li>20190508</li><li>20190707</li><li>20190809</li><li>20190925</li><li>20191114</li><li>20191219</li><li>20200122</li><li>20200319</li><li>20200428</li><li>20200626</li><li>20200917</li><li>20201218</li><li>20210212</li><li>20210730</li><li>20210804</li><li>20220316</li><li>20220328</li><li>20220715</li><li>20221110</li><li>20230208</li><li>20230329</li><li>20230901</li><li>20231219</li><li>20240315</li><li>20240329</li><li>20240606</li><li>20240807</li><li>20240923</li><li>20250108</li><li>20251224</li><li>20260127</li><li>20260805</li><li>20261128</li><li>3</li><li>3.1</li><li>3.10</li><li>3.10.0</li><li>3.10.1</li><li>3.10.2</li><li>3.10.3</li><li>3.10.4</li><li>3.10.5</li><li>3.10.6</li><li>3.10.7</li><li>3.10.8</li><li>3.10.9</li><li>3.11</li><li>3.11.0</li><li>3.11.10</li><li>3.11.11</li><li>3.11.12</li><li>3.11.13</li><li>3.11.2</li><li>3.11.3</li><li>3.11.5</li><li>3.11.6</li><li>3.11.7</li><li>3.11.8</li><li>3.11.9</li><li>3.12</li><li>3.12.0</li><li>3.12.1</li><li>3.12.10</li><li>3.12.11</li><li>3.12.12</li><li>3.12.2</li><li>3.12.3</li><li>3.12.4</li><li>3.12.5</li><li>3.12.6</li><li>3.12.7</li><li>3.12.8</li><li>3.12.9</li><li>3.13</li><li>3.13.0</li><li>3.13.1</li><li>3.13.10</li><li>3.13.11</li><li>3.13.12</li><li>3.13.2</li><li>3.13.3</li><li>3.13.4</li><li>3.13.5</li><li>3.13.6</li><li>3.13.7</li><li>3.13.8</li><li>3.13.9</li><li>3.14</li><li>3.14.0</li><li>3.14.1</li><li>3.14.10</li><li>3.14.2</li><li>3.14.3</li><li>3.14.4</li><li>3.14.5</li><li>3.14.6</li><li>3.14.7</li><li>3.14.8</li><li>3.14.9</li><li>3.15</li><li>3.15.0</li><li>3.15.0-rc.4</li><li>3.15.1</li><li>3.15.10</li><li>3.15.11</li><li>3.15.2</li><li>3.15.3</li><li>3.15.4</li><li>3.15.5</li><li>3.15.6</li><li>3.15.7</li><li>3.15.8</li><li>3.15.9</li><li>3.16</li><li>3.16.0</li><li>3.16.1</li><li>3.16.2</li><li>3.16.3</li><li>3.16.4</li><li>3.16.5</li><li>3.16.6</li><li>3.16.7</li><li>3.16.8</li><li>3.16.9</li><li>3.17</li><li>3.17.0</li><li>3.17.0_rc1</li><li>3.17.1</li><li>3.17.10</li><li>3.17.2</li><li>3.17.3</li><li>3.17.4</li><li>3.17.5</li><li>3.17.6</li><li>3.17.7</li><li>3.17.8</li><li>3.17.9</li><li>3.18</li><li>3.18.0</li><li>3.18.10</li><li>3.18.11</li><li>3.18.12</li><li>3.18.2</li><li>3.18.3</li><li>3.18.4</li><li>3.18.5</li><li>3.18.6</li><li>3.18.7</li><li>3.18.8</li><li>3.18.9</li><li>3.19</li><li>3.19.0</li><li>3.19.1</li><li>3.19.2</li><li>3.19.3</li><li>3.19.4</li><li>3.19.5</li><li>3.19.6</li><li>3.19.7</li><li>3.19.8</li><li>3.19.9</li><li>3.2</li><li>3.20</li><li>3.20.0</li><li>3.20.1</li><li>3.20.10</li><li>3.20.2</li><li>3.20.3</li><li>3.20.4</li><li>3.20.5</li><li>3.20.6</li><li>3.20.7</li><li>3.20.8</li><li>3.20.9</li><li>3.21</li><li>3.21.0</li><li>3.21.1</li><li>3.21.10</li><li>3.21.2</li><li>3.21.3</li><li>3.21.4</li><li>3.21.5</li><li>3.21.6</li><li>3.21.7</li><li>3.21.8</li><li>3.21.9</li><li>3.22</li><li>3.22.0</li><li>3.22.1</li><li>3.22.2</li><li>3.22.3</li><li>3.22.4</li><li>3.22.5</li><li>3.22.6</li><li>3.22.7</li><li>3.22.8</li><li>3.23</li><li>3.23.0</li><li>3.23.2</li><li>3.23.3</li><li>3.23.4</li><li>3.23.5</li><li>3.23.6</li><li>3.23.7</li><li>3.23.8</li><li>3.24</li><li>3.24.0</li><li>3.24.1</li><li>3.24.2</li><li>3.24.3</li><li>3.24.4</li><li>3.25</li><li>3.25.0</li><li>3.25.1</li><li>3.3</li><li>3.4</li><li>3.5</li><li>3.6</li><li>3.6.5</li><li>3.7</li><li>3.7.3</li><li>3.8</li><li>3.8.4</li><li>3.8.5</li><li>3.9</li><li>3.9.2</li><li>3.9.3</li><li>3.9.4</li><li>3.9.5</li><li>3.9.6</li><li>edge</li><li>latest</li></ul></td></tr>
+        
+      </tbody>
+    </table>
+        
+      </div>
+    </details>
+    
+    
+    
+    <details class="an" id="provenance">
+      <summary>
+        <span>provenance</span>
+        <span class="st-pass">✓</span>
+      </summary>
+      <div class="an-body">
+        
+          <table>
+      <tbody>
+        
+        <tr><th>analyzer</th><td>provenance</td></tr>
+        
+        <tr><th>repository</th><td>library/alpine</td></tr>
+        
+        <tr><th>tag</th><td>sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f</td></tr>
+        
+        <tr><th>has_provenance</th><td><span class="badge badge-fail">no</span></td></tr>
+        
+        <tr><th>has_cosign_signature</th><td><span class="badge badge-fail">no</span></td></tr>
+        
+        <tr><th>signatures</th><td><em>none</em></td></tr>
+        
+        <tr><th>verified_signers</th><td><em>none</em></td></tr>
+        
+        <tr><th>signatures_complete</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+        <tr><th>signature_gaps</th><td><em>none</em></td></tr>
+        
+        <tr><th>source_tracked</th><td><span class="badge badge-fail">no</span></td></tr>
+        
+        <tr><th>indicators_count</th><td>0</td></tr>
+        
+        <tr><th>indicators</th><td><em>none</em></td></tr>
+        
+      </tbody>
+    </table>
+        
+      </div>
+    </details>
+    
+    
+    
+    <details class="an" id="size">
+      <summary>
+        <span>size</span>
+        <span class="st-pass">✓</span>
+      </summary>
+      <div class="an-body">
+        
+          <table>
+      <tbody>
+        
+        <tr><th>analyzer</th><td>size</td></tr>
+        
+        <tr><th>repository</th><td>library/alpine</td></tr>
+        
+        <tr><th>tag</th><td>sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f</td></tr>
+        
+        <tr><th>multi_arch</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+        <tr><th>total_compressed_bytes</th><td>3794968</td></tr>
+        
+        <tr><th>total_compressed_human</th><td>3.6 MB</td></tr>
+        
+        <tr><th>layer_count</th><td>1</td></tr>
+        
+        <tr><th>config_size_bytes</th><td>0</td></tr>
+        
+        <tr><th>layers</th><td><em>none</em></td></tr>
+        
+        <tr><th>platforms</th><td><table>
+    <thead><tr><th>platform</th><th>compressed_bytes</th><th>compressed_human</th><th>layer_count</th></tr></thead>
+    <tbody>
+      
+      <tr><td>linux/amd64</td><td>3794968</td><td>3.6 MB</td><td>1</td></tr>
+      
+      <tr><td>linux/arm/v6</td><td>3502017</td><td>3.3 MB</td><td>1</td></tr>
+      
+      <tr><td>linux/arm/v7</td><td>3216032</td><td>3.1 MB</td><td>1</td></tr>
+      
+      <tr><td>linux/arm64/v8</td><td>4128008</td><td>3.9 MB</td><td>1</td></tr>
+      
+      <tr><td>linux/386</td><td>3613959</td><td>3.4 MB</td><td>1</td></tr>
+      
+      <tr><td>linux/ppc64le</td><td>3726051</td><td>3.6 MB</td><td>1</td></tr>
+      
+      <tr><td>linux/riscv64</td><td>3513512</td><td>3.4 MB</td><td>1</td></tr>
+      
+      <tr><td>linux/s390x</td><td>3643833</td><td>3.5 MB</td><td>1</td></tr>
+      
+    </tbody>
+  </table></td></tr>
+        
+      </tbody>
+    </table>
+        
+      </div>
+    </details>
+    
+    
+    
+    <details class="an" id="versioning">
+      <summary>
+        <span>versioning</span>
+        <span class="st-pass">✓</span>
+      </summary>
+      <div class="an-body">
+        
+          <table>
+      <tbody>
+        
+        <tr><th>analyzer</th><td>versioning</td></tr>
+        
+        <tr><th>repository</th><td>library/alpine</td></tr>
+        
+        <tr><th>total_tags</th><td>236</td></tr>
+        
+        <tr><th>dominant_pattern</th><td>semver</td></tr>
+        
+        <tr><th>semver_compliant_percentage</th><td>98.7</td></tr>
+        
+        <tr><th>patterns</th><td><table>
+    <thead><tr><th>pattern</th><th>count</th><th>percentage</th><th>examples</th></tr></thead>
+    <tbody>
+      
+      <tr><td>named</td><td>3</td><td>1.3</td><td>[&#39;3.17.0_rc1&#39;, &#39;edge&#39;, &#39;latest&#39;]</td></tr>
+      
+      <tr><td>numeric</td><td>63</td><td>26.7</td><td>[&#39;2.6&#39;, &#39;2.7&#39;, &#39;20190228&#39;, &#39;20190408&#39;, &#39;20190508&#39;, &#39;20190707&#39;, &#39;20190809&#39;, &#39;20190925&#39;, &#39;20191114&#39;, &#39;20191219&#39;]</td></tr>
+      
+      <tr><td>semver</td><td>169</td><td>71.6</td><td>[&#39;3.10.0&#39;, &#39;3.10.1&#39;, &#39;3.10.2&#39;, &#39;3.10.3&#39;, &#39;3.10.4&#39;, &#39;3.10.5&#39;, &#39;3.10.6&#39;, &#39;3.10.7&#39;, &#39;3.10.8&#39;, &#39;3.10.9&#39;]</td></tr>
+      
+      <tr><td>semver-prerelease</td><td>1</td><td>0.4</td><td>[&#39;3.15.0-rc.4&#39;]</td></tr>
+      
+    </tbody>
+  </table></td></tr>
+        
+        <tr><th>variants</th><td><em>none</em></td></tr>
+        
+        <tr><th>aliases</th><td><ul><li>2.6</li><li>2.7</li><li>20190228</li><li>20190408</li><li>20190508</li><li>20190707</li><li>20190809</li><li>20190925</li><li>20191114</li><li>20191219</li><li>20200122</li><li>20200319</li><li>20200428</li><li>20200626</li><li>20200917</li><li>20201218</li><li>20210212</li><li>20210730</li><li>20210804</li><li>20220316</li><li>20220328</li><li>20220715</li><li>20221110</li><li>20230208</li><li>20230329</li><li>20230901</li><li>20231219</li><li>20240315</li><li>20240329</li><li>20240606</li><li>20240807</li><li>20240923</li><li>20250108</li><li>20251224</li><li>20260127</li><li>20260805</li><li>20261128</li><li>3</li><li>3.1</li><li>3.10</li><li>3.10.0</li><li>3.10.1</li><li>3.10.2</li><li>3.10.3</li><li>3.10.4</li><li>3.10.5</li><li>3.10.6</li><li>3.10.7</li><li>3.10.8</li><li>3.10.9</li><li>3.11</li><li>3.11.0</li><li>3.11.10</li><li>3.11.11</li><li>3.11.12</li><li>3.11.13</li><li>3.11.2</li><li>3.11.3</li><li>3.11.5</li><li>3.11.6</li><li>3.11.7</li><li>3.11.8</li><li>3.11.9</li><li>3.12</li><li>3.12.0</li><li>3.12.1</li><li>3.12.10</li><li>3.12.11</li><li>3.12.12</li><li>3.12.2</li><li>3.12.3</li><li>3.12.4</li><li>3.12.5</li><li>3.12.6</li><li>3.12.7</li><li>3.12.8</li><li>3.12.9</li><li>3.13</li><li>3.13.0</li><li>3.13.1</li><li>3.13.10</li><li>3.13.11</li><li>3.13.12</li><li>3.13.2</li><li>3.13.3</li><li>3.13.4</li><li>3.13.5</li><li>3.13.6</li><li>3.13.7</li><li>3.13.8</li><li>3.13.9</li><li>3.14</li><li>3.14.0</li><li>3.14.1</li><li>3.14.10</li><li>3.14.2</li><li>3.14.3</li><li>3.14.4</li><li>3.14.5</li><li>3.14.6</li><li>3.14.7</li><li>3.14.8</li><li>3.14.9</li><li>3.15</li><li>3.15.0</li><li>3.15.0-rc.4</li><li>3.15.1</li><li>3.15.10</li><li>3.15.11</li><li>3.15.2</li><li>3.15.3</li><li>3.15.4</li><li>3.15.5</li><li>3.15.6</li><li>3.15.7</li><li>3.15.8</li><li>3.15.9</li><li>3.16</li><li>3.16.0</li><li>3.16.1</li><li>3.16.2</li><li>3.16.3</li><li>3.16.4</li><li>3.16.5</li><li>3.16.6</li><li>3.16.7</li><li>3.16.8</li><li>3.16.9</li><li>3.17</li><li>3.17.0</li><li>3.17.0_rc1</li><li>3.17.1</li><li>3.17.10</li><li>3.17.2</li><li>3.17.3</li><li>3.17.4</li><li>3.17.5</li><li>3.17.6</li><li>3.17.7</li><li>3.17.8</li><li>3.17.9</li><li>3.18</li><li>3.18.0</li><li>3.18.10</li><li>3.18.11</li><li>3.18.12</li><li>3.18.2</li><li>3.18.3</li><li>3.18.4</li><li>3.18.5</li><li>3.18.6</li><li>3.18.7</li><li>3.18.8</li><li>3.18.9</li><li>3.19</li><li>3.19.0</li><li>3.19.1</li><li>3.19.2</li><li>3.19.3</li><li>3.19.4</li><li>3.19.5</li><li>3.19.6</li><li>3.19.7</li><li>3.19.8</li><li>3.19.9</li><li>3.2</li><li>3.20</li><li>3.20.0</li><li>3.20.1</li><li>3.20.10</li><li>3.20.2</li><li>3.20.3</li><li>3.20.4</li><li>3.20.5</li><li>3.20.6</li><li>3.20.7</li><li>3.20.8</li><li>3.20.9</li><li>3.21</li><li>3.21.0</li><li>3.21.1</li><li>3.21.10</li><li>3.21.2</li><li>3.21.3</li><li>3.21.4</li><li>3.21.5</li><li>3.21.6</li><li>3.21.7</li><li>3.21.8</li><li>3.21.9</li><li>3.22</li><li>3.22.0</li><li>3.22.1</li><li>3.22.2</li><li>3.22.3</li><li>3.22.4</li><li>3.22.5</li><li>3.22.6</li><li>3.22.7</li><li>3.22.8</li><li>3.23</li><li>3.23.0</li><li>3.23.2</li><li>3.23.3</li><li>3.23.4</li><li>3.23.5</li><li>3.23.6</li><li>3.23.7</li><li>3.23.8</li><li>3.24</li><li>3.24.0</li><li>3.24.1</li><li>3.24.2</li><li>3.24.3</li><li>3.24.4</li><li>3.25</li><li>3.25.0</li><li>3.25.1</li><li>3.3</li><li>3.4</li><li>3.5</li><li>3.6</li><li>3.6.5</li><li>3.7</li><li>3.7.3</li><li>3.8</li><li>3.8.4</li><li>3.8.5</li><li>3.9</li><li>3.9.2</li><li>3.9.3</li><li>3.9.4</li><li>3.9.5</li><li>3.9.6</li><li>edge</li><li>latest</li></ul></td></tr>
+        
+        <tr><th>release_lines</th><td><ul><li>20261128</li></ul></td></tr>
+        
+      </tbody>
+    </table>
+        
+      </div>
+    </details>
+    
+    
+    
+    <details class="an" id="secrets">
+      <summary>
+        <span>secrets</span>
+        <span class="st-pass">✓</span>
+      </summary>
+      <div class="an-body">
+        
+          <table>
+      <tbody>
+        
+        <tr><th>analyzer</th><td>secrets</td></tr>
+        
+        <tr><th>repository</th><td>library/alpine</td></tr>
+        
+        <tr><th>tag</th><td>sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f</td></tr>
+        
+        <tr><th>scanner_version</th><td>trufflehog 3.95.3</td></tr>
+        
+        <tr><th>secrets_count</th><td>0</td></tr>
+        
+        <tr><th>verified_count</th><td>0</td></tr>
+        
+        <tr><th>findings</th><td><em>none</em></td></tr>
+        
+      </tbody>
+    </table>
+        
+      </div>
+    </details>
+    
+    
+    
+    <details class="an" id="metadata">
+      <summary>
+        <span>metadata</span>
+        <span class="st-pass">✓</span>
+      </summary>
+      <div class="an-body">
+        
+          <table>
+      <tbody>
+        
+        <tr><th>analyzer</th><td>metadata</td></tr>
+        
+        <tr><th>metadata</th><td><table>
+      <tbody>
+        
+      </tbody>
+    </table></td></tr>
+        
+        <tr><th>metadata_validation</th><td><table>
+      <tbody>
+        
+        <tr><th>ci.platform</th><td><table>
+      <tbody>
+        
+        <tr><th>valid</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+        <tr><th>ci.job.id</th><td><table>
+      <tbody>
+        
+        <tr><th>valid</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+        <tr><th>ci.job.url</th><td><table>
+      <tbody>
+        
+        <tr><th>valid</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+        <tr><th>valid</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+        <tr><th>schema_sources</th><td><em>none</em></td></tr>
+        
+        <tr><th>enforcement</th><td>enforcing</td></tr>
+        
+      </tbody>
+    </table>
+        
+      </div>
+    </details>
+    
+    
+
+    <footer>Generated by regis 0.45.0 on 2026-12-19 15:45 UTC</footer>
+  </main>
+</div>
+</body>
+</html>
