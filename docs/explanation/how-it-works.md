@@ -28,6 +28,13 @@ is not judged again. `remediate:` (`upgradePackages`) is applied only to an oper
 orders remediated, and the repaired image is judged before it is placed. That needs a `knock` with
 remediation orders (`remediate:` and `--applied-out`); an older one refuses the plan.
 
+Each approved operation, and each held image `uske` approves, hands `knock` the regis report its
+digest was judged on (`evidence.report`, a JSON copied from the results under `evidence/` beside
+the approved file). `knock` signs that report on what it admits, with the verdict (a SLSA VSA), and
+admits nothing without it. `uske` keeps the JSON of every report it cites, under the same name. A
+source whose report is gone is withheld and recorded `inconclusive` (`uske/report-missing`): the
+next screening judges it again.
+
 An image goes through the transit, held and judged before it is placed, for one of two reasons:
 `uske` orders it repaired, or its transform **alters behavior** (`setUser`, `removePackages`).
 `knock` says which operations are in the second case: its plan marks them `staged: true` and gives

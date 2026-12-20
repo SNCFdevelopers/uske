@@ -13,6 +13,7 @@ digest and is withheld.
 from __future__ import annotations
 
 import copy
+from pathlib import PurePosixPath
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -29,6 +30,7 @@ REMEDIATION_REFUSED = "uske/remediation-refused"
 REMEDIATION_UNDECLARED = "uske/remediation-undeclared"
 TRANSFORMATION_REFUSED = "uske/transformation-refused"
 NO_TRANSIT = "uske/no-transit"
+REPORT_MISSING = "uske/report-missing"
 
 
 class KnockInputError(ValueError):
@@ -43,6 +45,12 @@ class _Knock(BaseModel):
     model_config = ConfigDict(strict=True, extra="allow")
 
 
+class Evidence(_Knock):
+    """What uske hands knock to attest: the regis report a digest was judged on (knock #376)."""
+
+    report: str
+
+
 class PlannedOperation(_Knock):
     policy: str
     source: str
@@ -51,6 +59,7 @@ class PlannedOperation(_Knock):
     staged: bool = False
     remediated: bool = False
     transformVersion: str | None = None
+    evidence: Evidence | None = None  # written by uske (`approve`), never by knock
 
 
 class ReconcilePlan(_Knock):
@@ -85,6 +94,9 @@ class StagedEntry(_Knock):
     stagedDigest: str
     epoch: str | None = None
     transformVersion: str | None = None
+    evidence: Evidence | None = (
+        None  # written by uske (`approve --staged`), never by knock
+    )
 
 
 class StagedRebuilds(_Knock):
@@ -118,6 +130,29 @@ def prepare(policy: Policy) -> dict:
     doc = copy.deepcopy(policy.document)
     doc.setdefault("spec", {})["admit"] = True
     return doc
+
+
+def judged_report(lines: list[dict], digest: str) -> str | None:
+    """The report `digest` was last judged on, as its line cites it.
+
+    A closing line (`rebuilt`) cites the held image's report, and a placement line (`placed`)
+    judges nothing: neither is the digest's own judgment.
+    """
+    found = None
+    for line in lines:
+        if (
+            line.get("digest") == digest
+            and line.get("report")
+            and not line.get("rebuilt")
+            and not line.get("placed")
+        ):
+            found = line["report"]
+    return found
+
+
+def report_json(report: str) -> str:
+    """The JSON a cited report was rendered from: kept beside it, under the same name."""
+    return str(PurePosixPath(report).with_suffix(".json"))
 
 
 def operations(plan: dict, policy: Policy) -> list[dict]:

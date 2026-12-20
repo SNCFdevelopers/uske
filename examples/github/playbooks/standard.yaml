@@ -14,34 +14,31 @@ spec:
   tiers:
     - id: direct-placement
       name: Direct placement
-      condition:
-        and:
-          - { var: rules.cve-critical-os-fixable.passed }
-          - { var: rules.cve-critical-os-unfixed.passed }
-          - { var: rules.cve-critical-embedded.passed }
-          - { var: rules.no-secret.passed }
-          - { var: rules.no-licence-toxique.passed }
-          - { var: rules.no-root.passed }
-          - { var: rules.freshness.passed }
+      condition: >-
+        rules["cve-critical-os-fixable"].passed &&
+        rules["cve-critical-os-unfixed"].passed &&
+        rules["cve-critical-embedded"].passed &&
+        rules["no-secret"].passed &&
+        rules["no-licence-toxique"].passed &&
+        rules["no-root"].passed &&
+        rules["freshness"].passed
 
     - id: remediation-required
       name: Remediation required, then placement
-      condition:
-        and:
-          - { var: rules.no-secret.passed }
-          - { var: rules.no-licence-toxique.passed }
-          # Only `cve-critical-os-fixable` may fail here: remediation fixes it.
-          - { var: rules.cve-critical-os-unfixed.passed }
-          - { var: rules.cve-critical-embedded.passed }
+      # Only `cve-critical-os-fixable` may fail here: remediation fixes it.
+      condition: >-
+        rules["no-secret"].passed &&
+        rules["no-licence-toxique"].passed &&
+        rules["cve-critical-os-unfixed"].passed &&
+        rules["cve-critical-embedded"].passed
 
     - id: quarantine
       name: Quarantine
-      condition:
-        or:
-          - { "!": [{ var: rules.no-secret.passed }] }
-          - { "!": [{ var: rules.no-licence-toxique.passed }] }
-          - { "!": [{ var: rules.cve-critical-os-unfixed.passed }] }
-          - { "!": [{ var: rules.cve-critical-embedded.passed }] }
+      condition: >-
+        !rules["no-secret"].passed ||
+        !rules["no-licence-toxique"].passed ||
+        !rules["cve-critical-os-unfixed"].passed ||
+        !rules["cve-critical-embedded"].passed
 
   rules:
     # ===== BLOCKING: nothing remediates them =====
@@ -74,32 +71,32 @@ spec:
     # only where a fix exists: only the first rule is `curable`.
     # `curable`: a remediation order from the orchestrator fixes this failure.
     # It is the only tag the orchestrator reads in the rules.
-    # All three read the same list of types (anchor `os-packages`): a mistake in
+    # All three read the same list of types (`["deb", "apk"]`): a mistake in
     # the list sends to quarantine, never to remediation.
     - provider: cve
-      criterion: cve-count-by-package
+      criterion: cve-matching
       slug: cve-critical-os-fixable
       level: critical
       tags: [version, discriminant, curable]
       options:
-        { level: critical, max_count: 0, package_types: &os-packages [deb, apk], fix: available }
+        where: 'v.Severity == "CRITICAL" && v.PkgType in ["deb", "apk"] && v.Fixed'
 
     - provider: cve
-      criterion: cve-count-by-package
+      criterion: cve-matching
       slug: cve-critical-os-unfixed
       level: critical
       tags: [version, discriminant, redhibitoire]
       options:
-        { level: critical, max_count: 0, package_types: *os-packages, fix: unavailable }
+        where: 'v.Severity == "CRITICAL" && v.PkgType in ["deb", "apk"] && !v.Fixed'
 
     # Binaries, modules (Go, Java…) and types the scanner cannot name.
     - provider: cve
-      criterion: cve-count-by-package
+      criterion: cve-matching
       slug: cve-critical-embedded
       level: critical
       tags: [version, discriminant, redhibitoire]
       options:
-        { level: critical, max_count: 0, package_types: *os-packages, exclude_package_types: true }
+        where: 'v.Severity == "CRITICAL" && !(v.PkgType in ["deb", "apk"])'
 
     # Fixes of every severity: decides nothing any more, stays readable in the report.
     - provider: cve

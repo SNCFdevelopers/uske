@@ -228,6 +228,7 @@ class _Screening:
             self.epoch,
             self.run,
             p.approve_lines,
+            p.approved.parent,
         )
         p.approved.write_text(json.dumps(approved, indent=2))
         self.summary["approved"], self.summary["ordered"] = (
@@ -238,6 +239,12 @@ class _Screening:
             print(
                 f"warning: {name}: {count['discarded']['no-transit']} source(s) to repair "
                 "recorded inconclusive (uske/no-transit): pass --transit to have them repaired",
+                file=sys.stderr,
+            )
+        if count["discarded"].get("report-missing"):
+            print(
+                f"warning: {name}: {count['discarded']['report-missing']} source(s) without a "
+                "judged report to hand knock, recorded inconclusive (uske/report-missing)",
                 file=sys.stderr,
             )
         # record-approve
@@ -283,7 +290,9 @@ class _Screening:
         # record
         self.record("record-held", lines=p.staged_lines)
         # approve
-        approved, count = approve_staged(self.policy, self.results, p.staged)
+        approved, count = approve_staged(
+            self.policy, self.results, p.staged, p.staged_approved.parent
+        )
         p.staged_approved.write_text(json.dumps(approved, indent=2))
         if not count["approved"]:
             return
@@ -357,13 +366,13 @@ class _Screening:
         """Copy the reports next to the journal, before the line that cites them is written (D5).
 
         The line cites the Markdown, else the HTML, else the JSON, relative to the results
-        directory. The report is named after the epoch, or the first free name after it
-        (`<epoch>-2`, `<epoch>-3`…): a report already there is never rewritten. A judged-only
-        screening writes nothing there: its line cites the report in the work directory.
+        directory. The JSON is always kept beside it, under the same name: knock signs it on
+        what it admits (`evidence.report`). The report is named after the epoch, or the first
+        free name after it (`<epoch>-2`, `<epoch>-3`…): a report already there is never
+        rewritten. A judged-only screening writes nothing there: its line cites the report in
+        the work directory.
         """
-        written = [ext for ext in ("md", "html") if (out / f"report.{ext}").is_file()]
-        if not written and (out / "report.json").is_file():
-            written = ["json"]
+        written = [ext for ext in REPORT_EXTS if (out / f"report.{ext}").is_file()]
         if not written:
             return None
         if self.judge_only:

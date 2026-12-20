@@ -116,3 +116,27 @@ class OverriddenTest(unittest.TestCase):
         )
         self.assertEqual(len(kept), 1)
         self.assertEqual(refused, [])
+
+
+class JudgedReport(unittest.TestCase):
+    """The report handed to knock is the digest's own judgment, never a closing line's."""
+
+    def test_the_last_own_judgment_wins(self):
+        from uske import gate
+
+        lines = [
+            {"digest": "sha256:a", "state": "remediation-required", "report": "r/1.md"},
+            {"digest": "sha256:a", "state": "direct-placement", "placed": "sha256:p"},
+            {
+                "digest": "sha256:a",
+                "state": "quarantine",
+                "report": "r/held.md",
+                "rebuilt": "sha256:h",
+            },
+            {"digest": "sha256:b", "state": "direct-placement", "report": "r/b.md"},
+        ]
+        self.assertEqual(gate.judged_report(lines, "sha256:a"), "r/1.md")
+        self.assertEqual(gate.judged_report(lines, "sha256:c"), None)
+        self.assertEqual(
+            gate.report_json("reports/p/d/20261220.md"), "reports/p/d/20261220.json"
+        )

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # What knock attached to a placed image, verified with knock's key before anything is shown:
-# the image signature, the provenance (policy, source, source digest — the `digest` of the
-# result line) and each SBOM. Any verification failure prints nothing and exits 1.
+# the image signature, its lineage (SLSA dependency/v1 for a copy, SLSA Provenance v1 for a
+# rebuild: the source and its digest, the `digest` of the result line), the regis report the
+# admission was judged on, the verdict (SLSA VSA) and each SBOM. Any verification failure
+# prints nothing and exits 1.
 #
 #   deploy/kind/attestations.sh 2.0
 #   COSIGN_PUB=other.pub deploy/kind/attestations.sh 2.0   # must fail
@@ -24,16 +26,42 @@ until curl -sk -o /dev/null "https://localhost:18082/v2/"; do sleep 1; done
 flags=(--key "$key" --new-bundle-format --insecure-ignore-tlog --allow-insecure-registry)
 cosign verify "${flags[@]}" "$IMAGE" > "$work/signature.json" 2>/dev/null \
   || { echo "$IMAGE: signature not verified with $key" >&2; exit 1; }
-for type in https://knock.dev/predicate/transform/v1 spdxjson cyclonedx; do
-  cosign verify-attestation "${flags[@]}" --type "$type" "$IMAGE" 2>/dev/null \
-    | head -1 | jq '.payload | @base64d | fromjson' > "$work/${type##*/}.json" \
+verify() {  # verify <predicate type> <file>: the first statement of that type, decoded
+  cosign verify-attestation "${flags[@]}" --type "$1" "$IMAGE" 2>/dev/null \
+    | head -1 | jq '.payload | @base64d | fromjson' > "$2" && [[ -s "$2" ]]
+}
+DEPENDENCY=https://slsa.dev/dependency/v1
+PROVENANCE=https://slsa.dev/provenance/v1
+REPORT=https://regis.dev/predicate/report/v1
+VSA=https://slsa.dev/verification_summary/v1
+# A copy carries dependency/v1, a rebuild a provenance: one of the two, never neither.
+if verify "$DEPENDENCY" "$work/lineage.json"; then
+  lineage=$DEPENDENCY
+elif verify "$PROVENANCE" "$work/lineage.json"; then
+  lineage=$PROVENANCE
+else
+  echo "$IMAGE: no lineage attestation verified with $key" >&2; exit 1
+fi
+for pair in "report $REPORT" "vsa $VSA" "spdxjson spdxjson" "cyclonedx cyclonedx"; do
+  read -r name type <<<"$pair"
+  verify "$type" "$work/$name.json" \
     || { echo "$IMAGE: $type attestation not verified with $key" >&2; exit 1; }
 done
 
 echo "Image     $(jq -r '.[0].critical.image["docker-manifest-digest"]' "$work/signature.json")  signed by knock ✓"
 echo
-echo "Provenance (https://knock.dev/predicate/transform/v1) ✓"
-jq -r '.predicate | "  policy         \(.policy)\n  source         \(.source)\n  source_digest  \(.source_digest)\n  transformed    \(.transformed)"' "$work/v1.json"
+echo "Lineage ($lineage) ✓"
+if [[ $lineage == "$DEPENDENCY" ]]; then
+  jq -r '.predicate | "  policy         \(.knock.policy)\n  source         \(.upstream.registry)/\(.upstream.name):\(.upstream.version)\n  source_digest  sha256:\(.upstream.digest.sha256)\n  transformed    false"' "$work/lineage.json"
+else
+  jq -r '.predicate.buildDefinition | (.resolvedDependencies[] | select(.name == "source")) as $s | "  policy         \(.externalParameters.policy)\n  source         \($s.uri)\n  source_digest  sha256:\($s.digest.sha256)\n  transformed    true"' "$work/lineage.json"
+fi
+echo
+echo "Judged on ($REPORT) ✓"
+jq -r '.predicate | "  digest         \(.request.digest // .request.tag)\n  tier           \(.playbooks[0].tier_id // "none")"' "$work/report.json"
+echo
+echo "Verdict ($VSA) ✓"
+jq -r '.predicate | "  result         \(.verificationResult)\n  levels         \(.verifiedLevels | join(", "))\n  verified at    \(.timeVerified)"' "$work/vsa.json"
 echo
 echo "SBOM SPDX (https://spdx.dev/Document) ✓"
 jq -r '.predicate.packages | "  \(length) packages", (.[] | "  - \(.name) \(.versionInfo // "")")' "$work/spdxjson.json"

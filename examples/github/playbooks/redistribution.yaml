@@ -26,17 +26,15 @@ spec:
   tiers:
     - id: direct-placement
       name: Direct placement
-      condition:
-        and:
-          - { var: rules.no-secret.passed }
-          - { var: rules.no-licence-toxique.passed }
+      condition: >-
+        rules["no-secret"].passed &&
+        rules["no-licence-toxique"].passed
 
     - id: quarantine
       name: Quarantine
-      condition:
-        or:
-          - { "!": [{ var: rules.no-secret.passed }] }
-          - { "!": [{ var: rules.no-licence-toxique.passed }] }
+      condition: >-
+        !rules["no-secret"].passed ||
+        !rules["no-licence-toxique"].passed
 
   rules:
     # ===== BLOCKING: the only two, and they carry the whole decision =====

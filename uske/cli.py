@@ -476,12 +476,70 @@ def cmd_record(args) -> None:
     _json({"written": written, **({"stale": len(stale)} if stale else {})})
 
 
+def attach_evidence(
+    entries: list[dict],
+    digest_key: str,
+    policy: policies.Policy,
+    lines: list[dict],
+    store,
+    base: Path,
+) -> tuple[list[dict], list[dict]]:
+    """(the entries, each with `evidence.report`, the regis report its digest was judged on;
+    the entries with no such report to hand).
+
+    knock signs that report on what it admits, and refuses to admit without it (knock #376). The
+    JSON is copied from the store under `base/evidence/`, and named relative to `base`: the
+    directory of the document knock reads.
+    """
+    kept, missing, fetched = [], [], {}
+    for entry in entries:
+        digest = entry[digest_key]
+        if digest not in fetched:
+            fetched[digest] = None
+            report = gate.judged_report(lines, digest)
+            source = gate.report_json(report) if report else None
+            if source and store.report_exists(source):
+                relative = (
+                    Path("evidence") / policy.name / f"{digest.split(':')[-1]}.json"
+                )
+                target = base / relative
+                if not target.resolve().is_relative_to(base.resolve()):
+                    raise Failure(f"{target}: outside {base}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(store.get_report(source))
+                fetched[digest] = relative.as_posix()
+        if fetched[digest] is None:
+            missing.append(entry)
+        else:
+            kept.append({**entry, "evidence": {"report": fetched[digest]}})
+    return kept, missing
+
+
 def approve_staged(
-    policy: policies.Policy, results_dir: str | Path, staged: str | Path
+    policy: policies.Policy,
+    results_dir: str | Path,
+    staged: str | Path,
+    evidence_base: Path | None = None,
 ) -> tuple[dict, dict]:
-    """The held rebuilds this screening approves, and their count."""
-    lines = journal.open_store(results_dir).read(policy.name)
+    """The held rebuilds this screening approves, and their count.
+
+    With `evidence_base`, the directory the approved file is written to, each entry hands knock
+    the report its held digest was judged on; an entry without one is not promoted.
+    """
+    store = journal.open_store(results_dir)
+    lines = store.read(policy.name)
     approved = gate.approve_staged(read_staged(str(staged)), policy, lines)
+    if evidence_base is not None:
+        kept, missing = attach_evidence(
+            approved["entries"], "stagedDigest", policy, lines, store, evidence_base
+        )
+        approved = {**approved, "entries": kept}
+        for entry in missing:
+            print(
+                f"warning: {policy.name}: {entry['stagedDigest']}: no judged report to hand "
+                "knock: not promoted",
+                file=sys.stderr,
+            )
     return approved, {"approved": len(approved["entries"])}
 
 
@@ -493,9 +551,17 @@ def approve_plan(
     epoch: str,
     run: str,
     lines_out: str | Path | None = None,
+    evidence_base: Path | None = None,
 ) -> tuple[dict, dict]:
-    """The plan minus its refused operations, and its count; the transit lines go to `lines_out`."""
-    lines = journal.open_store(results_dir).read(policy.name)
+    """The plan minus its refused operations, and its count; the transit lines go to `lines_out`.
+
+    With `evidence_base`, the directory the approved plan is written to, each operation hands
+    knock the report its source digest was judged on (`evidence.report`). An operation without
+    one is withheld, and its source recorded inconclusive (`uske/report-missing`): the next
+    screening judges it again, and writes the report.
+    """
+    store = journal.open_store(results_dir)
+    lines = store.read(policy.name)
     approved, discarded, written = gate.approve(
         read_plan(str(plan)),
         policy,
@@ -505,6 +571,31 @@ def approve_plan(
         ts=_now(),
         run=run or None,
     )
+    if evidence_base is not None:
+        kept, missing = attach_evidence(
+            approved["operations"], "sourceDigest", policy, lines, store, evidence_base
+        )
+        approved = {**approved, "operations": kept}
+        if missing:
+            discarded["report-missing"] = len(missing)
+        last = results.last_verdicts(lines)
+        recorded = {line["digest"] for line in written}
+        for op in missing:
+            if op["sourceDigest"] in recorded:
+                continue
+            recorded.add(op["sourceDigest"])
+            source = last.get(op["sourceDigest"]) or {}
+            written.append(
+                results.ResultLine(
+                    ts=_now(),
+                    ref=source.get("ref") or f"{op['source']}:{op['sourceTag']}",
+                    digest=op["sourceDigest"],
+                    state=outcomes.Outcome.INCONCLUSIVE.value,
+                    ruleset=source.get("ruleset") or "none",
+                    reason=gate.REPORT_MISSING,
+                    run=run or None,
+                ).to_dict()
+            )
     count = {
         "approved": len(approved["operations"]),
         "ordered": gate.ordered(approved),
@@ -520,7 +611,9 @@ def approve_plan(
 def cmd_approve(args) -> None:
     policy = _policy(args.policy)
     if args.staged:
-        approved, count = approve_staged(policy, args.results, args.staged)
+        approved, count = approve_staged(
+            policy, args.results, args.staged, Path(args.out).parent
+        )
     else:
         approved, count = approve_plan(
             policy,
@@ -530,6 +623,7 @@ def cmd_approve(args) -> None:
             args.epoch,
             args.run_id,
             args.lines_out,
+            Path(args.out).parent,
         )
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)

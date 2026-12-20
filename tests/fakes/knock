@@ -8,7 +8,9 @@
 
 The policy is the directory's name; its plan is FAKE_PLANS/<name>.json (default: the fixtures),
 an empty plan if there is none. An approved operation is imported, unless it carries a remediation
-order: it is then held in the transit when one is given, withheld otherwise. An operation marked
+order: it is then held in the transit when one is given, withheld otherwise. An operation without a
+readable `evidence.report` is withheld (`report-missing`), and promote refuses an entry without
+one, as knock does for a policy that admits (uske always prepares one). An operation marked
 `staged` (its transform alters behavior) is held too; without a transit the whole apply fails,
 as knock refuses such a plan. Held and written digests derive from the source digest, and a held
 one from the transform version too (`held_digest`, `placed_digest`).
@@ -49,7 +51,21 @@ def write(path: str, value: dict) -> None:
     Path(path).write_text(json.dumps(value, indent=2))
 
 
+def readable(entry: dict, base: Path) -> bool:
+    """knock admits only with the report the entry was judged on: `evidence.report`, relative
+    to the document that names it."""
+    report = (entry.get("evidence") or {}).get("report")
+    if not report:
+        return False
+    try:
+        json.loads((base / report).read_text())
+    except (OSError, ValueError):
+        return False
+    return True
+
+
 def apply(argv: list[str], policy: str) -> None:
+    plan_dir = Path(option(argv, "--apply-plan")).parent
     plan = json.loads(Path(option(argv, "--apply-plan")).read_text())
     transit, staged_out = option(argv, "--stage-to"), option(argv, "--staged-out")
     applied, held = [], []
@@ -58,7 +74,9 @@ def apply(argv: list[str], policy: str) -> None:
         sys.exit(1)
     for op in plan.get("operations") or []:
         base = {k: op[k] for k in ("policy", "destination", "tag", "sourceDigest")}
-        if not op.get("remediate") and not op.get("staged"):
+        if not readable(op, plan_dir):  # uske always prepares `admit: true` (knock #376)
+            applied.append({**base, "kind": "withheld", "reason": "report-missing"})
+        elif not op.get("remediate") and not op.get("staged"):
             applied.append(
                 {**base, "kind": "imported", "writtenDigest": placed_digest(op["sourceDigest"])}
             )
@@ -94,6 +112,11 @@ def main(argv: list[str]) -> int:
             log.write(shlex.join(["knock", *argv]) + "\n")
     verb, policy = argv[0], Path(argv[1]).name
     if verb == "promote":
+        staged = Path(option(argv, "--staged"))
+        entries = json.loads(staged.read_text()).get("entries") or []
+        if not all(readable(e, staged.parent) for e in entries):
+            print("an admitted image is promoted only with its report", file=sys.stderr)
+            return 1
         return 1 if fails("promote", policy) else 0
     if "--plan-out" in argv:
         if fails("plan", policy):

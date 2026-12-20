@@ -151,6 +151,7 @@ class Parity(Fakes):
         staged_approved = work / "staged" / f"{name}.approved.json"
         applied = work / "applied" / f"{name}.json"
         approve_lines = work / "approve-lines" / f"{name}.json"
+        judged = work / "judged"  # the reports the classify steps hand record
         # prepare
         step("prepare", "--policy", path, "--out", str(directory / "policy.yaml"))
         # plan
@@ -190,13 +191,19 @@ class Parity(Fakes):
                     "--source-digest", item.get("source", ""),
                     "--epoch", item.get("epoch", ""), "--run", run,
                 )  # fmt: skip
+                # the classify template: the cited report and its JSON, kept for record
+                kept = judged / name / item["digest"]
+                kept.mkdir(parents=True, exist_ok=True)
+                for ext in ("md", "json"):
+                    if (reports / f"report.{ext}").is_file():
+                        shutil.copy(reports / f"report.{ext}", kept / f"{run}.{ext}")
             out.write_text(json.dumps(value))
 
         for item in todo:
             evaluate(item, "lines")
         # record
         record = ("record", "--policy", path, "--results", str(results))
-        step(*record, "--lines", str(work / "lines" / name))
+        step(*record, "--lines", str(work / "lines" / name), "--reports", str(judged))
         # approve
         count = step(
             "approve", "--policy", path, "--results", str(results), "--plan", str(plan),
@@ -241,7 +248,13 @@ class Parity(Fakes):
         )
         for item in held_items:
             evaluate(item, "staged-lines")
-        step(*record, "--lines", str(work / "staged-lines" / name))
+        step(
+            *record,
+            "--lines",
+            str(work / "staged-lines" / name),
+            "--reports",
+            str(judged),
+        )
         promoted = step(
             "approve", "--policy", path, "--results", str(results),
             "--staged", str(staged), "--out", str(staged_approved),

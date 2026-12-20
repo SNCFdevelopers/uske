@@ -1,5 +1,21 @@
 {
   "$defs": {
+    "Evidence": {
+      "additionalProperties": false,
+      "description": "What the orchestrator judged an operation on, handed to knock to attest (#376).",
+      "properties": {
+        "report": {
+          "description": "Path of the regis report (JSON) the verdict was reached on, relative to this document. knock checks that it judged the approved digest, and signs it on the placed digest as https://regis.dev/predicate/report/v1.",
+          "title": "Report",
+          "type": "string"
+        }
+      },
+      "required": [
+        "report"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
     "PlannedOperation": {
       "additionalProperties": false,
       "properties": {
@@ -51,6 +67,18 @@
             }
           ],
           "default": null
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Evidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Written by the orchestrator on an approved operation: what it was judged on. Not part of the key. Required when the policy admits: without it, or when the report judged another digest, the operation is withheld."
         },
         "remediated": {
           "default": false,

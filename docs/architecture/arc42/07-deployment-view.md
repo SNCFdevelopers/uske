@@ -132,8 +132,8 @@ trade-offs: change `github-action`, D1 to D7.
 
 `deploy/kind/up.sh` sets up a kind cluster, Argo Workflows, and Zot in place of Harbor (TLS, with a
 self-signed certificate authority that each tool receives through `SSL_CERT_FILE`). The
-`CronWorkflow` is suspended there: screenings are started by hand. `regis` 0.45.0 and `knock`
-0.20.0 are pinned there by digest. An S3 gateway (RustFS) holds the artifact repository there,
+`CronWorkflow` is suspended there: screenings are started by hand. `regis` 0.46.0 and `knock`
+0.21.0 are pinned there by digest. An S3 gateway (RustFS) holds the artifact repository there,
 with the `artifact-repositories` configmap; both ceilings stay at 1, and its patches target the
 parent's and the child's templates. `up.sh repair` adds `buildkitd` and two sources to remediate;
 `buildkitd` listens **in cleartext** on the cluster network there, which is acceptable only for a
