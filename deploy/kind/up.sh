@@ -52,6 +52,33 @@ done'
     volumes: [{name: "ca", secret: {secretName: "registry-ca"}}]}}')"
 }
 
+# Load local images into the node.
+# ponytail: through an archive; `kind load docker-image` fails on Docker Desktop's containerd
+# store for multi-platform images. Zot, regis and knock (published, public on ghcr.io) are pulled
+# by the node.
+load() {
+  local archive image
+  archive="$(mktemp)"
+  for image in "$@"; do
+    docker save -o "$archive" "$image"
+    kind load image-archive --name "$CLUSTER" "$archive"
+  done
+  rm -f "$archive"
+}
+
+# Push "repository:tag=local image" pairs to the bench registry, from the node, which already holds
+# the images and reaches the service IP (the Docker Desktop daemon lives in a VM and cannot see a
+# host port-forward).
+push() {
+  local node="$CLUSTER-control-plane" ip platform pair
+  ip="$(kubectl -n "$NS" get svc registry -o jsonpath='{.spec.clusterIP}')"
+  platform="linux/$(docker exec "$node" uname -m | sed 's/aarch64/arm64/;s/x86_64/amd64/')"  # only this one is on the node
+  for pair in "$@"; do
+    docker exec "$node" ctr -n k8s.io images tag --force "docker.io/library/${pair#*=}" "$ip:5000/${pair%%=*}" >/dev/null
+    docker exec "$node" ctr -n k8s.io images push --local --skip-verify --platform "$platform" "$ip:5000/${pair%%=*}" >/dev/null
+  done
+}
+
 if [[ "${1:-}" == "down" ]]; then
   kind delete cluster --name "$CLUSTER"
   exit 0
@@ -59,15 +86,17 @@ fi
 
 # The rebuild path, on a cluster `up.sh` has built (change issue-transformation). Apart from the
 # default bench on purpose: one pass of it holds tens of gigabytes of layers in the node. It adds
-# buildkitd, which knock drives to rebuild, and two sources the full playbook sends to repair:
-# one comes out repaired and is promoted, the other is refused and its source closed.
+# buildkitd, which knock drives to rebuild, and two sources the `repair-demo` playbook sends to
+# repair: one comes out repaired and is promoted, the other is refused and its source closed.
 if [[ "${1:-}" == "repair" ]]; then
   kubectl config use-context "kind-$CLUSTER" >/dev/null
   kubectl -n "$NS" apply -f "$HERE/buildkitd.yaml"
   kubectl -n "$NS" rollout status deploy/buildkitd --timeout=180s
   mirror "
-docker.io/library/alpine@sha256:02bb6f428431fbc2809c5d1b41eab5a68350194fb508869a33cb1af4444c9b11 mirror/alpine:3.18.0
-docker.io/library/redis@sha256:c45b9ac48fde5e7ffc59e785719165511b1327151c392c891c2f552a83446847 mirror/redis-repair:7.2.0"
+docker.io/library/alpine@sha256:02bb6f428431fbc2809c5d1b41eab5a68350194fb508869a33cb1af4444c9b11 mirror/alpine:3.18.0"
+  docker build -q --provenance=false -t candidate-npm:dev "$HERE/candidate-npm"
+  load candidate-npm:dev
+  push producer/npm:1.0=candidate-npm:dev
   echo "Rebuild path ready. Screen the two sources to repair:"
   echo "  kubectl -n $NS create -f $HERE/repair.yaml && kubectl -n $NS get wf -w"
   exit 0
@@ -246,15 +275,7 @@ printf 'FROM scratch\nCOPY README.md /README.md\n' | docker build -q --provenanc
 # A candidate with packages that passes regis: a Go binary on scratch (for Dependency-Track).
 docker build -q --provenance=false -t candidate-go:dev "$HERE/candidate-go"
 docker pull -q "$KNOCK" >/dev/null
-# ponytail: through an archive; `kind load docker-image` fails on Docker Desktop's containerd
-# store for multi-platform images. Zot, regis and knock (published, public on ghcr.io) are pulled
-# by the node.
-archive="$(mktemp)"
-for image in uske:dev candidate-empty:dev candidate-go:dev; do
-  docker save -o "$archive" "$image"
-  kind load image-archive --name "$CLUSTER" "$archive"
-done
-rm -f "$archive"
+load uske:dev candidate-empty:dev candidate-go:dev
 
 # 4. TLS and secrets. A self-signed CA and Zot's certificate; a trust bundle (public CAs, which
 # grype needs for its database, plus ours) handed to every tool through SSL_CERT_FILE; knock's
@@ -335,16 +356,7 @@ kubectl -n "$NS" run trust-key --rm -i --restart=Never --image=uske:dev --overri
 #    1.0 is a scratch image holding one file (no package). 2.0 is a Go binary on scratch whose
 #    dependency has known advisories: placed (CVE rules only warn in redistribution), then
 #    watched by Dependency-Track (`up.sh dt`).
-# Pushed from the node, which already holds the image and reaches the service IP (the Docker
-# Desktop daemon lives in a VM and cannot see a host port-forward).
-NODE="$CLUSTER-control-plane"
-ip="$(kubectl -n "$NS" get svc registry -o jsonpath='{.spec.clusterIP}')"
-platform="linux/$(docker exec "$NODE" uname -m | sed 's/aarch64/arm64/;s/x86_64/amd64/')"  # only this one is on the node
-for pair in 1.0=docker.io/library/candidate-empty:dev 1.1=docker.io/library/uske:dev 2.0=docker.io/library/candidate-go:dev; do
-  tag="${pair%%=*}"
-  docker exec "$NODE" ctr -n k8s.io images tag --force "${pair#*=}" "$ip:5000/producer/app:$tag" >/dev/null
-  docker exec "$NODE" ctr -n k8s.io images push --local --skip-verify --platform "$platform" "$ip:5000/producer/app:$tag" >/dev/null
-done
+push producer/app:1.0=candidate-empty:dev producer/app:1.1=uske:dev producer/app:2.0=candidate-go:dev
 # No candidate list: each screening, knock's plan names what it would copy (D-30).
 
 # 7. Known products for the demonstration policies (change politiques-de-demonstration): copied

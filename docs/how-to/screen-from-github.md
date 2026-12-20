@@ -152,7 +152,12 @@ playbooks/
   standard.yaml         # track standard
   derogation.yaml       # track derogation
   redistribution.yaml   # track redistribution
+  repair-demo.yaml      # track repair-demo, for this repository's repair demonstrations
 ```
+
+`uske` orders a repair only when every critical rule that failed is tagged `curable`. In the
+example's `standard.yaml`, `no-root` is critical and not `curable`. An image that declares no user is
+then never repaired. `repair-demo.yaml` makes that rule a warning.
 
 To add a track, add its file. In a playbook, `uske` reads only the `id` of each tier
 (`direct-placement`, `remediation-required` or `quarantine`) and the rules tagged `curable`, the

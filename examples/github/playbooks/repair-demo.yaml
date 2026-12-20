@@ -1,0 +1,86 @@
+# `repair-demo` track: what the repair demonstrations are judged with, the GitHub example's and the
+# kind bench's (deploy/kind/repair.yaml). Not a rule set to copy: use `standard.yaml` for that.
+# The `standard` track can repair no image that declares no user: its `no-root` is critical and not
+# `curable`, and uske orders a repair only when every failed critical rule is.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/SNCFdevelopers/regis/main/regis/schemas/playbook/v1alpha1/playbook.schema.json
+apiVersion: regis.io/v1alpha1
+kind: Playbook
+metadata:
+  name: repair-demo
+  title: Repair demonstration
+  labels:
+    app.kubernetes.io/version: "1.0.0"
+
+spec:
+  tiers:
+    - id: direct-placement
+      name: Direct placement
+      condition: >-
+        rules["cve-critical-os-fixable"].passed &&
+        rules["cve-critical-os-unfixed"].passed &&
+        rules["cve-critical-embedded"].passed &&
+        rules["cve-high-embedded"].passed &&
+        rules["no-secret"].passed
+
+    - id: remediation-required
+      name: Remediation required, then placement
+      condition: >-
+        rules["no-secret"].passed &&
+        rules["cve-critical-os-unfixed"].passed &&
+        rules["cve-critical-embedded"].passed
+
+    - id: quarantine
+      name: Quarantine
+      condition: >-
+        !rules["no-secret"].passed ||
+        !rules["cve-critical-os-unfixed"].passed ||
+        !rules["cve-critical-embedded"].passed
+
+  rules:
+    - provider: secrets
+      criterion: verified-secrets
+      slug: no-secret
+      level: critical
+      tags: [version, redhibitoire]
+
+    # The only `curable` rule: a repair (`upgradePackages`) upgrades the system packages.
+    - provider: cve
+      criterion: cve-matching
+      slug: cve-critical-os-fixable
+      level: critical
+      tags: [version, discriminant, curable]
+      options:
+        where: 'v.Severity == "CRITICAL" && v.PkgType in ["deb", "apk"] && v.Fixed'
+
+    - provider: cve
+      criterion: cve-matching
+      slug: cve-critical-os-unfixed
+      level: critical
+      tags: [version, discriminant, redhibitoire]
+      options:
+        where: 'v.Severity == "CRITICAL" && v.PkgType in ["deb", "apk"] && !v.Fixed'
+
+    - provider: cve
+      criterion: cve-matching
+      slug: cve-critical-embedded
+      level: critical
+      tags: [version, discriminant, redhibitoire]
+      options:
+        where: 'v.Severity == "CRITICAL" && !(v.PkgType in ["deb", "apk"])'
+
+    # A warning, so that it does not prevent a repair order, but direct placement requires it: an
+    # image that still fails it once repaired is refused, and its source closed.
+    - provider: cve
+      criterion: cve-matching
+      slug: cve-high-embedded
+      level: warning
+      tags: [version]
+      options:
+        where: 'v.Severity == "HIGH" && !(v.PkgType in ["deb", "apk"])'
+
+    # Stays readable in the report, decides nothing here.
+    - provider: oci
+      criterion: user-blacklist
+      slug: no-root
+      level: warning
+      tags: [version, informatif]

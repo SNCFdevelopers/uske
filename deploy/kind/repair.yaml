@@ -9,3 +9,5 @@ spec:
   arguments:
     parameters:
       - {name: policies, value: deploy/kind/repair}
+      # The `repair-demo` track, the one playbook the GitHub example's repairs use too.
+      - {name: playbooks, value: examples/github/playbooks}

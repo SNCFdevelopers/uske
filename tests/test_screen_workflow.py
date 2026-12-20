@@ -674,6 +674,26 @@ class Example(unittest.TestCase):
                 playbooks.resolve(policy.track, EXAMPLE / "playbooks"), policy.name
             )
 
+    def test_a_policy_to_repair_is_judged_by_a_playbook_that_can_order_it(self) -> None:
+        # uske orders a repair only when every failed critical rule is curable, and the sources
+        # to repair declare no user: a critical `no-root` would close them all, unrepaired.
+        repaired = 0
+        for directory in (EXAMPLE / "policies", ROOT / "deploy" / "kind" / "repair"):
+            found, _ = policies.load_dir(str(directory))
+            for policy in found:
+                if not any(
+                    i.get("remediate") for i in policy.document["spec"]["imports"]
+                ):
+                    continue
+                repaired += 1
+                path = playbooks.resolve(policy.track, EXAMPLE / "playbooks")
+                with self.subTest(policy=policy.name):
+                    self.assertTrue(playbooks.curable(playbooks.load(path)))
+                    rules = load(path)["spec"]["rules"]
+                    no_root = next(r for r in rules if r.get("slug") == "no-root")
+                    self.assertNotEqual(no_root["level"], "critical")
+        self.assertEqual(repaired, 4)
+
 
 class MovingTag(unittest.TestCase):
     """Requirement *A moving tag follows each version*."""
