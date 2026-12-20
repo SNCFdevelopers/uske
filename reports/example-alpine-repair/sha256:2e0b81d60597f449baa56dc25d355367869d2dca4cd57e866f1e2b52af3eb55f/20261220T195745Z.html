@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>docker.io/library/alpine:sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f — regis report</title>
+  <style>
+    :root {
+      --bg:#fff; --fg:#18181b; --muted:#71717a; --line:#e4e4e7; --panel:#fafafa;
+      --crit:#991b1b; --crit-bg:#fef2f2; --high:#c2410c; --high-bg:#fff7ed;
+      --med:#a16207; --low:#166534; --low-bg:#f0fdf4; --accent:#18181b;
+    }
+    *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:system-ui,-apple-system,sans-serif; font-size:14px; line-height:1.5; color:var(--fg); background:var(--bg); }
+    .mono { font-family:ui-monospace,"SF Mono",Menlo,monospace; }
+    .muted { color:var(--muted); }
+    a { color:inherit; }
+    .layout { display:grid; grid-template-columns:200px 1fr; max-width:1200px; margin:0 auto; min-height:100vh; }
+    .sidebar { position:sticky; top:0; align-self:start; max-height:100vh; overflow:auto; background:var(--panel); border-right:1px solid var(--line); padding:1.25rem 1rem; }
+    .brand { font-weight:800; letter-spacing:.05em; margin-bottom:1rem; }
+    .toc a { display:flex; justify-content:space-between; gap:.5rem; text-decoration:none; color:var(--muted); padding:.2rem 0; font-size:13px; }
+    .toc a:hover { color:var(--fg); }
+    .st-fail { color:var(--crit); font-weight:700; }
+    .st-pass { color:var(--low); }
+    main { padding:1.5rem 2rem; min-width:0; }
+    header.rep { border-bottom:1px solid var(--line); padding-bottom:1rem; margin-bottom:1.25rem; }
+    header.rep h1 { font-size:1.3rem; word-break:break-all; }
+    header.rep .meta { display:grid; grid-template-columns:max-content 1fr; gap:.1rem .75rem; font-size:13px; margin-top:.5rem; }
+    header.rep .meta dt { font-weight:600; color:var(--muted); }
+    header.rep .meta dd { color:var(--fg); word-break:break-all; }
+    .verdict { margin:1rem 0 1.25rem; }
+    .hero { display:flex; align-items:center; gap:1rem; }
+    .ring { width:64px; height:64px; border-radius:50%; border:5px solid var(--accent); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:1.3rem; flex:0 0 auto; }
+    .verdict-headline { font-size:1.2rem; margin:0; }
+    .counts { color:var(--muted); font-size:13px; margin-top:.15rem; }
+    .verdict-badges { margin-top:.5rem; }
+    .pill, .badge { display:inline-block; padding:.12rem .5rem; border-radius:999px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.02em; }
+    .badge { border-radius:3px; }
+    .badge-critical { background:var(--crit-bg); color:var(--crit); }
+    .badge-high { background:var(--high-bg); color:var(--high); }
+    .badge-medium { background:#fefce8; color:var(--med); }
+    .badge-low { background:var(--low-bg); color:var(--low); }
+    .badge-pass, .badge-passed { background:var(--low-bg); color:var(--low); }
+    .badge-fail, .badge-failed { background:var(--crit-bg); color:var(--crit); }
+    .badge-warn, .badge-warning, .badge-incomplete { background:var(--high-bg); color:var(--high); }
+    .badge-none { background:var(--panel); color:var(--muted); }
+    .triage { border:1px solid var(--line); border-left:3px solid var(--high); border-radius:6px; background:var(--panel); padding:.75rem 1rem; margin:1rem 0; }
+    .triage.clear { border-left-color:var(--low); }
+    .triage h2 { font-size:.95rem; margin-bottom:.4rem; }
+    .triage table { width:100%; border-collapse:collapse; font-size:13px; margin:0; }
+    .triage td { padding:.25rem .4rem; border:none; border-top:1px solid var(--line); vertical-align:top; background:transparent; }
+    .triage-source { font-size:12px; margin:0 0 .4rem; }
+    .triage th { padding:.25rem .4rem; border:none; border-bottom:1px solid var(--line); text-align:left; font-size:11px; text-transform:uppercase; color:var(--muted); background:transparent; }
+    .sev { display:grid; grid-template-columns:repeat(4,1fr); gap:.5rem; margin:1rem 0; }
+    .sev .cell { border:1px solid var(--line); border-radius:6px; text-align:center; padding:.5rem; }
+    .sev .n { display:block; font-size:1.4rem; font-weight:800; line-height:1; }
+    .sev .l { font-size:11px; text-transform:uppercase; color:var(--muted); }
+    .sev .critical .n { color:var(--crit); } .sev .high .n { color:var(--high); }
+    .sev .medium .n { color:var(--med); } .sev .low .n { color:var(--low); }
+    h2.section-title { font-size:1rem; margin:1.5rem 0 .5rem; }
+    details.an { border:1px solid var(--line); border-radius:6px; margin:.75rem 0; }
+    details.an > summary { cursor:pointer; padding:.5rem .75rem; font-weight:700; list-style:none; display:flex; justify-content:space-between; align-items:center; }
+    details.an > summary::-webkit-details-marker { display:none; }
+    details.an > summary::before { content:"▸"; margin-right:.5rem; color:var(--muted); }
+    details.an[open] > summary::before { content:"▾"; }
+    details.an .an-body { padding:.25rem .75rem .75rem; }
+    details.an:target { border-color:var(--accent); }
+    table { border-collapse:collapse; width:100%; margin:.5rem 0; font-size:13px; }
+    th { background:var(--panel); text-align:left; padding:.4rem .75rem; border:1px solid var(--line); font-weight:600; color:#52525b; }
+    td { padding:.35rem .75rem; border:1px solid var(--line); vertical-align:top; }
+    ul { padding-left:1.2rem; } li { margin:.1rem 0; }
+    dl.scalars { display:grid; grid-template-columns:max-content 1fr; gap:.15rem .75rem; font-size:13px; }
+    dl.scalars dt { font-weight:600; color:var(--muted); }
+    em { color:var(--muted); font-style:normal; }
+    footer { margin-top:2rem; padding-top:1rem; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
+    @media (max-width:720px) {
+      .layout { grid-template-columns:1fr; }
+      .sidebar { position:sticky; top:0; max-height:none; height:auto; border-right:none; border-bottom:1px solid var(--line); padding:.6rem .75rem; z-index:5; }
+      .brand { display:inline-block; margin:0 .5rem 0 0; }
+      .toc { display:flex; gap:.4rem; overflow-x:auto; white-space:nowrap; }
+      .toc a { flex:0 0 auto; border:1px solid var(--line); border-radius:999px; padding:.2rem .6rem; }
+      .sev { grid-template-columns:repeat(2,1fr); }
+      main { padding:1rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">regis</div>
+    <nav class="toc">
+      <a href="#verdict"><span>Verdict</span></a>
+      <a href="#triage"><span>Triage</span></a>
+      
+      <a href="#oci"><span>oci</span><span class="st-fail">✗</span></a>
+      
+      <a href="#cve"><span>cve</span><span class="st-fail">✗</span></a>
+      
+      <a href="#secrets"><span>secrets</span><span class="st-pass">✓</span></a>
+      
+      <a href="#metadata"><span>metadata</span><span class="st-pass">✓</span></a>
+      
+    </nav>
+  </aside>
+
+  <main>
+    <header class="rep" id="top">
+      <h1>docker.io/library/alpine:sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f</h1>
+      <dl class="meta">
+        <dt>Registry</dt><dd>docker.io</dd>
+        <dt>Repository</dt><dd>library/alpine</dd>
+        <dt>Tag</dt><dd class="mono">sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f</dd>
+        
+        <dt>Digest</dt><dd class="mono">sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f</dd>
+        
+        
+        <dt>Analysis date</dt><dd>2026-12-20T19:59:14.219937+00:00</dd>
+        
+      </dl>
+    </header>
+
+    
+    <section id="verdict" class="verdict">
+      <div class="hero">
+        <div class="ring" aria-label="Score 67 out of 100">67</div>
+        <div>
+          <h2 class="verdict-headline">🏷️ Remediation required, then placement · 67/100</h2>
+          <p class="counts">4/6 rules · 2 failed · worst: 🟥 critical</p>
+        </div>
+      </div>
+      
+    </section>
+    
+
+    
+    
+    <section id="triage" class="triage ">
+      <h2>⚠ Attention required</h2>
+      
+      
+      <p class="triage-source">
+        Playbook <strong>Repair demonstration</strong> <span class="muted">1.0.0</span>
+        · ruleset <span class="mono">sha256:3527d464bf54eee02b940ecbb0768ea4491797e171f848842c09d4a9a2445694</span>
+      </p>
+      <table>
+        <thead><tr><th></th><th>Rule</th><th>Severity</th><th>Observed</th><th>Threshold</th><th>Detail</th></tr></thead>
+        <tbody>
+          
+          <tr class="rule-failed">
+            <td>✗</td>
+            <td><span class="mono">cve-critical-os-fixable</span><br><span class="muted">Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == &#34;not-fixed&#34; &amp;&amp; has(v.EPSS) &amp;&amp; v.EPSS &gt;= 0.1`.</span></td>
+            <td>critical</td>
+            <td><span class="mono">results.cve.vulnerabilities</span> = <strong>&lt;list of 47&gt;</strong></td>
+            <td><span class="mono">max_count</span> = <strong>0</strong></td>
+            <td>Image has more than 0 vulnerabilities that match v.Severity == &#34;CRITICAL&#34; &amp;&amp; v.PkgType in [&#34;deb&#34;, &#34;apk&#34;] &amp;&amp; v.Fixed.</td>
+          </tr>
+          
+          <tr class="rule-failed">
+            <td>✗</td>
+            <td><span class="mono">no-root</span><br><span class="muted">Image must not run as root. An empty user is root; a user name is not resolved to its uid.</span></td>
+            <td>warning</td>
+            <td><span class="mono">results.oci.platforms.0.user</span> = <strong></strong></td>
+            <td><span class="muted">—</span></td>
+            <td>Image runs as root or as &#39;root&#39; (user &#39;&#39;; no user means root).</td>
+          </tr>
+          
+          
+          
+        </tbody>
+      </table>
+      
+    </section>
+    
+
+    
+    <section class="sev">
+      
+      <div class="cell critical"><span class="n">1</span><span class="l">critical</span></div>
+      
+      <div class="cell high"><span class="n">33</span><span class="l">high</span></div>
+      
+      <div class="cell medium"><span class="n">13</span><span class="l">medium</span></div>
+      
+      <div class="cell low"><span class="n">0</span><span class="l">low</span></div>
+      
+    </section>
+    
+
+    
+    <section id="cve-triage">
+      <h2 class="section-title">Vulnerability triage</h2>
+      <table>
+        <thead><tr><th>Fix state</th><th>Matches</th></tr></thead>
+        <tbody>
+          
+          <tr><td class="mono">fixed</td><td>43</td></tr>
+          
+          <tr><td class="mono">not-fixed</td><td>0</td></tr>
+          
+          <tr><td class="mono">wont-fix</td><td>0</td></tr>
+          
+          <tr><td class="mono">unknown</td><td>4</td></tr>
+          
+        </tbody>
+      </table>
+      <h3>Known exploited (CISA KEV)</h3>
+      <p class="muted">None.</p>
+      
+      <h3>Most likely exploited (EPSS)</h3>
+      <table>
+        <thead><tr><th>Vulnerability</th><th>Package</th><th>EPSS</th><th>Percentile</th></tr></thead>
+        <tbody>
+          
+          <tr><td class="mono">CVE-2026-140044</td><td>busybox</td><td>0.7&nbsp;%</td><td>56&nbsp;%</td></tr>
+          
+          <tr><td class="mono">CVE-2026-140044</td><td>busybox-binsh</td><td>0.7&nbsp;%</td><td>56&nbsp;%</td></tr>
+          
+          <tr><td class="mono">CVE-2026-140044</td><td>ssl_client</td><td>0.7&nbsp;%</td><td>56&nbsp;%</td></tr>
+          
+          <tr><td class="mono">CVE-2026-84785</td><td>libcrypto3</td><td>0.7&nbsp;%</td><td>56&nbsp;%</td></tr>
+          
+          <tr><td class="mono">CVE-2026-84785</td><td>libssl3</td><td>0.7&nbsp;%</td><td>56&nbsp;%</td></tr>
+          
+        </tbody>
+      </table>
+      
+      
+      
+    </section>
+    
+
+    
+    <section id="playbooks">
+      <h2 class="section-title">Playbook results</h2>
+      <table>
+        <thead>
+          <tr><th>Playbook</th><th>Tier</th><th>Score</th><th>Failing rules</th></tr>
+        </thead>
+        <tbody>
+          
+          <tr>
+            <td>Repair demonstration <span class="muted">1.0.0</span></td>
+            <td>None Remediation required, then placement</td>
+            <td>67%</td>
+            <td>2</td>
+          </tr>
+          
+        </tbody>
+      </table>
+    </section>
+    
+
+    
+    
+    <details class="an" id="oci" open>
+      <summary>
+        <span>oci</span>
+        <span class="st-fail">✗</span>
+      </summary>
+      <div class="an-body">
+        
+          <table>
+      <tbody>
+        
+        <tr><th>analyzer</th><td>oci</td></tr>
+        
+        <tr><th>repository</th><td>library/alpine</td></tr>
+        
+        <tr><th>tag</th><td>sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f</td></tr>
+        
+        <tr><th>platforms</th><td><table>
+    <thead><tr><th>architecture</th><th>os</th><th>created</th><th>labels</th><th>user</th><th>env</th><th>exposed_ports</th><th>layers_count</th><th>size</th><th>digest</th><th>variant</th></tr></thead>
+    <tbody>
+      
+      <tr><td>amd64</td><td>linux</td><td>2026-10-21T20:47:08.545668189Z</td><td><table>
+      <tbody>
+        
+      </tbody>
+    </table></td><td></td><td><ul><li>PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin</li></ul></td><td><em>none</em></td><td>1</td><td>3794968</td><td>sha256:dc92f017beea8e7f43263073d717f7bc011228c95d5312e440deb4d035bb4eec</td><td><em>—</em></td></tr>
+      
+      <tr><td>arm</td><td>linux</td><td>2026-10-21T20:47:09.959912353Z</td><td><table>
+      <tbody>
+        
+      </tbody>
+    </table></td><td></td><td><ul><li>PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin</li></ul></td><td><em>none</em></td><td>1</td><td>3502017</td><td>sha256:178826c1dd598b7636fe5b93cfc2bd295db998bfec7dc5e7bd346fbb2aed023e</td><td>v6</td></tr>
+      
+      <tr><td>arm</td><td>linux</td><td>2026-10-21T20:47:06.868031715Z</td><td><table>
+      <tbody>
+        
+      </tbody>
+    </table></td><td></td><td><ul><li>PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin</li></ul></td><td><em>none</em></td><td>1</td><td>3216032</td><td>sha256:2194dc1bfe94f405f30e34670f777f3a9a37c944ccd454e3953cd943ea068f74</td><td>v7</td></tr>
+      
+      <tr><td>arm64</td><td>linux</td><td>2026-10-21T20:47:02.239161075Z</td><td><table>
+      <tbody>
+        
+      </tbody>
+    </table></td><td></td><td><ul><li>PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin</li></ul></td><td><em>none</em></td><td>1</td><td>4128008</td><td>sha256:3e07a4f627d12468155eb812785e10f2453a447c346872b47788a62437366764</td><td>v8</td></tr>
+      
+      <tr><td>386</td><td>linux</td><td>2026-10-21T20:47:11.702350423Z</td><td><table>
+      <tbody>
+        
+      </tbody>
+    </table></td><td></td><td><ul><li>PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin</li></ul></td><td><em>none</em></td><td>1</td><td>3613959</td><td>sha256:d4765993de94c6ec171d307847b0bebbeb5eba069dbc1896e65cee9581a35376</td><td><em>—</em></td></tr>
+      
+      <tr><td>ppc64le</td><td>linux</td><td>2026-10-22T02:46:11.569352533Z</td><td><table>
+      <tbody>
+        
+      </tbody>
+    </table></td><td></td><td><ul><li>PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin</li></ul></td><td><em>none</em></td><td>1</td><td>3726051</td><td>sha256:380029807118f811bdc84dcea1ee5e9c76d5c978ac7a21ac5a1c2ab104335655</td><td><em>—</em></td></tr>
+      
+      <tr><td>riscv64</td><td>linux</td><td>2026-10-23T04:58:08.842263098Z</td><td><table>
+      <tbody>
+        
+      </tbody>
+    </table></td><td></td><td><ul><li>PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin</li></ul></td><td><em>none</em></td><td>1</td><td>3513512</td><td>sha256:f1741b288dd710ea85e722f65dbb33d476eb965b7ec94062606352ee9624e557</td><td><em>—</em></td></tr>
+      
+      <tr><td>s390x</td><td>linux</td><td>2026-10-21T20:45:57.054141719Z</td><td><table>
+      <tbody>
+        
+      </tbody>
+    </table></td><td></td><td><ul><li>PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin</li></ul></td><td><em>none</em></td><td>1</td><td>3643833</td><td>sha256:afba41359a0fa90a66e23561cd60aa499f3a464c31478b1b0acac374412b76a4</td><td><em>—</em></td></tr>
+      
+    </tbody>
+  </table></td></tr>
+        
+        <tr><th>platforms_supported</th><td><ul><li>linux/amd64</li><li>linux/arm/v6</li><li>linux/arm/v7</li><li>linux/arm64/v8</li><li>linux/386</li><li>linux/ppc64le</li><li>linux/riscv64</li><li>linux/s390x</li></ul></td></tr>
+        
+        <tr><th>tags</th><td><ul><li>2.6</li><li>2.7</li><li>20190228</li><li>20190408</li><li>20190508</li><li>20190707</li><li>20190809</li><li>20190925</li><li>20191114</li><li>20191219</li><li>20200122</li><li>20200319</li><li>20200428</li><li>20200626</li><li>20200917</li><li>20201218</li><li>20210212</li><li>20210730</li><li>20210804</li><li>20220316</li><li>20220328</li><li>20220715</li><li>20221110</li><li>20230208</li><li>20230329</li><li>20230901</li><li>20231219</li><li>20240315</li><li>20240329</li><li>20240606</li><li>20240807</li><li>20240923</li><li>20250108</li><li>20251224</li><li>20260127</li><li>20260805</li><li>20261128</li><li>3</li><li>3.1</li><li>3.10</li><li>3.10.0</li><li>3.10.1</li><li>3.10.2</li><li>3.10.3</li><li>3.10.4</li><li>3.10.5</li><li>3.10.6</li><li>3.10.7</li><li>3.10.8</li><li>3.10.9</li><li>3.11</li><li>3.11.0</li><li>3.11.10</li><li>3.11.11</li><li>3.11.12</li><li>3.11.13</li><li>3.11.2</li><li>3.11.3</li><li>3.11.5</li><li>3.11.6</li><li>3.11.7</li><li>3.11.8</li><li>3.11.9</li><li>3.12</li><li>3.12.0</li><li>3.12.1</li><li>3.12.10</li><li>3.12.11</li><li>3.12.12</li><li>3.12.2</li><li>3.12.3</li><li>3.12.4</li><li>3.12.5</li><li>3.12.6</li><li>3.12.7</li><li>3.12.8</li><li>3.12.9</li><li>3.13</li><li>3.13.0</li><li>3.13.1</li><li>3.13.10</li><li>3.13.11</li><li>3.13.12</li><li>3.13.2</li><li>3.13.3</li><li>3.13.4</li><li>3.13.5</li><li>3.13.6</li><li>3.13.7</li><li>3.13.8</li><li>3.13.9</li><li>3.14</li><li>3.14.0</li><li>3.14.1</li><li>3.14.10</li><li>3.14.2</li><li>3.14.3</li><li>3.14.4</li><li>3.14.5</li><li>3.14.6</li><li>3.14.7</li><li>3.14.8</li><li>3.14.9</li><li>3.15</li><li>3.15.0</li><li>3.15.0-rc.4</li><li>3.15.1</li><li>3.15.10</li><li>3.15.11</li><li>3.15.2</li><li>3.15.3</li><li>3.15.4</li><li>3.15.5</li><li>3.15.6</li><li>3.15.7</li><li>3.15.8</li><li>3.15.9</li><li>3.16</li><li>3.16.0</li><li>3.16.1</li><li>3.16.2</li><li>3.16.3</li><li>3.16.4</li><li>3.16.5</li><li>3.16.6</li><li>3.16.7</li><li>3.16.8</li><li>3.16.9</li><li>3.17</li><li>3.17.0</li><li>3.17.0_rc1</li><li>3.17.1</li><li>3.17.10</li><li>3.17.2</li><li>3.17.3</li><li>3.17.4</li><li>3.17.5</li><li>3.17.6</li><li>3.17.7</li><li>3.17.8</li><li>3.17.9</li><li>3.18</li><li>3.18.0</li><li>3.18.10</li><li>3.18.11</li><li>3.18.12</li><li>3.18.2</li><li>3.18.3</li><li>3.18.4</li><li>3.18.5</li><li>3.18.6</li><li>3.18.7</li><li>3.18.8</li><li>3.18.9</li><li>3.19</li><li>3.19.0</li><li>3.19.1</li><li>3.19.2</li><li>3.19.3</li><li>3.19.4</li><li>3.19.5</li><li>3.19.6</li><li>3.19.7</li><li>3.19.8</li><li>3.19.9</li><li>3.2</li><li>3.20</li><li>3.20.0</li><li>3.20.1</li><li>3.20.10</li><li>3.20.2</li><li>3.20.3</li><li>3.20.4</li><li>3.20.5</li><li>3.20.6</li><li>3.20.7</li><li>3.20.8</li><li>3.20.9</li><li>3.21</li><li>3.21.0</li><li>3.21.1</li><li>3.21.10</li><li>3.21.2</li><li>3.21.3</li><li>3.21.4</li><li>3.21.5</li><li>3.21.6</li><li>3.21.7</li><li>3.21.8</li><li>3.21.9</li><li>3.22</li><li>3.22.0</li><li>3.22.1</li><li>3.22.2</li><li>3.22.3</li><li>3.22.4</li><li>3.22.5</li><li>3.22.6</li><li>3.22.7</li><li>3.22.8</li><li>3.23</li><li>3.23.0</li><li>3.23.2</li><li>3.23.3</li><li>3.23.4</li><li>3.23.5</li><li>3.23.6</li><li>3.23.7</li><li>3.23.8</li><li>3.24</li><li>3.24.0</li><li>3.24.1</li><li>3.24.2</li><li>3.24.3</li><li>3.24.4</li><li>3.25</li><li>3.25.0</li><li>3.25.1</li><li>3.3</li><li>3.4</li><li>3.5</li><li>3.6</li><li>3.6.5</li><li>3.7</li><li>3.7.3</li><li>3.8</li><li>3.8.4</li><li>3.8.5</li><li>3.9</li><li>3.9.2</li><li>3.9.3</li><li>3.9.4</li><li>3.9.5</li><li>3.9.6</li><li>edge</li><li>latest</li></ul></td></tr>
+        
+      </tbody>
+    </table>
+        
+      </div>
+    </details>
+    
+    
+    
+    <details class="an" id="cve" open>
+      <summary>
+        <span>cve</span>
+        <span class="st-fail">✗</span>
+      </summary>
+      <div class="an-body">
+        
+          <table>
+      <tbody>
+        
+        <tr><th>analyzer</th><td>cve</td></tr>
+        
+        <tr><th>repository</th><td>library/alpine</td></tr>
+        
+        <tr><th>tag</th><td>sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f</td></tr>
+        
+        <tr><th>scanner_version</th><td>0.122.1</td></tr>
+        
+        <tr><th>vulnerability_count</th><td>47</td></tr>
+        
+        <tr><th>critical_count</th><td>1</td></tr>
+        
+        <tr><th>high_count</th><td>33</td></tr>
+        
+        <tr><th>medium_count</th><td>13</td></tr>
+        
+        <tr><th>low_count</th><td>0</td></tr>
+        
+        <tr><th>negligible_count</th><td>0</td></tr>
+        
+        <tr><th>unknown_count</th><td>0</td></tr>
+        
+        <tr><th>fixed_count</th><td>43</td></tr>
+        
+        <tr><th>without_cve_id_count</th><td>0</td></tr>
+        
+        <tr><th>vulnerabilities</th><td><table>
+    <thead><tr><th>VulnerabilityID</th><th>PkgName</th><th>PkgType</th><th>InstalledVersion</th><th>FixedVersion</th><th>Severity</th><th>Fixed</th><th>FixState</th><th>Title</th><th>Description</th><th>KnownExploited</th><th>EPSS</th><th>EPSSPercentile</th><th>Risk</th><th>Purl</th></tr></thead>
+    <tbody>
+      
+      <tr><td>CVE-2026-140044</td><td>busybox</td><td>apk</td><td>1.37.0-r20</td><td>1.37.0-r21</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-140044</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00726</td><td>0.55853</td><td>0.58806</td><td>pkg:apk/alpine/busybox@1.37.0-r20?arch=x86_64&amp;distro=alpine-3.22.7</td></tr>
+      
+      <tr><td>CVE-2026-140044</td><td>busybox-binsh</td><td>apk</td><td>1.37.0-r20</td><td>1.37.0-r21</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-140044</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00726</td><td>0.55853</td><td>0.58806</td><td>pkg:apk/alpine/busybox-binsh@1.37.0-r20?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=busybox</td></tr>
+      
+      <tr><td>CVE-2026-140044</td><td>ssl_client</td><td>apk</td><td>1.37.0-r20</td><td>1.37.0-r21</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-140044</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00726</td><td>0.55853</td><td>0.58806</td><td>pkg:apk/alpine/ssl_client@1.37.0-r20?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=busybox</td></tr>
+      
+      <tr><td>CVE-2026-84785</td><td>libcrypto3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.10-r0</td><td>MEDIUM</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-84785</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00719</td><td>0.55605</td><td>0.413425</td><td>pkg:apk/alpine/libcrypto3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-84785</td><td>libssl3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.10-r0</td><td>MEDIUM</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-84785</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00719</td><td>0.55605</td><td>0.413425</td><td>pkg:apk/alpine/libssl3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-124709</td><td>libcrypto3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.9-r2</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-124709</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00518</td><td>0.45548</td><td>0.38849999999999996</td><td>pkg:apk/alpine/libcrypto3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-124709</td><td>libssl3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.9-r2</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-124709</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00518</td><td>0.45548</td><td>0.38849999999999996</td><td>pkg:apk/alpine/libssl3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-107494</td><td>libcrypto3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.10-r0</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-107494</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00499</td><td>0.44298</td><td>0.37424999999999997</td><td>pkg:apk/alpine/libcrypto3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-107494</td><td>libssl3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.10-r0</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-107494</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00499</td><td>0.44298</td><td>0.37424999999999997</td><td>pkg:apk/alpine/libssl3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-4738</td><td>zlib</td><td>apk</td><td>1.3.2-r1</td><td>1.4-r0</td><td>CRITICAL</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-4738</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00373</td><td>0.3298</td><td>0.34316</td><td>pkg:apk/alpine/zlib@1.3.2-r1?arch=x86_64&amp;distro=alpine-3.22.7</td></tr>
+      
+      <tr><td>CVE-2026-95692</td><td>libcrypto3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.9-r1</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-95692</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00449</td><td>0.40585</td><td>0.33675</td><td>pkg:apk/alpine/libcrypto3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-95692</td><td>libssl3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.9-r1</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-95692</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00449</td><td>0.40585</td><td>0.33675</td><td>pkg:apk/alpine/libssl3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-107496</td><td>libcrypto3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.9-r1</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-107496</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00414</td><td>0.37517</td><td>0.31049999999999994</td><td>pkg:apk/alpine/libcrypto3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-107496</td><td>libssl3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.9-r1</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-107496</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00414</td><td>0.37517</td><td>0.31049999999999994</td><td>pkg:apk/alpine/libssl3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-124747</td><td>busybox</td><td>apk</td><td>1.37.0-r20</td><td>1.37.0-r24</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-124747</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00357</td><td>0.31169</td><td>0.26775</td><td>pkg:apk/alpine/busybox@1.37.0-r20?arch=x86_64&amp;distro=alpine-3.22.7</td></tr>
+      
+      <tr><td>CVE-2026-124747</td><td>busybox-binsh</td><td>apk</td><td>1.37.0-r20</td><td>1.37.0-r24</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-124747</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00357</td><td>0.31169</td><td>0.26775</td><td>pkg:apk/alpine/busybox-binsh@1.37.0-r20?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=busybox</td></tr>
+      
+      <tr><td>CVE-2026-124747</td><td>ssl_client</td><td>apk</td><td>1.37.0-r20</td><td>1.37.0-r24</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-124747</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00357</td><td>0.31169</td><td>0.26775</td><td>pkg:apk/alpine/ssl_client@1.37.0-r20?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=busybox</td></tr>
+      
+      <tr><td>CVE-2026-88823</td><td>libcrypto3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.9-r1</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-88823</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.0034</td><td>0.29121</td><td>0.25499999999999995</td><td>pkg:apk/alpine/libcrypto3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-88823</td><td>libssl3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.9-r1</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-88823</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.0034</td><td>0.29121</td><td>0.25499999999999995</td><td>pkg:apk/alpine/libssl3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-121482</td><td>libcrypto3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.10-r0</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-121482</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00319</td><td>0.26489</td><td>0.23925000000000002</td><td>pkg:apk/alpine/libcrypto3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-84786</td><td>libcrypto3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.10-r0</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-84786</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00319</td><td>0.26489</td><td>0.23925000000000002</td><td>pkg:apk/alpine/libcrypto3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-121482</td><td>libssl3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.10-r0</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-121482</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00319</td><td>0.26489</td><td>0.23925000000000002</td><td>pkg:apk/alpine/libssl3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-84786</td><td>libssl3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.10-r0</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-84786</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00319</td><td>0.26489</td><td>0.23925000000000002</td><td>pkg:apk/alpine/libssl3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-120666</td><td>libcrypto3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.10-r0</td><td>MEDIUM</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-120666</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00411</td><td>0.37231</td><td>0.23632499999999998</td><td>pkg:apk/alpine/libcrypto3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-120666</td><td>libssl3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.10-r0</td><td>MEDIUM</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-120666</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00411</td><td>0.37231</td><td>0.23632499999999998</td><td>pkg:apk/alpine/libssl3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-95691</td><td>libcrypto3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.9-r1</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-95691</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.0029</td><td>0.22689</td><td>0.2262</td><td>pkg:apk/alpine/libcrypto3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-95691</td><td>libssl3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.9-r1</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-95691</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.0029</td><td>0.22689</td><td>0.2262</td><td>pkg:apk/alpine/libssl3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2025-60876</td><td>busybox</td><td>apk</td><td>1.37.0-r20</td><td>1.37.0-r24</td><td>MEDIUM</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2025-60876</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00312</td><td>0.25611</td><td>0.17939999999999998</td><td>pkg:apk/alpine/busybox@1.37.0-r20?arch=x86_64&amp;distro=alpine-3.22.7</td></tr>
+      
+      <tr><td>CVE-2025-60876</td><td>busybox-binsh</td><td>apk</td><td>1.37.0-r20</td><td>1.37.0-r24</td><td>MEDIUM</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2025-60876</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00312</td><td>0.25611</td><td>0.17939999999999998</td><td>pkg:apk/alpine/busybox-binsh@1.37.0-r20?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=busybox</td></tr>
+      
+      <tr><td>CVE-2025-60876</td><td>ssl_client</td><td>apk</td><td>1.37.0-r20</td><td>1.37.0-r24</td><td>MEDIUM</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2025-60876</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00312</td><td>0.25611</td><td>0.17939999999999998</td><td>pkg:apk/alpine/ssl_client@1.37.0-r20?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=busybox</td></tr>
+      
+      <tr><td>CVE-2026-38754</td><td>busybox</td><td>apk</td><td>1.37.0-r20</td><td>1.37.0-r22</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-38754</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00235</td><td>0.15081</td><td>0.17625000000000002</td><td>pkg:apk/alpine/busybox@1.37.0-r20?arch=x86_64&amp;distro=alpine-3.22.7</td></tr>
+      
+      <tr><td>CVE-2026-38754</td><td>busybox-binsh</td><td>apk</td><td>1.37.0-r20</td><td>1.37.0-r22</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-38754</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00235</td><td>0.15081</td><td>0.17625000000000002</td><td>pkg:apk/alpine/busybox-binsh@1.37.0-r20?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=busybox</td></tr>
+      
+      <tr><td>CVE-2026-38754</td><td>ssl_client</td><td>apk</td><td>1.37.0-r20</td><td>1.37.0-r22</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-38754</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00235</td><td>0.15081</td><td>0.17625000000000002</td><td>pkg:apk/alpine/ssl_client@1.37.0-r20?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=busybox</td></tr>
+      
+      <tr><td>CVE-2026-88822</td><td>libcrypto3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.9-r1</td><td>MEDIUM</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-88822</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00305</td><td>0.24709</td><td>0.17537499999999998</td><td>pkg:apk/alpine/libcrypto3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-88822</td><td>libssl3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.9-r1</td><td>MEDIUM</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-88822</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00305</td><td>0.24709</td><td>0.17537499999999998</td><td>pkg:apk/alpine/libssl3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-38755</td><td>busybox</td><td>apk</td><td>1.37.0-r20</td><td>1.37.0-r24</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-38755</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00207</td><td>0.1102</td><td>0.15524999999999997</td><td>pkg:apk/alpine/busybox@1.37.0-r20?arch=x86_64&amp;distro=alpine-3.22.7</td></tr>
+      
+      <tr><td>CVE-2026-38755</td><td>busybox-binsh</td><td>apk</td><td>1.37.0-r20</td><td>1.37.0-r24</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-38755</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00207</td><td>0.1102</td><td>0.15524999999999997</td><td>pkg:apk/alpine/busybox-binsh@1.37.0-r20?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=busybox</td></tr>
+      
+      <tr><td>CVE-2026-38755</td><td>ssl_client</td><td>apk</td><td>1.37.0-r20</td><td>1.37.0-r24</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-38755</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00207</td><td>0.1102</td><td>0.15524999999999997</td><td>pkg:apk/alpine/ssl_client@1.37.0-r20?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=busybox</td></tr>
+      
+      <tr><td>CVE-2026-95690</td><td>libcrypto3</td><td>apk</td><td>3.5.9-r0</td><td></td><td>MEDIUM</td><td><span class="badge badge-fail">no</span></td><td>unknown</td><td>CVE-2026-95690</td><td>Issue summary: Receiving crafted out-of-sequence DTLS handshake fragments may
+cause OpenSSL to allocate a full message-length reassembly buffer for each
+buffered message, so a small amount of wire data consumes a large amount of
+memory.
+
+Impact summary: A remote attacker can send a few small crafted DTLS handshake
+fragments to make a DTLS server or client allocate well over a megabyte of
+memory per connection, which may lead to memory exhaustion and Denial of
+Service if many connections are made.
+
+CWE: CWE-770: Allocation of Resources Without Limits or Throttling
+
+Description: DTLS handshake messages can arrive out of order and fragmented,
+so OpenSSL buffers fragments of up to ten out-of-sequence messages until
+reassembly is possible. When the first fragment of a new message arrives,
+OpenSSL allocates a buffer sized to the full message length declared in the
+fragment header, plus a reassembly bitmap, instead of storing only the bytes
+actually received. The declared length is capped by the maximum certificate
+list size, 128KB by default, and that cap applies to every handshake message
+type rather than only to Certificate messages.
+
+Only DTLS endpoints reach this code. TLS, QUIC and applications that do not
+use DTLS are unaffected. An attacker sends fragments that declare a large
+message length but carry almost no data, using up to ten distinct message
+sequence numbers.
+
+A single connection can then hold roughly 1.4MB of buffers from about 156
+bytes on the wire. Because the number of buffered messages is capped, memory
+exhaustion requires many connections or many peers, which is why the severity
+is Low.
+
+FIPS impact: no
+The affected code is outside the FIPS module boundary.</td><td><span class="badge badge-fail">no</span></td><td>0.00273</td><td>0.20581</td><td>0.140595</td><td>pkg:apk/alpine/libcrypto3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-95690</td><td>libssl3</td><td>apk</td><td>3.5.9-r0</td><td></td><td>MEDIUM</td><td><span class="badge badge-fail">no</span></td><td>unknown</td><td>CVE-2026-95690</td><td>Issue summary: Receiving crafted out-of-sequence DTLS handshake fragments may
+cause OpenSSL to allocate a full message-length reassembly buffer for each
+buffered message, so a small amount of wire data consumes a large amount of
+memory.
+
+Impact summary: A remote attacker can send a few small crafted DTLS handshake
+fragments to make a DTLS server or client allocate well over a megabyte of
+memory per connection, which may lead to memory exhaustion and Denial of
+Service if many connections are made.
+
+CWE: CWE-770: Allocation of Resources Without Limits or Throttling
+
+Description: DTLS handshake messages can arrive out of order and fragmented,
+so OpenSSL buffers fragments of up to ten out-of-sequence messages until
+reassembly is possible. When the first fragment of a new message arrives,
+OpenSSL allocates a buffer sized to the full message length declared in the
+fragment header, plus a reassembly bitmap, instead of storing only the bytes
+actually received. The declared length is capped by the maximum certificate
+list size, 128KB by default, and that cap applies to every handshake message
+type rather than only to Certificate messages.
+
+Only DTLS endpoints reach this code. TLS, QUIC and applications that do not
+use DTLS are unaffected. An attacker sends fragments that declare a large
+message length but carry almost no data, using up to ten distinct message
+sequence numbers.
+
+A single connection can then hold roughly 1.4MB of buffers from about 156
+bytes on the wire. Because the number of buffered messages is capped, memory
+exhaustion requires many connections or many peers, which is why the severity
+is Low.
+
+FIPS impact: no
+The affected code is outside the FIPS module boundary.</td><td><span class="badge badge-fail">no</span></td><td>0.00273</td><td>0.20581</td><td>0.140595</td><td>pkg:apk/alpine/libssl3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-35190</td><td>libcrypto3</td><td>apk</td><td>3.5.9-r0</td><td></td><td>MEDIUM</td><td><span class="badge badge-fail">no</span></td><td>unknown</td><td>CVE-2026-35190</td><td>Issue summary: A server configured with the Suite B certificate flag through
+SSL_CTX_set_cert_flags() and with TLS 1.3 enabled may read past the end of a
+fixed group list when it processes a ClientHello whose supported_groups and
+key_share contain no Suite B group.
+
+Impact summary: A remote client can send a ClientHello that makes the server
+read past the end of a static array. The values read are never returned to the
+client, so no memory is disclosed; on builds with sanitizers or hardened
+allocators the read may crash the process, causing Denial of Service.
+
+CWE: CWE-125: Out-of-bounds Read
+
+Description: When the Suite B certificate flag is set, OpenSSL restricts the
+accepted groups to P-256 and P-384 by substituting a fixed two-element list
+for the configured group list. The tuple machinery used for key-share
+selection was not updated for this substitution: tls1_get_group_tuples() still
+returns the configured tuples, which by default describe eight groups. The
+server-side walk in tls_parse_ctos_key_share() then advances through the
+two-element list using those tuple counts without checking the cumulative
+offset against the number of groups present.
+
+Only applications that call SSL_CTX_set_cert_flags() with
+SSL_CERT_FLAG_SUITEB_128_LOS and leave TLS 1.3 enabled are affected. The
+openssl s_server -suiteB_128 option sets an X.509 verification parameter
+instead, so the stock command line server is not vulnerable. Default
+configurations do not reach this code.
+
+A client that offers only groups outside the Suite B set, such as X25519,
+forces every tuple to be walked and the read to run past the array. The bytes
+read are compared against client group IDs and never sent back, so no memory
+is disclosed. On builds with address sanitizers or hardened allocators the
+read can abort the process; in ordinary release builds it reads a few bytes of
+adjacent constant data.
+
+FIPS impact: no
+The affected code is outside the FIPS module boundary.</td><td><span class="badge badge-fail">no</span></td><td>0.00254</td><td>0.17567</td><td>0.13081</td><td>pkg:apk/alpine/libcrypto3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-35190</td><td>libssl3</td><td>apk</td><td>3.5.9-r0</td><td></td><td>MEDIUM</td><td><span class="badge badge-fail">no</span></td><td>unknown</td><td>CVE-2026-35190</td><td>Issue summary: A server configured with the Suite B certificate flag through
+SSL_CTX_set_cert_flags() and with TLS 1.3 enabled may read past the end of a
+fixed group list when it processes a ClientHello whose supported_groups and
+key_share contain no Suite B group.
+
+Impact summary: A remote client can send a ClientHello that makes the server
+read past the end of a static array. The values read are never returned to the
+client, so no memory is disclosed; on builds with sanitizers or hardened
+allocators the read may crash the process, causing Denial of Service.
+
+CWE: CWE-125: Out-of-bounds Read
+
+Description: When the Suite B certificate flag is set, OpenSSL restricts the
+accepted groups to P-256 and P-384 by substituting a fixed two-element list
+for the configured group list. The tuple machinery used for key-share
+selection was not updated for this substitution: tls1_get_group_tuples() still
+returns the configured tuples, which by default describe eight groups. The
+server-side walk in tls_parse_ctos_key_share() then advances through the
+two-element list using those tuple counts without checking the cumulative
+offset against the number of groups present.
+
+Only applications that call SSL_CTX_set_cert_flags() with
+SSL_CERT_FLAG_SUITEB_128_LOS and leave TLS 1.3 enabled are affected. The
+openssl s_server -suiteB_128 option sets an X.509 verification parameter
+instead, so the stock command line server is not vulnerable. Default
+configurations do not reach this code.
+
+A client that offers only groups outside the Suite B set, such as X25519,
+forces every tuple to be walked and the read to run past the array. The bytes
+read are compared against client group IDs and never sent back, so no memory
+is disclosed. On builds with address sanitizers or hardened allocators the
+read can abort the process; in ordinary release builds it reads a few bytes of
+adjacent constant data.
+
+FIPS impact: no
+The affected code is outside the FIPS module boundary.</td><td><span class="badge badge-fail">no</span></td><td>0.00254</td><td>0.17567</td><td>0.13081</td><td>pkg:apk/alpine/libssl3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-107493</td><td>libcrypto3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.9-r2</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-107493</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.0015</td><td>0.04183</td><td>0.11399999999999999</td><td>pkg:apk/alpine/libcrypto3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-107493</td><td>libssl3</td><td>apk</td><td>3.5.9-r0</td><td>3.5.9-r2</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-107493</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.0015</td><td>0.04183</td><td>0.11399999999999999</td><td>pkg:apk/alpine/libssl3@3.5.9-r0?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=openssl</td></tr>
+      
+      <tr><td>CVE-2026-38753</td><td>busybox</td><td>apk</td><td>1.37.0-r20</td><td>1.37.0-r23</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-38753</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00145</td><td>0.03788</td><td>0.10874999999999999</td><td>pkg:apk/alpine/busybox@1.37.0-r20?arch=x86_64&amp;distro=alpine-3.22.7</td></tr>
+      
+      <tr><td>CVE-2026-38753</td><td>busybox-binsh</td><td>apk</td><td>1.37.0-r20</td><td>1.37.0-r23</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-38753</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00145</td><td>0.03788</td><td>0.10874999999999999</td><td>pkg:apk/alpine/busybox-binsh@1.37.0-r20?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=busybox</td></tr>
+      
+      <tr><td>CVE-2026-38753</td><td>ssl_client</td><td>apk</td><td>1.37.0-r20</td><td>1.37.0-r23</td><td>HIGH</td><td><span class="badge badge-pass">yes</span></td><td>fixed</td><td>CVE-2026-38753</td><td></td><td><span class="badge badge-fail">no</span></td><td>0.00145</td><td>0.03788</td><td>0.10874999999999999</td><td>pkg:apk/alpine/ssl_client@1.37.0-r20?arch=x86_64&amp;distro=alpine-3.22.7&amp;upstream=busybox</td></tr>
+      
+    </tbody>
+  </table></td></tr>
+        
+        <tr><th>suppressed</th><td><em>none</em></td></tr>
+        
+        <tr><th>suppressed_count</th><td>0</td></tr>
+        
+        <tr><th>source</th><td><table>
+      <tbody>
+        
+        <tr><th>fetched_at</th><td>2026-12-20T19:59:13.002506+00:00</td></tr>
+        
+        <tr><th>built_at</th><td>2026-12-20T06:18:31Z</td></tr>
+        
+        <tr><th>version</th><td>v6.1.11</td></tr>
+        
+        <tr><th>checksum</th><td>sha256:62f8dda9990be848d4a7898a1211bda0ec619322c5354802ef4ee1108de4f1a4</td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+      </tbody>
+    </table>
+        
+      </div>
+    </details>
+    
+    
+    
+    <details class="an" id="secrets">
+      <summary>
+        <span>secrets</span>
+        <span class="st-pass">✓</span>
+      </summary>
+      <div class="an-body">
+        
+          <table>
+      <tbody>
+        
+        <tr><th>analyzer</th><td>secrets</td></tr>
+        
+        <tr><th>repository</th><td>library/alpine</td></tr>
+        
+        <tr><th>tag</th><td>sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f</td></tr>
+        
+        <tr><th>scanner_version</th><td>trufflehog 3.95.3</td></tr>
+        
+        <tr><th>secrets_count</th><td>0</td></tr>
+        
+        <tr><th>verified_count</th><td>0</td></tr>
+        
+        <tr><th>findings</th><td><em>none</em></td></tr>
+        
+      </tbody>
+    </table>
+        
+      </div>
+    </details>
+    
+    
+    
+    <details class="an" id="metadata">
+      <summary>
+        <span>metadata</span>
+        <span class="st-pass">✓</span>
+      </summary>
+      <div class="an-body">
+        
+          <table>
+      <tbody>
+        
+        <tr><th>analyzer</th><td>metadata</td></tr>
+        
+        <tr><th>metadata</th><td><table>
+      <tbody>
+        
+      </tbody>
+    </table></td></tr>
+        
+        <tr><th>metadata_validation</th><td><table>
+      <tbody>
+        
+        <tr><th>ci.platform</th><td><table>
+      <tbody>
+        
+        <tr><th>valid</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+        <tr><th>ci.job.id</th><td><table>
+      <tbody>
+        
+        <tr><th>valid</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+        <tr><th>ci.job.url</th><td><table>
+      <tbody>
+        
+        <tr><th>valid</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+        <tr><th>upstream</th><td><table>
+      <tbody>
+        
+        <tr><th>valid</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+        <tr><th>analyzers.endoflife.product</th><td><table>
+      <tbody>
+        
+        <tr><th>valid</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+        <tr><th>analyzers.endoflife.version</th><td><table>
+      <tbody>
+        
+        <tr><th>valid</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+        <tr><th>valid</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+        <tr><th>schema_sources</th><td><em>none</em></td></tr>
+        
+        <tr><th>enforcement</th><td>enforcing</td></tr>
+        
+      </tbody>
+    </table>
+        
+      </div>
+    </details>
+    
+    
+
+    <footer>Generated by regis 0.46.0 on 2026-12-20 19:59 UTC</footer>
+  </main>
+</div>
+</body>
+</html>

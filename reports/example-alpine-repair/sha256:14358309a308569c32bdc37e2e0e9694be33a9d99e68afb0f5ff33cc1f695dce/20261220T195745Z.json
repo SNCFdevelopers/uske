@@ -1,0 +1,2775 @@
+{
+  "schemaVersion": 7,
+  "version": "0.46.0",
+  "request": {
+    "url": "docker.io/library/alpine@sha256:14358309a308569c32bdc37e2e0e9694be33a9d99e68afb0f5ff33cc1f695dce",
+    "registry": "docker.io",
+    "repository": "library/alpine",
+    "tag": "sha256:14358309a308569c32bdc37e2e0e9694be33a9d99e68afb0f5ff33cc1f695dce",
+    "digest": "sha256:14358309a308569c32bdc37e2e0e9694be33a9d99e68afb0f5ff33cc1f695dce",
+    "analyzers": [
+      "cve",
+      "metadata",
+      "oci",
+      "secrets"
+    ],
+    "timestamp": "2026-12-20T19:58:54.464227+00:00"
+  },
+  "results": {
+    "oci": {
+      "analyzer": "oci",
+      "repository": "library/alpine",
+      "tag": "sha256:14358309a308569c32bdc37e2e0e9694be33a9d99e68afb0f5ff33cc1f695dce",
+      "platforms": [
+        {
+          "architecture": "amd64",
+          "os": "linux",
+          "created": "2026-06-22T19:20:21.712285437Z",
+          "labels": {},
+          "user": "",
+          "env": [
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+          ],
+          "exposed_ports": [],
+          "layers_count": 1,
+          "size": 3788206,
+          "digest": "sha256:7c8cb692ae09657cbc4a3f3cbd0e8d5a2690ba38386aaaf252dbb060bf5eb2e6"
+        },
+        {
+          "architecture": "arm",
+          "os": "linux",
+          "variant": "v6",
+          "created": "2026-06-22T19:19:53.77533445Z",
+          "labels": {},
+          "user": "",
+          "env": [
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+          ],
+          "exposed_ports": [],
+          "layers_count": 1,
+          "size": 3495420,
+          "digest": "sha256:b0abf1688d96e84a504fd95b04bfbcc9f987e9e1d64c1ec63d601e1c77aaa75c"
+        },
+        {
+          "architecture": "arm",
+          "os": "linux",
+          "variant": "v7",
+          "created": "2026-06-22T19:20:47.694810819Z",
+          "labels": {},
+          "user": "",
+          "env": [
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+          ],
+          "exposed_ports": [],
+          "layers_count": 1,
+          "size": 3210235,
+          "digest": "sha256:cb5e421f9eab04b004be85fae259a25abb823e3dd5ac7bd271b636f17084f7cc"
+        },
+        {
+          "architecture": "arm64",
+          "os": "linux",
+          "variant": "v8",
+          "created": "2026-06-22T19:20:11.029738351Z",
+          "labels": {},
+          "user": "",
+          "env": [
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+          ],
+          "exposed_ports": [],
+          "layers_count": 1,
+          "size": 4121113,
+          "digest": "sha256:2c9d26f410d032d5b1525aa8a873e238b05b90c4ae8618743d4311f0cc827e37"
+        },
+        {
+          "architecture": "386",
+          "os": "linux",
+          "created": "2026-06-22T19:20:21.396731762Z",
+          "labels": {},
+          "user": "",
+          "env": [
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+          ],
+          "exposed_ports": [],
+          "layers_count": 1,
+          "size": 3606266,
+          "digest": "sha256:a31a2d557763b707d5416fb01c50ed63994271df515bbac9b215c25803685932"
+        },
+        {
+          "architecture": "ppc64le",
+          "os": "linux",
+          "created": "2026-06-22T19:19:21.146396501Z",
+          "labels": {},
+          "user": "",
+          "env": [
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+          ],
+          "exposed_ports": [],
+          "layers_count": 1,
+          "size": 3719846,
+          "digest": "sha256:2328de9e4c621f8d3791552c086914c497c3b0cebb3ac83348db6991cf473472"
+        },
+        {
+          "architecture": "riscv64",
+          "os": "linux",
+          "created": "2026-06-22T19:31:20.904936669Z",
+          "labels": {},
+          "user": "",
+          "env": [
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+          ],
+          "exposed_ports": [],
+          "layers_count": 1,
+          "size": 3507404,
+          "digest": "sha256:5a8efeffd035ad4c44b510741dd6120d5425734d18a0d4d9dea0168ec32caa10"
+        },
+        {
+          "architecture": "s390x",
+          "os": "linux",
+          "created": "2026-06-22T19:19:15.248180625Z",
+          "labels": {},
+          "user": "",
+          "env": [
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+          ],
+          "exposed_ports": [],
+          "layers_count": 1,
+          "size": 3637695,
+          "digest": "sha256:de3924a64af37fc5d4c7dc75a030a1130f32e27ab091f285c8a9058540c8818d"
+        }
+      ],
+      "platforms_supported": [
+        "linux/amd64",
+        "linux/arm/v6",
+        "linux/arm/v7",
+        "linux/arm64/v8",
+        "linux/386",
+        "linux/ppc64le",
+        "linux/riscv64",
+        "linux/s390x"
+      ],
+      "tags": [
+        "2.6",
+        "2.7",
+        "20190228",
+        "20190408",
+        "20190508",
+        "20190707",
+        "20190809",
+        "20190925",
+        "20191114",
+        "20191219",
+        "20200122",
+        "20200319",
+        "20200428",
+        "20200626",
+        "20200917",
+        "20201218",
+        "20210212",
+        "20210730",
+        "20210804",
+        "20220316",
+        "20220328",
+        "20220715",
+        "20221110",
+        "20230208",
+        "20230329",
+        "20230901",
+        "20231219",
+        "20240315",
+        "20240329",
+        "20240606",
+        "20240807",
+        "20240923",
+        "20250108",
+        "20251224",
+        "20260127",
+        "20260805",
+        "20261128",
+        "3",
+        "3.1",
+        "3.10",
+        "3.10.0",
+        "3.10.1",
+        "3.10.2",
+        "3.10.3",
+        "3.10.4",
+        "3.10.5",
+        "3.10.6",
+        "3.10.7",
+        "3.10.8",
+        "3.10.9",
+        "3.11",
+        "3.11.0",
+        "3.11.10",
+        "3.11.11",
+        "3.11.12",
+        "3.11.13",
+        "3.11.2",
+        "3.11.3",
+        "3.11.5",
+        "3.11.6",
+        "3.11.7",
+        "3.11.8",
+        "3.11.9",
+        "3.12",
+        "3.12.0",
+        "3.12.1",
+        "3.12.10",
+        "3.12.11",
+        "3.12.12",
+        "3.12.2",
+        "3.12.3",
+        "3.12.4",
+        "3.12.5",
+        "3.12.6",
+        "3.12.7",
+        "3.12.8",
+        "3.12.9",
+        "3.13",
+        "3.13.0",
+        "3.13.1",
+        "3.13.10",
+        "3.13.11",
+        "3.13.12",
+        "3.13.2",
+        "3.13.3",
+        "3.13.4",
+        "3.13.5",
+        "3.13.6",
+        "3.13.7",
+        "3.13.8",
+        "3.13.9",
+        "3.14",
+        "3.14.0",
+        "3.14.1",
+        "3.14.10",
+        "3.14.2",
+        "3.14.3",
+        "3.14.4",
+        "3.14.5",
+        "3.14.6",
+        "3.14.7",
+        "3.14.8",
+        "3.14.9",
+        "3.15",
+        "3.15.0",
+        "3.15.0-rc.4",
+        "3.15.1",
+        "3.15.10",
+        "3.15.11",
+        "3.15.2",
+        "3.15.3",
+        "3.15.4",
+        "3.15.5",
+        "3.15.6",
+        "3.15.7",
+        "3.15.8",
+        "3.15.9",
+        "3.16",
+        "3.16.0",
+        "3.16.1",
+        "3.16.2",
+        "3.16.3",
+        "3.16.4",
+        "3.16.5",
+        "3.16.6",
+        "3.16.7",
+        "3.16.8",
+        "3.16.9",
+        "3.17",
+        "3.17.0",
+        "3.17.0_rc1",
+        "3.17.1",
+        "3.17.10",
+        "3.17.2",
+        "3.17.3",
+        "3.17.4",
+        "3.17.5",
+        "3.17.6",
+        "3.17.7",
+        "3.17.8",
+        "3.17.9",
+        "3.18",
+        "3.18.0",
+        "3.18.10",
+        "3.18.11",
+        "3.18.12",
+        "3.18.2",
+        "3.18.3",
+        "3.18.4",
+        "3.18.5",
+        "3.18.6",
+        "3.18.7",
+        "3.18.8",
+        "3.18.9",
+        "3.19",
+        "3.19.0",
+        "3.19.1",
+        "3.19.2",
+        "3.19.3",
+        "3.19.4",
+        "3.19.5",
+        "3.19.6",
+        "3.19.7",
+        "3.19.8",
+        "3.19.9",
+        "3.2",
+        "3.20",
+        "3.20.0",
+        "3.20.1",
+        "3.20.10",
+        "3.20.2",
+        "3.20.3",
+        "3.20.4",
+        "3.20.5",
+        "3.20.6",
+        "3.20.7",
+        "3.20.8",
+        "3.20.9",
+        "3.21",
+        "3.21.0",
+        "3.21.1",
+        "3.21.10",
+        "3.21.2",
+        "3.21.3",
+        "3.21.4",
+        "3.21.5",
+        "3.21.6",
+        "3.21.7",
+        "3.21.8",
+        "3.21.9",
+        "3.22",
+        "3.22.0",
+        "3.22.1",
+        "3.22.2",
+        "3.22.3",
+        "3.22.4",
+        "3.22.5",
+        "3.22.6",
+        "3.22.7",
+        "3.22.8",
+        "3.23",
+        "3.23.0",
+        "3.23.2",
+        "3.23.3",
+        "3.23.4",
+        "3.23.5",
+        "3.23.6",
+        "3.23.7",
+        "3.23.8",
+        "3.24",
+        "3.24.0",
+        "3.24.1",
+        "3.24.2",
+        "3.24.3",
+        "3.24.4",
+        "3.25",
+        "3.25.0",
+        "3.25.1",
+        "3.3",
+        "3.4",
+        "3.5",
+        "3.6",
+        "3.6.5",
+        "3.7",
+        "3.7.3",
+        "3.8",
+        "3.8.4",
+        "3.8.5",
+        "3.9",
+        "3.9.2",
+        "3.9.3",
+        "3.9.4",
+        "3.9.5",
+        "3.9.6",
+        "edge",
+        "latest"
+      ]
+    },
+    "cve": {
+      "analyzer": "cve",
+      "repository": "library/alpine",
+      "tag": "sha256:14358309a308569c32bdc37e2e0e9694be33a9d99e68afb0f5ff33cc1f695dce",
+      "scanner_version": "0.122.1",
+      "vulnerability_count": 96,
+      "critical_count": 5,
+      "high_count": 58,
+      "medium_count": 25,
+      "low_count": 8,
+      "negligible_count": 0,
+      "unknown_count": 0,
+      "fixed_count": 66,
+      "without_cve_id_count": 0,
+      "vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2026-18798",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.8-r0",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-18798",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.01668,
+          "EPSSPercentile": 0.78052,
+          "Risk": 1.2510000000000001,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-18798",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.8-r0",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-18798",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.01668,
+          "EPSSPercentile": 0.78052,
+          "Risk": 1.2510000000000001,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-63076",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.8-r0",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-63076",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.01574,
+          "EPSSPercentile": 0.76776,
+          "Risk": 1.1804999999999999,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-63076",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.8-r0",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-63076",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.01574,
+          "EPSSPercentile": 0.76776,
+          "Risk": 1.1804999999999999,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-63073",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.8-r0",
+          "Severity": "CRITICAL",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-63073",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.01047,
+          "EPSSPercentile": 0.65902,
+          "Risk": 0.9841800000000002,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-63073",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.8-r0",
+          "Severity": "CRITICAL",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-63073",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.01047,
+          "EPSSPercentile": 0.65902,
+          "Risk": 0.9841800000000002,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-14457",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.8-r0",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-14457",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.01147,
+          "EPSSPercentile": 0.68463,
+          "Risk": 0.86025,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-14457",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.8-r0",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-14457",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.01147,
+          "EPSSPercentile": 0.68463,
+          "Risk": 0.86025,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-84782",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "HIGH",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-84782",
+          "Description": "Issue summary: The DTLS retransmission logic does not correctly handle\na handshake message write that is suspended part-way through.\nThe retransmitted message can be read past the message buffer and\nthe retransmission overwrites the internal state the suspended write\nneeds to resume correctly.\n\nImpact summary: The retransmitted message can disclose a heap memory\nto the peer as plaintext handshake data or cause a crash and a Denial\nof Service when the read reaches an unmapped memory region.\n\nCWE: CWE-125: Out-of-bounds Read\n\nDescription: DTLS handshake messages can be written out in multiple\nfragments, and a write can suspend mid-message (returning WANT_WRITE)\nif the underlying transport temporarily cannot accept more data. While\nsuch a write is suspended, the DTLS retransmission timer may\nindependently fire and ask the retransmission logic to resend an\nearlier, already-acknowledged-as-sent message from its retransmit\nqueue.\n\nThe retransmission logic reused the same internal buffer and position\ntracking as the message that was still being written, without\nresetting the position back to the start of the message being\nretransmitted. As a result the retransmission was read starting from\nwherever the suspended write had left off, producing a mislabelled\nmessage whose body was leftover bytes from the other, larger message\nstill in flight - content that was never meant to be sent at that\npoint, and which could run past the end of the allocated buffer.\n\nSeparately, even when the retransmission is positioned correctly,\nallowing it to run to completion while another write is suspended\noverwrites the same shared bookkeeping that the suspended write\ndepends on to resume. When the application later resumes the\nsuspended write (via a subsequent SSL_read(), SSL_write(),\nSSL_accept(), or SSL_connect() call), it finds that bookkeeping in a\nstate inconsistent with the message and aborts the process in\na debugging build.\n\nThe fix resets the retransmission's read position to the start of the\nmessage before resending, and skips retransmission entirely whenever a\nhandshake write is still suspended, deferring to the next call that\nresumes it instead.\n\nFIPS impact: no\nThe affected code is outside the FIPS module boundary.",
+          "KnownExploited": false,
+          "EPSS": 0.0089,
+          "EPSSPercentile": 0.61154,
+          "Risk": 0.69865,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-84782",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "HIGH",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-84782",
+          "Description": "Issue summary: The DTLS retransmission logic does not correctly handle\na handshake message write that is suspended part-way through.\nThe retransmitted message can be read past the message buffer and\nthe retransmission overwrites the internal state the suspended write\nneeds to resume correctly.\n\nImpact summary: The retransmitted message can disclose a heap memory\nto the peer as plaintext handshake data or cause a crash and a Denial\nof Service when the read reaches an unmapped memory region.\n\nCWE: CWE-125: Out-of-bounds Read\n\nDescription: DTLS handshake messages can be written out in multiple\nfragments, and a write can suspend mid-message (returning WANT_WRITE)\nif the underlying transport temporarily cannot accept more data. While\nsuch a write is suspended, the DTLS retransmission timer may\nindependently fire and ask the retransmission logic to resend an\nearlier, already-acknowledged-as-sent message from its retransmit\nqueue.\n\nThe retransmission logic reused the same internal buffer and position\ntracking as the message that was still being written, without\nresetting the position back to the start of the message being\nretransmitted. As a result the retransmission was read starting from\nwherever the suspended write had left off, producing a mislabelled\nmessage whose body was leftover bytes from the other, larger message\nstill in flight - content that was never meant to be sent at that\npoint, and which could run past the end of the allocated buffer.\n\nSeparately, even when the retransmission is positioned correctly,\nallowing it to run to completion while another write is suspended\noverwrites the same shared bookkeeping that the suspended write\ndepends on to resume. When the application later resumes the\nsuspended write (via a subsequent SSL_read(), SSL_write(),\nSSL_accept(), or SSL_connect() call), it finds that bookkeeping in a\nstate inconsistent with the message and aborts the process in\na debugging build.\n\nThe fix resets the retransmission's read position to the start of the\nmessage before resending, and skips retransmission entirely whenever a\nhandshake write is still suspended, deferring to the next call that\nresumes it instead.\n\nFIPS impact: no\nThe affected code is outside the FIPS module boundary.",
+          "KnownExploited": false,
+          "EPSS": 0.0089,
+          "EPSSPercentile": 0.61154,
+          "Risk": 0.69865,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-63072",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.8-r0",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-63072",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.009,
+          "EPSSPercentile": 0.61471,
+          "Risk": 0.6749999999999999,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-63072",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.8-r0",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-63072",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.009,
+          "EPSSPercentile": 0.61471,
+          "Risk": 0.6749999999999999,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-75806",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "MEDIUM",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-75806",
+          "Description": "Issue summary: An established DTLS 1.2 association using an AEAD cipher suite\ncan be terminated by a single unauthenticated datagram whose encrypted\nfragment is shorter than the mandatory explicit IV and authentication tag\noverhead.\n\nImpact summary: An attacker who can send a datagram that is routed to an\nexisting DTLS 1.2 association can tear that association down without knowing\nany key material. This is a Denial of Service limited to the targeted\nassociation. There is no memory safety or confidentiality impact.\n\nCWE: CWE-1284: Improper Validation of Specified Quantity in Input\n\nDescription: In TLS 1.2 and DTLS 1.2 every record protected by an AEAD cipher\nsuite carries an explicit IV followed by the ciphertext and an authentication\ntag. When decrypting such a record the record layer passed the record length to\nthe cipher implementation before checking that the record was long enough to\ncontain the explicit IV and the tag. For a record shorter than that overhead the\ncipher implementation rejected the impossible length, and the record layer\ntreated this as an internal failure and raised a fatal internal_error alert\ninstead of treating the record as one that failed authentication.\n\nIn TLS 1.2 the same record causes a fatal internal_error alert instead of the\nexpected bad_record_mac alert. Since any undecryptable record already\nterminates a TLS connection, this is a protocol conformance issue rather than\na security issue in TLS.\n\nThe fix validates the record length against the explicit IV and tag length\nbefore any AEAD processing, so that TLS reports bad_record_mac and DTLS\nsilently discards the record.\n\nFIPS impact: no\nThe affected code is outside the FIPS module boundary.",
+          "KnownExploited": false,
+          "EPSS": 0.01198,
+          "EPSSPercentile": 0.69751,
+          "Risk": 0.61697,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-75806",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "MEDIUM",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-75806",
+          "Description": "Issue summary: An established DTLS 1.2 association using an AEAD cipher suite\ncan be terminated by a single unauthenticated datagram whose encrypted\nfragment is shorter than the mandatory explicit IV and authentication tag\noverhead.\n\nImpact summary: An attacker who can send a datagram that is routed to an\nexisting DTLS 1.2 association can tear that association down without knowing\nany key material. This is a Denial of Service limited to the targeted\nassociation. There is no memory safety or confidentiality impact.\n\nCWE: CWE-1284: Improper Validation of Specified Quantity in Input\n\nDescription: In TLS 1.2 and DTLS 1.2 every record protected by an AEAD cipher\nsuite carries an explicit IV followed by the ciphertext and an authentication\ntag. When decrypting such a record the record layer passed the record length to\nthe cipher implementation before checking that the record was long enough to\ncontain the explicit IV and the tag. For a record shorter than that overhead the\ncipher implementation rejected the impossible length, and the record layer\ntreated this as an internal failure and raised a fatal internal_error alert\ninstead of treating the record as one that failed authentication.\n\nIn TLS 1.2 the same record causes a fatal internal_error alert instead of the\nexpected bad_record_mac alert. Since any undecryptable record already\nterminates a TLS connection, this is a protocol conformance issue rather than\na security issue in TLS.\n\nThe fix validates the record length against the explicit IV and tag length\nbefore any AEAD processing, so that TLS reports bad_record_mac and DTLS\nsilently discards the record.\n\nFIPS impact: no\nThe affected code is outside the FIPS module boundary.",
+          "KnownExploited": false,
+          "EPSS": 0.01198,
+          "EPSSPercentile": 0.69751,
+          "Risk": 0.61697,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-140044",
+          "PkgName": "busybox",
+          "PkgType": "apk",
+          "InstalledVersion": "1.37.0-r20",
+          "FixedVersion": "1.37.0-r21",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-140044",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00726,
+          "EPSSPercentile": 0.55853,
+          "Risk": 0.58806,
+          "Purl": "pkg:apk/alpine/busybox@1.37.0-r20?arch=x86_64&distro=alpine-3.22.5"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-140044",
+          "PkgName": "busybox-binsh",
+          "PkgType": "apk",
+          "InstalledVersion": "1.37.0-r20",
+          "FixedVersion": "1.37.0-r21",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-140044",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00726,
+          "EPSSPercentile": 0.55853,
+          "Risk": 0.58806,
+          "Purl": "pkg:apk/alpine/busybox-binsh@1.37.0-r20?arch=x86_64&distro=alpine-3.22.5&upstream=busybox"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-140044",
+          "PkgName": "ssl_client",
+          "PkgType": "apk",
+          "InstalledVersion": "1.37.0-r20",
+          "FixedVersion": "1.37.0-r21",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-140044",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00726,
+          "EPSSPercentile": 0.55853,
+          "Risk": 0.58806,
+          "Purl": "pkg:apk/alpine/ssl_client@1.37.0-r20?arch=x86_64&distro=alpine-3.22.5&upstream=busybox"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-54873",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "HIGH",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-54873",
+          "Description": "Issue summary: QUIC process may keep memory for QUIC packet\nbuffer for much longer period than necessary.\n\nImpact summary: Remote peer can exploit this vulnerability\nby sending maliciously crafted packets, making the local\nQUIC stack to keep the memory for packet buffers allocated.\nThe time for which the memory remains allocated is entirely\nunder the control of the potentially malicious remote peer.\n\nCWE: CWE-770: Allocation of Resources Without Limits or Throttling\n\nDescription: To save copy operation from the packet buffer to the\nstream reassemble buffer the QUIC stack leaves the stream data\non the packet buffer waiting to be copied to a buffer provided\nby the local receiving application. The QUIC stack releases\na reference to the packet buffer only after the data are copied\nto the application buffer. This design is more efficient for\nlegitimate data transfers but enables an attacker to allocate a lot\nmore memory than actually required by the data kept in the receiving\nstream buffer.\n\nTo mitigate the vulnerability, the QUIC stack now calculates\nand monitors memory overhead for every stream. The memory overhead\nfor a single stream frame is calculated as a difference between the\nsize of the whole packet that carries the stream frame and the size\nof the stream frame itself. The memory overhead for a single stream\nframe is added to the total (cumulative) memory overhead QUIC stack\nkeeps for each stream. Once the cumulative memory overhead exceeds\n64kB, the QUIC stack moves the stream frame data from the packet\nbuffer to the stream buffer, starting with the next packet received.\n\nFIPS impact: no\nThe FIPS module is not affected as the QUIC implementation is outside of\nthe OpenSSL FIPS module boundary.",
+          "KnownExploited": false,
+          "EPSS": 0.0071,
+          "EPSSPercentile": 0.55246,
+          "Risk": 0.5325,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-54873",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "HIGH",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-54873",
+          "Description": "Issue summary: QUIC process may keep memory for QUIC packet\nbuffer for much longer period than necessary.\n\nImpact summary: Remote peer can exploit this vulnerability\nby sending maliciously crafted packets, making the local\nQUIC stack to keep the memory for packet buffers allocated.\nThe time for which the memory remains allocated is entirely\nunder the control of the potentially malicious remote peer.\n\nCWE: CWE-770: Allocation of Resources Without Limits or Throttling\n\nDescription: To save copy operation from the packet buffer to the\nstream reassemble buffer the QUIC stack leaves the stream data\non the packet buffer waiting to be copied to a buffer provided\nby the local receiving application. The QUIC stack releases\na reference to the packet buffer only after the data are copied\nto the application buffer. This design is more efficient for\nlegitimate data transfers but enables an attacker to allocate a lot\nmore memory than actually required by the data kept in the receiving\nstream buffer.\n\nTo mitigate the vulnerability, the QUIC stack now calculates\nand monitors memory overhead for every stream. The memory overhead\nfor a single stream frame is calculated as a difference between the\nsize of the whole packet that carries the stream frame and the size\nof the stream frame itself. The memory overhead for a single stream\nframe is added to the total (cumulative) memory overhead QUIC stack\nkeeps for each stream. Once the cumulative memory overhead exceeds\n64kB, the QUIC stack moves the stream frame data from the packet\nbuffer to the stream buffer, starting with the next packet received.\n\nFIPS impact: no\nThe FIPS module is not affected as the QUIC implementation is outside of\nthe OpenSSL FIPS module boundary.",
+          "KnownExploited": false,
+          "EPSS": 0.0071,
+          "EPSSPercentile": 0.55246,
+          "Risk": 0.5325,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-14456",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.8-r0",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-14456",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00702,
+          "EPSSPercentile": 0.5499,
+          "Risk": 0.5265000000000001,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-14456",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.8-r0",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-14456",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00702,
+          "EPSSPercentile": 0.5499,
+          "Risk": 0.5265000000000001,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-84784",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "HIGH",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-84784",
+          "Description": "Issue summary: A malicious remote peer may flood the local QUIC\nstack with NEW_CONNECTION_ID frames by avoiding a limit check on\nhow many connection IDs the remote QUIC stack can use.\n\nImpact summary: The local QUIC stack sends a RETIRE_CONN_ID frame\nfor every NEW_CONNECTION_ID frame it receives. The RETIRE_CONN_ID\nframe is dispatched via the Control Frame Queue (CFQ). If the remote\npeer also withholds ACKs, then it can force the local stack\nto allocate ~400MB (depending on ACK delay).\n\nCWE: CWE-770: Allocation of Resources Without Limits or Throttling\n\nDescription: RFC 9000 sections 5.1.1 and 5.1.2 [1] describe the mechanism\nby which a remote peer can notify the local QUIC stack to change the\ndestination connection ID (a.k.a. CID) the local stack uses to\nidentify the connection at the remote peer. Each CID is associated\nwith a sequence number. The sequence number is transmitted\nin NEW_CONNECTION_ID and RETIRE_CONNECTION_ID frames to identify the CID\nwhich is being either associated with a connection or retired.\n\nThe remote peer sends a NEW_CONNECTION_ID frame to let the local stack know\na new CID is being associated with an existing connection. The\nNEW_CONNECTION_ID frame carries the new CID, its sequence number, and the\nretire-prior-to number. The retire-prior-to identifies existing\nCIDs that are to be retired. The local QUIC stack must send a\nRETIRE_CONNECTION_ID for every destination CID whose sequence number\nis less than retire-prior-to. The CID becomes retired after the\nlocal stack receives an ACK for its RETIRE_CONNECTION_ID frame.\n\nAlthough the OpenSSL QUIC stack supports at most one destination CID\nfor every connection, it can be tricked into processing more than\none RETIRE_CONNECTION_ID frame per connection. The OpenSSL QUIC\nstack currently retires the destination CID as soon as it receives\nthe NEW_CONNECTION_ID, while in fact the destination CID must\nbe retired after an ACK for the RETIRE_CONNECTION_ID frame is received.\nCorrecting the flawed logic also fixes the backlog growth.\n\n[1] https://datatracker.ietf.org/doc/html/rfc9000#name-issuing-connection-ids\n\nFIPS impact: no\nThe FIPS module is not affected as the QUIC implementation is outside of\nthe OpenSSL FIPS module boundary.",
+          "KnownExploited": false,
+          "EPSS": 0.00619,
+          "EPSSPercentile": 0.51268,
+          "Risk": 0.46425,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-84784",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "HIGH",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-84784",
+          "Description": "Issue summary: A malicious remote peer may flood the local QUIC\nstack with NEW_CONNECTION_ID frames by avoiding a limit check on\nhow many connection IDs the remote QUIC stack can use.\n\nImpact summary: The local QUIC stack sends a RETIRE_CONN_ID frame\nfor every NEW_CONNECTION_ID frame it receives. The RETIRE_CONN_ID\nframe is dispatched via the Control Frame Queue (CFQ). If the remote\npeer also withholds ACKs, then it can force the local stack\nto allocate ~400MB (depending on ACK delay).\n\nCWE: CWE-770: Allocation of Resources Without Limits or Throttling\n\nDescription: RFC 9000 sections 5.1.1 and 5.1.2 [1] describe the mechanism\nby which a remote peer can notify the local QUIC stack to change the\ndestination connection ID (a.k.a. CID) the local stack uses to\nidentify the connection at the remote peer. Each CID is associated\nwith a sequence number. The sequence number is transmitted\nin NEW_CONNECTION_ID and RETIRE_CONNECTION_ID frames to identify the CID\nwhich is being either associated with a connection or retired.\n\nThe remote peer sends a NEW_CONNECTION_ID frame to let the local stack know\na new CID is being associated with an existing connection. The\nNEW_CONNECTION_ID frame carries the new CID, its sequence number, and the\nretire-prior-to number. The retire-prior-to identifies existing\nCIDs that are to be retired. The local QUIC stack must send a\nRETIRE_CONNECTION_ID for every destination CID whose sequence number\nis less than retire-prior-to. The CID becomes retired after the\nlocal stack receives an ACK for its RETIRE_CONNECTION_ID frame.\n\nAlthough the OpenSSL QUIC stack supports at most one destination CID\nfor every connection, it can be tricked into processing more than\none RETIRE_CONNECTION_ID frame per connection. The OpenSSL QUIC\nstack currently retires the destination CID as soon as it receives\nthe NEW_CONNECTION_ID, while in fact the destination CID must\nbe retired after an ACK for the RETIRE_CONNECTION_ID frame is received.\nCorrecting the flawed logic also fixes the backlog growth.\n\n[1] https://datatracker.ietf.org/doc/html/rfc9000#name-issuing-connection-ids\n\nFIPS impact: no\nThe FIPS module is not affected as the QUIC implementation is outside of\nthe OpenSSL FIPS module boundary.",
+          "KnownExploited": false,
+          "EPSS": 0.00619,
+          "EPSSPercentile": 0.51268,
+          "Risk": 0.46425,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-54874",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.8-r0",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-54874",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00611,
+          "EPSSPercentile": 0.50824,
+          "Risk": 0.45825,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-54874",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.8-r0",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-54874",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00611,
+          "EPSSPercentile": 0.50824,
+          "Risk": 0.45825,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-107891",
+          "PkgName": "musl",
+          "PkgType": "apk",
+          "InstalledVersion": "1.2.5-r12",
+          "FixedVersion": "1.2.5-r13",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-107891",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00549,
+          "EPSSPercentile": 0.47442,
+          "Risk": 0.42822,
+          "Purl": "pkg:apk/alpine/musl@1.2.5-r12?arch=x86_64&distro=alpine-3.22.5"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-107891",
+          "PkgName": "musl-utils",
+          "PkgType": "apk",
+          "InstalledVersion": "1.2.5-r12",
+          "FixedVersion": "1.2.5-r13",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-107891",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00549,
+          "EPSSPercentile": 0.47442,
+          "Risk": 0.42822,
+          "Purl": "pkg:apk/alpine/musl-utils@1.2.5-r12?arch=x86_64&distro=alpine-3.22.5&upstream=musl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-63075",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.8-r0",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-63075",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.0056,
+          "EPSSPercentile": 0.4812,
+          "Risk": 0.42,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-63075",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.8-r0",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-63075",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.0056,
+          "EPSSPercentile": 0.4812,
+          "Risk": 0.42,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-85091",
+          "PkgName": "zlib",
+          "PkgType": "apk",
+          "InstalledVersion": "1.3.2-r0",
+          "FixedVersion": "1.3.2-r1",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-85091",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00531,
+          "EPSSPercentile": 0.46389,
+          "Risk": 0.41949,
+          "Purl": "pkg:apk/alpine/zlib@1.3.2-r0?arch=x86_64&distro=alpine-3.22.5"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-84785",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.10-r0",
+          "Severity": "MEDIUM",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-84785",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00719,
+          "EPSSPercentile": 0.55605,
+          "Risk": 0.413425,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-84785",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.10-r0",
+          "Severity": "MEDIUM",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-84785",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00719,
+          "EPSSPercentile": 0.55605,
+          "Risk": 0.413425,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-124709",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.9-r2",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-124709",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00518,
+          "EPSSPercentile": 0.45548,
+          "Risk": 0.38849999999999996,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-124709",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.9-r2",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-124709",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00518,
+          "EPSSPercentile": 0.45548,
+          "Risk": 0.38849999999999996,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-107494",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.10-r0",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-107494",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00499,
+          "EPSSPercentile": 0.44298,
+          "Risk": 0.37424999999999997,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-107494",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.10-r0",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-107494",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00499,
+          "EPSSPercentile": 0.44298,
+          "Risk": 0.37424999999999997,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-4738",
+          "PkgName": "zlib",
+          "PkgType": "apk",
+          "InstalledVersion": "1.3.2-r0",
+          "FixedVersion": "1.4-r0",
+          "Severity": "CRITICAL",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-4738",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00373,
+          "EPSSPercentile": 0.3298,
+          "Risk": 0.34316,
+          "Purl": "pkg:apk/alpine/zlib@1.3.2-r0?arch=x86_64&distro=alpine-3.22.5"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-95692",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.9-r1",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-95692",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00449,
+          "EPSSPercentile": 0.40585,
+          "Risk": 0.33675,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-95692",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.9-r1",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-95692",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00449,
+          "EPSSPercentile": 0.40585,
+          "Risk": 0.33675,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-63074",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.8-r0",
+          "Severity": "MEDIUM",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-63074",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00577,
+          "EPSSPercentile": 0.49102,
+          "Risk": 0.314465,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-63074",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.8-r0",
+          "Severity": "MEDIUM",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-63074",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00577,
+          "EPSSPercentile": 0.49102,
+          "Risk": 0.314465,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-107496",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.9-r1",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-107496",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00414,
+          "EPSSPercentile": 0.37517,
+          "Risk": 0.31049999999999994,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-107496",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.9-r1",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-107496",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00414,
+          "EPSSPercentile": 0.37517,
+          "Risk": 0.31049999999999994,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-72897",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "HIGH",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-72897",
+          "Description": "Issue summary: A TLS server that calls SSL_set_SSL_CTX() to switch a\nconnection to a different SSL_CTX part way through a handshake may access\nmemory beyond the end of an internal array if the replacement context knows\nabout more provider signature algorithms than the context the connection was\ncreated from. Applications which never call SSL_set_SSL_CTX() are not\naffected.\n\nImpact summary: A remote peer may be able to cause a small out-of-bounds\nread, and in some circumstances a fixed-value out-of-bounds write, on the\nserver heap. This may lead to a Denial of Service.\n\nCWE: CWE-787: Out-of-bounds Write\n\nDescription: A TLS connection records how many certificate slots it has\nwhen it is created, taken from the SSL_CTX that created it: the built-in\ncertificate types plus one slot for each provider TLS-SIGALG entry that\ncontext was aware of. That count sizes an internal array of per-slot\ncertificate validity flags.\n\nAn application may replace a connection's SSL_CTX part way through the\nhandshake by calling SSL_set_SSL_CTX(), most commonly from a servername\ncallback in order to serve a different virtual host. Doing so did not\nrefresh the recorded count. A provider signature algorithm's slot index is\nits position in the list of whichever context resolves it, so if the\nreplacement context is aware of more of them than the original, an\nalgorithm offered by the peer can resolve to an index beyond the end of the\narray. Processing the peer's signature algorithms then reads one four byte\nword past the end for each such algorithm and, where the word read is zero,\nwrites a fixed value over it. A peer offering many of them can corrupt heap\nmetadata and abort the process.\n\nOnly provider signature algorithms which occupy one of the excess slots,\nand which the server also has configured, have this effect. Codepoints the\nreplacement context does not recognise are discarded without being resolved\nto a slot, and provider signature algorithms are usable only from TLS 1.3.\n\nThe two contexts must therefore be aware of different numbers of provider\nsignature algorithms, which requires separate library contexts, a provider\nloaded between the two being created, or providers which differ in what\nthey advertise - in 4.0, for example, the default provider advertises SM2\nwhere the FIPS provider does not. A deployment meeting the condition is\nalso unable to negotiate the affected algorithms with legitimate clients,\nsince the same stale count hides the corresponding certificates, so the\nmisconfiguration is likely to be noticed. For that reason, and because the\nconfiguration is not the default, this issue has been assessed as Low\nseverity.\n\nFIPS impact: no\nNo FIPS modules are affected by this issue as the affected code is outside\nthe OpenSSL FIPS module boundary.",
+          "KnownExploited": false,
+          "EPSS": 0.00396,
+          "EPSSPercentile": 0.35645,
+          "Risk": 0.297,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-72897",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "HIGH",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-72897",
+          "Description": "Issue summary: A TLS server that calls SSL_set_SSL_CTX() to switch a\nconnection to a different SSL_CTX part way through a handshake may access\nmemory beyond the end of an internal array if the replacement context knows\nabout more provider signature algorithms than the context the connection was\ncreated from. Applications which never call SSL_set_SSL_CTX() are not\naffected.\n\nImpact summary: A remote peer may be able to cause a small out-of-bounds\nread, and in some circumstances a fixed-value out-of-bounds write, on the\nserver heap. This may lead to a Denial of Service.\n\nCWE: CWE-787: Out-of-bounds Write\n\nDescription: A TLS connection records how many certificate slots it has\nwhen it is created, taken from the SSL_CTX that created it: the built-in\ncertificate types plus one slot for each provider TLS-SIGALG entry that\ncontext was aware of. That count sizes an internal array of per-slot\ncertificate validity flags.\n\nAn application may replace a connection's SSL_CTX part way through the\nhandshake by calling SSL_set_SSL_CTX(), most commonly from a servername\ncallback in order to serve a different virtual host. Doing so did not\nrefresh the recorded count. A provider signature algorithm's slot index is\nits position in the list of whichever context resolves it, so if the\nreplacement context is aware of more of them than the original, an\nalgorithm offered by the peer can resolve to an index beyond the end of the\narray. Processing the peer's signature algorithms then reads one four byte\nword past the end for each such algorithm and, where the word read is zero,\nwrites a fixed value over it. A peer offering many of them can corrupt heap\nmetadata and abort the process.\n\nOnly provider signature algorithms which occupy one of the excess slots,\nand which the server also has configured, have this effect. Codepoints the\nreplacement context does not recognise are discarded without being resolved\nto a slot, and provider signature algorithms are usable only from TLS 1.3.\n\nThe two contexts must therefore be aware of different numbers of provider\nsignature algorithms, which requires separate library contexts, a provider\nloaded between the two being created, or providers which differ in what\nthey advertise - in 4.0, for example, the default provider advertises SM2\nwhere the FIPS provider does not. A deployment meeting the condition is\nalso unable to negotiate the affected algorithms with legitimate clients,\nsince the same stale count hides the corresponding certificates, so the\nmisconfiguration is likely to be noticed. For that reason, and because the\nconfiguration is not the default, this issue has been assessed as Low\nseverity.\n\nFIPS impact: no\nNo FIPS modules are affected by this issue as the affected code is outside\nthe OpenSSL FIPS module boundary.",
+          "KnownExploited": false,
+          "EPSS": 0.00396,
+          "EPSSPercentile": 0.35645,
+          "Risk": 0.297,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-75804",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "MEDIUM",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-75804",
+          "Description": "Issue summary: OpenSSL QUIC stack does not enforce connection\nlevel flow control for streams. Remote peers may send more bytes\nas long as they fit within the stream flow control limits.\n\nImpact summary: A malicious remote peer may exploit the lack of connection\nflow control for streams to make the QUIC stack receive ~100MB of memory\ninstead of 768 KiB (default flow control window size).\n\nCWE: CWE-770: Allocation of Resources Without Limits or Throttling\n\nDescription: The local QUIC stack advertises two flow control limits\nto its remote peer: stream flow control limit and connection flow\ncontrol limit. The remote peer must follow both limits when transmitting\nstream data.\n\nWhenever the local QUIC stack receives a stream frame, it validates\nthat the size of the received stream frame stays within flow control limits.\nIf either limit is exceeded (stream level or connection level), then\nthe QUIC stack must close the connection with a flow control error.\n\nThe vulnerable OpenSSL QUIC stack enforces the stream-level but not\nthe connection-level limit. To exploit the issue, three conditions must be met:\n  - the remote peer opens several streams\n  - each stream must stay within the stream-level flow control limit\n  - there must be no zero-offset byte sent on any of the streams\n    (to prevent the vulnerable QUIC stack from consuming data).\nBy meeting the conditions above, the remote peer may make the local stack\nallocate 2 x MAX_STREAMS x (stream flow control limit) bytes\nof memory. MAX_STREAMS defaults to 100, and the limit applies to both\nbidirectional and unidirectional streams, making it 200 in total. The default\nflow control window for a stream is 512kB. The remote peer may\nforce the vulnerable QUIC stack to allocate 100MB of heap per connection.\n\nFIPS impact: no\nThe FIPS module is not affected as the QUIC implementation is outside of\nthe OpenSSL FIPS module boundary.",
+          "KnownExploited": false,
+          "EPSS": 0.0054,
+          "EPSSPercentile": 0.46937,
+          "Risk": 0.2781,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-75804",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "MEDIUM",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-75804",
+          "Description": "Issue summary: OpenSSL QUIC stack does not enforce connection\nlevel flow control for streams. Remote peers may send more bytes\nas long as they fit within the stream flow control limits.\n\nImpact summary: A malicious remote peer may exploit the lack of connection\nflow control for streams to make the QUIC stack receive ~100MB of memory\ninstead of 768 KiB (default flow control window size).\n\nCWE: CWE-770: Allocation of Resources Without Limits or Throttling\n\nDescription: The local QUIC stack advertises two flow control limits\nto its remote peer: stream flow control limit and connection flow\ncontrol limit. The remote peer must follow both limits when transmitting\nstream data.\n\nWhenever the local QUIC stack receives a stream frame, it validates\nthat the size of the received stream frame stays within flow control limits.\nIf either limit is exceeded (stream level or connection level), then\nthe QUIC stack must close the connection with a flow control error.\n\nThe vulnerable OpenSSL QUIC stack enforces the stream-level but not\nthe connection-level limit. To exploit the issue, three conditions must be met:\n  - the remote peer opens several streams\n  - each stream must stay within the stream-level flow control limit\n  - there must be no zero-offset byte sent on any of the streams\n    (to prevent the vulnerable QUIC stack from consuming data).\nBy meeting the conditions above, the remote peer may make the local stack\nallocate 2 x MAX_STREAMS x (stream flow control limit) bytes\nof memory. MAX_STREAMS defaults to 100, and the limit applies to both\nbidirectional and unidirectional streams, making it 200 in total. The default\nflow control window for a stream is 512kB. The remote peer may\nforce the vulnerable QUIC stack to allocate 100MB of heap per connection.\n\nFIPS impact: no\nThe FIPS module is not affected as the QUIC implementation is outside of\nthe OpenSSL FIPS module boundary.",
+          "KnownExploited": false,
+          "EPSS": 0.0054,
+          "EPSSPercentile": 0.46937,
+          "Risk": 0.2781,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-124747",
+          "PkgName": "busybox",
+          "PkgType": "apk",
+          "InstalledVersion": "1.37.0-r20",
+          "FixedVersion": "1.37.0-r24",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-124747",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00357,
+          "EPSSPercentile": 0.31169,
+          "Risk": 0.26775,
+          "Purl": "pkg:apk/alpine/busybox@1.37.0-r20?arch=x86_64&distro=alpine-3.22.5"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-124747",
+          "PkgName": "busybox-binsh",
+          "PkgType": "apk",
+          "InstalledVersion": "1.37.0-r20",
+          "FixedVersion": "1.37.0-r24",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-124747",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00357,
+          "EPSSPercentile": 0.31169,
+          "Risk": 0.26775,
+          "Purl": "pkg:apk/alpine/busybox-binsh@1.37.0-r20?arch=x86_64&distro=alpine-3.22.5&upstream=busybox"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-124747",
+          "PkgName": "ssl_client",
+          "PkgType": "apk",
+          "InstalledVersion": "1.37.0-r20",
+          "FixedVersion": "1.37.0-r24",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-124747",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00357,
+          "EPSSPercentile": 0.31169,
+          "Risk": 0.26775,
+          "Purl": "pkg:apk/alpine/ssl_client@1.37.0-r20?arch=x86_64&distro=alpine-3.22.5&upstream=busybox"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-88823",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.9-r1",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-88823",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.0034,
+          "EPSSPercentile": 0.29121,
+          "Risk": 0.25499999999999995,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-88823",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.9-r1",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-88823",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.0034,
+          "EPSSPercentile": 0.29121,
+          "Risk": 0.25499999999999995,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-42772",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "MEDIUM",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-42772",
+          "Description": "Issue summary: The QUIC stream reassembly algorithm performance deteriorates\nprogressively as packets are arriving out of order. The worst case has\na quadratic complexity proportional to the number of stream frames kept in\nthe buffer for the received stream data.\n\nImpact summary: A remote QUIC peer that completes the handshake can create\na connection-scoped CPU pressure and potentially a Denial of Service using\ncompliant STREAM frames inside the advertised receive window, with low\nattacker bandwidth.\n\nCWE: CWE-407: Inefficient Algorithmic Complexity\n\nDescription: OpenSSL manages received QUIC stream fragments using a\ndoubly-linked list. While it optimizes for append operations (at the end of\nthe list), it falls back to a head-to-tail linear search for any fragment\nthat does not immediately follow the current `tail`.\n\nBy manipulating the sequence of offsets, an attacker can force the server\nto perform O(n^2) operations, consuming excessive CPU time for the\nQUIC process.\n\nFIPS impact: no\nThe FIPS module is not affected as the QUIC implementation is outside of\nthe OpenSSL FIPS module boundary.",
+          "KnownExploited": false,
+          "EPSS": 0.00489,
+          "EPSSPercentile": 0.43572,
+          "Risk": 0.25183500000000003,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-42772",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "MEDIUM",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-42772",
+          "Description": "Issue summary: The QUIC stream reassembly algorithm performance deteriorates\nprogressively as packets are arriving out of order. The worst case has\na quadratic complexity proportional to the number of stream frames kept in\nthe buffer for the received stream data.\n\nImpact summary: A remote QUIC peer that completes the handshake can create\na connection-scoped CPU pressure and potentially a Denial of Service using\ncompliant STREAM frames inside the advertised receive window, with low\nattacker bandwidth.\n\nCWE: CWE-407: Inefficient Algorithmic Complexity\n\nDescription: OpenSSL manages received QUIC stream fragments using a\ndoubly-linked list. While it optimizes for append operations (at the end of\nthe list), it falls back to a head-to-tail linear search for any fragment\nthat does not immediately follow the current `tail`.\n\nBy manipulating the sequence of offsets, an attacker can force the server\nto perform O(n^2) operations, consuming excessive CPU time for the\nQUIC process.\n\nFIPS impact: no\nThe FIPS module is not affected as the QUIC implementation is outside of\nthe OpenSSL FIPS module boundary.",
+          "KnownExploited": false,
+          "EPSS": 0.00489,
+          "EPSSPercentile": 0.43572,
+          "Risk": 0.25183500000000003,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-35191",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "LOW",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-35191",
+          "Description": "Issue summary: The OpenSSL QUIC server, when configured to not preform address\nvalidation, can be forced to count incoming packets multiple times in its\nunvalidated credit computation, leading to a violation of the RFC 9000\nunvalidated connection amplification limit of 3 times the amount of data\nreceived.\n\nImpact summary: A remote attacker able to spoof packets to a server using the\nOpenSSL QUIC implementation might use the server for an amplification of\na DDoS attack.\n\nCWE: CWE-440: Expected Behavior Violation \n\nDescription: OpenSSL's QUIC stack, when operating as a server, enforces client\naddress validation (RFC 9000, Section 8), to confirm the peer address is not\nused for a traffic amplification attack.  If this feature is disabled on the\nserver, the QUIC stack limits the amount of server data that can be sent to 3\ntimes the amount of data received from the peer address, until such time as the\nTLS handshake is completed.\n\nThe OpenSSL QUIC server, when operating in non-validation mode, adds the\nlength of the whole datagram received to the unvalidated credit limit when\nprocessing each QUIC packet in the datagram. A remote peer may,\nafter establishing a connection with an initial client hello frame, send a\nsubsequent datagram containing multiple QUIC packets, leading the server to\naccount the entire datagram length for each packet in the datagram, resulting\nin the server believing that the peer has sent more data than it actually has,\nthereby violating the 3x amplification limit mandated by the RFC.\n\nFIPS impact: no\nAs the QUIC stack lives outside the FIPS module boundary, no FIPS modules\nare affected by this CVE.",
+          "KnownExploited": false,
+          "EPSS": 0.00738,
+          "EPSSPercentile": 0.56305,
+          "Risk": 0.24722999999999998,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-35191",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "LOW",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-35191",
+          "Description": "Issue summary: The OpenSSL QUIC server, when configured to not preform address\nvalidation, can be forced to count incoming packets multiple times in its\nunvalidated credit computation, leading to a violation of the RFC 9000\nunvalidated connection amplification limit of 3 times the amount of data\nreceived.\n\nImpact summary: A remote attacker able to spoof packets to a server using the\nOpenSSL QUIC implementation might use the server for an amplification of\na DDoS attack.\n\nCWE: CWE-440: Expected Behavior Violation \n\nDescription: OpenSSL's QUIC stack, when operating as a server, enforces client\naddress validation (RFC 9000, Section 8), to confirm the peer address is not\nused for a traffic amplification attack.  If this feature is disabled on the\nserver, the QUIC stack limits the amount of server data that can be sent to 3\ntimes the amount of data received from the peer address, until such time as the\nTLS handshake is completed.\n\nThe OpenSSL QUIC server, when operating in non-validation mode, adds the\nlength of the whole datagram received to the unvalidated credit limit when\nprocessing each QUIC packet in the datagram. A remote peer may,\nafter establishing a connection with an initial client hello frame, send a\nsubsequent datagram containing multiple QUIC packets, leading the server to\naccount the entire datagram length for each packet in the datagram, resulting\nin the server believing that the peer has sent more data than it actually has,\nthereby violating the 3x amplification limit mandated by the RFC.\n\nFIPS impact: no\nAs the QUIC stack lives outside the FIPS module boundary, no FIPS modules\nare affected by this CVE.",
+          "KnownExploited": false,
+          "EPSS": 0.00738,
+          "EPSSPercentile": 0.56305,
+          "Risk": 0.24722999999999998,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-121482",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.10-r0",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-121482",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00319,
+          "EPSSPercentile": 0.26489,
+          "Risk": 0.23925000000000002,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-84786",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.10-r0",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-84786",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00319,
+          "EPSSPercentile": 0.26489,
+          "Risk": 0.23925000000000002,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-121482",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.10-r0",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-121482",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00319,
+          "EPSSPercentile": 0.26489,
+          "Risk": 0.23925000000000002,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-84786",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.10-r0",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-84786",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00319,
+          "EPSSPercentile": 0.26489,
+          "Risk": 0.23925000000000002,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-120666",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.10-r0",
+          "Severity": "MEDIUM",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-120666",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00411,
+          "EPSSPercentile": 0.37231,
+          "Risk": 0.23632499999999998,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-120666",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.10-r0",
+          "Severity": "MEDIUM",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-120666",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00411,
+          "EPSSPercentile": 0.37231,
+          "Risk": 0.23632499999999998,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-95691",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.9-r1",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-95691",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.0029,
+          "EPSSPercentile": 0.22689,
+          "Risk": 0.2262,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-95691",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.9-r1",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-95691",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.0029,
+          "EPSSPercentile": 0.22689,
+          "Risk": 0.2262,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-75803",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.8-r0",
+          "Severity": "CRITICAL",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-75803",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00245,
+          "EPSSPercentile": 0.16367,
+          "Risk": 0.221725,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-75803",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.8-r0",
+          "Severity": "CRITICAL",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-75803",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00245,
+          "EPSSPercentile": 0.16367,
+          "Risk": 0.221725,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-35189",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "MEDIUM",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-35189",
+          "Description": "Issue summary: A certificate with many nameRelativeToCRLIssuer CRL\ndistribution points causes disproportionate heap growth when OpenSSL caches\nX.509 extensions.\n\nImpact summary: Receiving a crafted certificate from a malicious peer can lead\nto significant memory pressure and possible Denial of Service in clients or\nin servers that solicit client certificates.\n\nCWE: CWE-770: Allocation of Resources Without Limits or Throttling\n\nDescription: A certificate or a set of certificates that fits under the limit for\nsize of certificates accepted from the peer (~100 KiB) can result in allocation\nof several hundred MiB of resident memory on the receiving side\nduring a normal TLS handshake.  This may be enough to crash the client or\nserver, if multiple concurrent connections lead to similarly large memory\nallocations.\n\nThe fix postpones processing of the CRL distribution points extensions in\ncertificates to the time when the processed value is required for CRL processing.\nThis avoids keeping large memory allocations for a long time when such\ncertificates are received.\n\nFIPS impact: no\nThe affected code is outside the FIPS module boundary.",
+          "KnownExploited": false,
+          "EPSS": 0.00378,
+          "EPSSPercentile": 0.33574,
+          "Risk": 0.19467,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-35189",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "MEDIUM",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-35189",
+          "Description": "Issue summary: A certificate with many nameRelativeToCRLIssuer CRL\ndistribution points causes disproportionate heap growth when OpenSSL caches\nX.509 extensions.\n\nImpact summary: Receiving a crafted certificate from a malicious peer can lead\nto significant memory pressure and possible Denial of Service in clients or\nin servers that solicit client certificates.\n\nCWE: CWE-770: Allocation of Resources Without Limits or Throttling\n\nDescription: A certificate or a set of certificates that fits under the limit for\nsize of certificates accepted from the peer (~100 KiB) can result in allocation\nof several hundred MiB of resident memory on the receiving side\nduring a normal TLS handshake.  This may be enough to crash the client or\nserver, if multiple concurrent connections lead to similarly large memory\nallocations.\n\nThe fix postpones processing of the CRL distribution points extensions in\ncertificates to the time when the processed value is required for CRL processing.\nThis avoids keeping large memory allocations for a long time when such\ncertificates are received.\n\nFIPS impact: no\nThe affected code is outside the FIPS module boundary.",
+          "KnownExploited": false,
+          "EPSS": 0.00378,
+          "EPSSPercentile": 0.33574,
+          "Risk": 0.19467,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-75805",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "MEDIUM",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-75805",
+          "Description": "Issue summary: A CMP client that requests certificate revocation on the basis\nof a PKCS#10 CSR may dereference a NULL pointer and terminate abnormally when\nprocessing a crafted revocation response. \n\nImpact summary: The NULL pointer dereference happens on a read which \nleads to a crash and a Denial of Service for the affected client application.\n\nCWE: CWE-476: NULL-pointer dereference\n\nDescription: A CMP client revoking a certificate has to tell the server which\ncertificate to revoke, and may do so by supplying a PKCS#10 CSR instead of the\ncertificate itself or its issuer name and serial number. This is\n'openssl cmp -cmd rr -csr <file>' on the command line, or\nOSSL_CMP_exec_RR_ses() with the certificate supplied via\nOSSL_CMP_CTX_set1_p10CSR() through the API.\n\nA CSR does not contain the issuer name and serial number of the certificate,\nso the client does not send them. A server may optionally name the\ncertificate it revoked in its response, and the client then compares that\nname against what it sent. Having sent neither an issuer name nor a serial\nnumber, it has nothing to compare against, and a server returning a specially\ncrafted name causes the client to read from a NULL pointer and crash.\n\nThe revocation response is checked for valid message protection before\nthe affected code is reached, so an attacker must be a malicious or\ncompromised CMP server, or a man-in-the-middle in possession of the\nsecret used for message protection. Clients that identify the certificate\nto be revoked by a certificate or by issuer and serial number rather\nthan by a PKCS#10 CSR are not affected.\n\nFIPS impact: no\nNo FIPS modules are affected by this issue, as the CMP protocol\nimplementation is outside the OpenSSL FIPS module boundary.",
+          "KnownExploited": false,
+          "EPSS": 0.00365,
+          "EPSSPercentile": 0.32146,
+          "Risk": 0.187975,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-75805",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "MEDIUM",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-75805",
+          "Description": "Issue summary: A CMP client that requests certificate revocation on the basis\nof a PKCS#10 CSR may dereference a NULL pointer and terminate abnormally when\nprocessing a crafted revocation response. \n\nImpact summary: The NULL pointer dereference happens on a read which \nleads to a crash and a Denial of Service for the affected client application.\n\nCWE: CWE-476: NULL-pointer dereference\n\nDescription: A CMP client revoking a certificate has to tell the server which\ncertificate to revoke, and may do so by supplying a PKCS#10 CSR instead of the\ncertificate itself or its issuer name and serial number. This is\n'openssl cmp -cmd rr -csr <file>' on the command line, or\nOSSL_CMP_exec_RR_ses() with the certificate supplied via\nOSSL_CMP_CTX_set1_p10CSR() through the API.\n\nA CSR does not contain the issuer name and serial number of the certificate,\nso the client does not send them. A server may optionally name the\ncertificate it revoked in its response, and the client then compares that\nname against what it sent. Having sent neither an issuer name nor a serial\nnumber, it has nothing to compare against, and a server returning a specially\ncrafted name causes the client to read from a NULL pointer and crash.\n\nThe revocation response is checked for valid message protection before\nthe affected code is reached, so an attacker must be a malicious or\ncompromised CMP server, or a man-in-the-middle in possession of the\nsecret used for message protection. Clients that identify the certificate\nto be revoked by a certificate or by issuer and serial number rather\nthan by a PKCS#10 CSR are not affected.\n\nFIPS impact: no\nNo FIPS modules are affected by this issue, as the CMP protocol\nimplementation is outside the OpenSSL FIPS module boundary.",
+          "KnownExploited": false,
+          "EPSS": 0.00365,
+          "EPSSPercentile": 0.32146,
+          "Risk": 0.187975,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2025-60876",
+          "PkgName": "busybox",
+          "PkgType": "apk",
+          "InstalledVersion": "1.37.0-r20",
+          "FixedVersion": "1.37.0-r24",
+          "Severity": "MEDIUM",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2025-60876",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00312,
+          "EPSSPercentile": 0.25611,
+          "Risk": 0.17939999999999998,
+          "Purl": "pkg:apk/alpine/busybox@1.37.0-r20?arch=x86_64&distro=alpine-3.22.5"
+        },
+        {
+          "VulnerabilityID": "CVE-2025-60876",
+          "PkgName": "busybox-binsh",
+          "PkgType": "apk",
+          "InstalledVersion": "1.37.0-r20",
+          "FixedVersion": "1.37.0-r24",
+          "Severity": "MEDIUM",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2025-60876",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00312,
+          "EPSSPercentile": 0.25611,
+          "Risk": 0.17939999999999998,
+          "Purl": "pkg:apk/alpine/busybox-binsh@1.37.0-r20?arch=x86_64&distro=alpine-3.22.5&upstream=busybox"
+        },
+        {
+          "VulnerabilityID": "CVE-2025-60876",
+          "PkgName": "ssl_client",
+          "PkgType": "apk",
+          "InstalledVersion": "1.37.0-r20",
+          "FixedVersion": "1.37.0-r24",
+          "Severity": "MEDIUM",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2025-60876",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00312,
+          "EPSSPercentile": 0.25611,
+          "Risk": 0.17939999999999998,
+          "Purl": "pkg:apk/alpine/ssl_client@1.37.0-r20?arch=x86_64&distro=alpine-3.22.5&upstream=busybox"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-38754",
+          "PkgName": "busybox",
+          "PkgType": "apk",
+          "InstalledVersion": "1.37.0-r20",
+          "FixedVersion": "1.37.0-r22",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-38754",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00235,
+          "EPSSPercentile": 0.15081,
+          "Risk": 0.17625000000000002,
+          "Purl": "pkg:apk/alpine/busybox@1.37.0-r20?arch=x86_64&distro=alpine-3.22.5"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-38754",
+          "PkgName": "busybox-binsh",
+          "PkgType": "apk",
+          "InstalledVersion": "1.37.0-r20",
+          "FixedVersion": "1.37.0-r22",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-38754",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00235,
+          "EPSSPercentile": 0.15081,
+          "Risk": 0.17625000000000002,
+          "Purl": "pkg:apk/alpine/busybox-binsh@1.37.0-r20?arch=x86_64&distro=alpine-3.22.5&upstream=busybox"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-38754",
+          "PkgName": "ssl_client",
+          "PkgType": "apk",
+          "InstalledVersion": "1.37.0-r20",
+          "FixedVersion": "1.37.0-r22",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-38754",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00235,
+          "EPSSPercentile": 0.15081,
+          "Risk": 0.17625000000000002,
+          "Purl": "pkg:apk/alpine/ssl_client@1.37.0-r20?arch=x86_64&distro=alpine-3.22.5&upstream=busybox"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-88822",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.9-r1",
+          "Severity": "MEDIUM",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-88822",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00305,
+          "EPSSPercentile": 0.24709,
+          "Risk": 0.17537499999999998,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-88822",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.9-r1",
+          "Severity": "MEDIUM",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-88822",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00305,
+          "EPSSPercentile": 0.24709,
+          "Risk": 0.17537499999999998,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-54875",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "LOW",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-54875",
+          "Description": "Issue summary: A non-constant-time optimized implementation of scalar\npoint multiplication is used for SM2 private key operations on ARM64 and\nRISC-V platforms.\n\nImpact summary: An attacker able to measure the time taken by, or to observe\nthe cache-line access pattern of SM2 signing or decryption on an affected\nplatform can learn information about the secret scalar.\n\nCWE: CWE-208: Observable Timing Discrepancy\n\nDescription: On ARM64 and RISC-V processors, the SM2 curve uses an optimized\nscalar multiplication implementation whose conditional branches and table\nlook ups are chosen according to the bits of the secret scalar. The execution\ntime and the cache-access pattern therefore depend on the long-term private\nkey (during SM2 decryption) or the per-signature nonce (during SM2 signature\ngeneration), forming a timing and cache side-channel.\n\nFIPS Impact: no\nSM2 is not a FIPS algorithm and the optimized SM2 implementation is not part\nof the FIPS module.\n\nOpenSSL 4.0, 3.6, 3.5 and 3.4 are vulnerable to this issue on AArch64 and\nRISC-V.\n\nOpenSSL 3.0, 1.1.1 and 1.0.2 are not affected by this issue.\n\nOpenSSL 4.0 users should upgrade to OpenSSL 4.0.3.\nOpenSSL 3.6 users should upgrade to OpenSSL 3.6.5.\nOpenSSL 3.5 users should upgrade to OpenSSL 3.5.9.\nOpenSSL 3.4 users should upgrade to OpenSSL 3.4.8.\n\nThis issue was reported on 2 May 2026 by Abhinav Agarwal.\nIt was independently reported on 6 June 2026 by Feng Xue.\nThe fix was developed by Igor Ustinov.\n\n-- cut (non-publishing metadata for internal use) --\nReported by: Abhinav Agarwal, Feng Xue\nFixed by: Igor Ustinov",
+          "KnownExploited": false,
+          "EPSS": 0.00488,
+          "EPSSPercentile": 0.43536,
+          "Risk": 0.16348,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-54875",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "LOW",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-54875",
+          "Description": "Issue summary: A non-constant-time optimized implementation of scalar\npoint multiplication is used for SM2 private key operations on ARM64 and\nRISC-V platforms.\n\nImpact summary: An attacker able to measure the time taken by, or to observe\nthe cache-line access pattern of SM2 signing or decryption on an affected\nplatform can learn information about the secret scalar.\n\nCWE: CWE-208: Observable Timing Discrepancy\n\nDescription: On ARM64 and RISC-V processors, the SM2 curve uses an optimized\nscalar multiplication implementation whose conditional branches and table\nlook ups are chosen according to the bits of the secret scalar. The execution\ntime and the cache-access pattern therefore depend on the long-term private\nkey (during SM2 decryption) or the per-signature nonce (during SM2 signature\ngeneration), forming a timing and cache side-channel.\n\nFIPS Impact: no\nSM2 is not a FIPS algorithm and the optimized SM2 implementation is not part\nof the FIPS module.\n\nOpenSSL 4.0, 3.6, 3.5 and 3.4 are vulnerable to this issue on AArch64 and\nRISC-V.\n\nOpenSSL 3.0, 1.1.1 and 1.0.2 are not affected by this issue.\n\nOpenSSL 4.0 users should upgrade to OpenSSL 4.0.3.\nOpenSSL 3.6 users should upgrade to OpenSSL 3.6.5.\nOpenSSL 3.5 users should upgrade to OpenSSL 3.5.9.\nOpenSSL 3.4 users should upgrade to OpenSSL 3.4.8.\n\nThis issue was reported on 2 May 2026 by Abhinav Agarwal.\nIt was independently reported on 6 June 2026 by Feng Xue.\nThe fix was developed by Igor Ustinov.\n\n-- cut (non-publishing metadata for internal use) --\nReported by: Abhinav Agarwal, Feng Xue\nFixed by: Igor Ustinov",
+          "KnownExploited": false,
+          "EPSS": 0.00488,
+          "EPSSPercentile": 0.43536,
+          "Risk": 0.16348,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-54872",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "LOW",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-54872",
+          "Description": "Issue summary: The generic elliptic-curve scalar multiplication used for\nECDSA and SM2 signature operations with curves that do not have a dedicated\nimplementation leaks information about the secret nonce through timing.\n\nImpact summary: An attacker able to measure signing times may learn\ninformation about the per-signature secret nonce, which over many signatures\ncan, via a lattice / Hidden Number Problem attack, lead to recovery of the\nprivate key.\n\nCWE: CWE-208: Observable Timing Discrepancy\n\nDescription: The generic elliptic-curve scalar multiplication used for\ncurves that do not have a dedicated constant-time implementation pads the\nsecret scalar with non-constant-time BIGNUM operations, so the time taken\ndepends on the value of the secret scalar derived from the ECDSA and SM2 nonce.\n\nThe leak is very small; observing it requires a large number of\nmeasurements. The effect is largest for curves whose group order lies\non a machine-word boundary, such as brainpoolP384r1.\n\nApplications using ECDSA signing over the Brainpool and other generic prime\ncurves, and SM2 signing on platforms that use the generic implementation,\nare vulnerable to this issue.\n\nThe NIST curves P-256, P-384 and P-521 use dedicated constant-time\nimplementations and are not affected.\n\nFIPS Impact: no\nThe FIPS modules are not affected: the approved NIST curves used in the FIPS\nprovider have dedicated constant-time implementations and do not use the\naffected code path.",
+          "KnownExploited": false,
+          "EPSS": 0.00482,
+          "EPSSPercentile": 0.43065,
+          "Risk": 0.16146999999999997,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-54872",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "LOW",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-54872",
+          "Description": "Issue summary: The generic elliptic-curve scalar multiplication used for\nECDSA and SM2 signature operations with curves that do not have a dedicated\nimplementation leaks information about the secret nonce through timing.\n\nImpact summary: An attacker able to measure signing times may learn\ninformation about the per-signature secret nonce, which over many signatures\ncan, via a lattice / Hidden Number Problem attack, lead to recovery of the\nprivate key.\n\nCWE: CWE-208: Observable Timing Discrepancy\n\nDescription: The generic elliptic-curve scalar multiplication used for\ncurves that do not have a dedicated constant-time implementation pads the\nsecret scalar with non-constant-time BIGNUM operations, so the time taken\ndepends on the value of the secret scalar derived from the ECDSA and SM2 nonce.\n\nThe leak is very small; observing it requires a large number of\nmeasurements. The effect is largest for curves whose group order lies\non a machine-word boundary, such as brainpoolP384r1.\n\nApplications using ECDSA signing over the Brainpool and other generic prime\ncurves, and SM2 signing on platforms that use the generic implementation,\nare vulnerable to this issue.\n\nThe NIST curves P-256, P-384 and P-521 use dedicated constant-time\nimplementations and are not affected.\n\nFIPS Impact: no\nThe FIPS modules are not affected: the approved NIST curves used in the FIPS\nprovider have dedicated constant-time implementations and do not use the\naffected code path.",
+          "KnownExploited": false,
+          "EPSS": 0.00482,
+          "EPSSPercentile": 0.43065,
+          "Risk": 0.16146999999999997,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-38755",
+          "PkgName": "busybox",
+          "PkgType": "apk",
+          "InstalledVersion": "1.37.0-r20",
+          "FixedVersion": "1.37.0-r24",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-38755",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00207,
+          "EPSSPercentile": 0.1102,
+          "Risk": 0.15524999999999997,
+          "Purl": "pkg:apk/alpine/busybox@1.37.0-r20?arch=x86_64&distro=alpine-3.22.5"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-38755",
+          "PkgName": "busybox-binsh",
+          "PkgType": "apk",
+          "InstalledVersion": "1.37.0-r20",
+          "FixedVersion": "1.37.0-r24",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-38755",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00207,
+          "EPSSPercentile": 0.1102,
+          "Risk": 0.15524999999999997,
+          "Purl": "pkg:apk/alpine/busybox-binsh@1.37.0-r20?arch=x86_64&distro=alpine-3.22.5&upstream=busybox"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-38755",
+          "PkgName": "ssl_client",
+          "PkgType": "apk",
+          "InstalledVersion": "1.37.0-r20",
+          "FixedVersion": "1.37.0-r24",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-38755",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00207,
+          "EPSSPercentile": 0.1102,
+          "Risk": 0.15524999999999997,
+          "Purl": "pkg:apk/alpine/ssl_client@1.37.0-r20?arch=x86_64&distro=alpine-3.22.5&upstream=busybox"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-77696",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "LOW",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-77696",
+          "Description": "Issue summary: SM2 signature generation uses non-constant-time arithmetic\non secret values, forming a timing side-channel.\n\nImpact summary: An attacker able to measure SM2 signing times may learn\ninformation about the per-signature secret nonce, which over many signatures\ncan, via a lattice / Hidden Number Problem attack, lead to recovery of the\nprivate key.\n\nCWE: CWE-208: Observable Timing Discrepancy\n\nDescription: SM2 signature generation computes the signature value using\nvariable-time BIGNUM operations on the secret nonce and the private key, so\nthe time taken to produce an SM2 signature depends on these secret values,\nforming a timing side-channel.\n\nApplications performing SM2 signature generation are affected on all\nplatforms.\n\nFIPS Impact: no\nSM2 is not a FIPS algorithm.",
+          "KnownExploited": false,
+          "EPSS": 0.00446,
+          "EPSSPercentile": 0.40364,
+          "Risk": 0.14941,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-77696",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "LOW",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-77696",
+          "Description": "Issue summary: SM2 signature generation uses non-constant-time arithmetic\non secret values, forming a timing side-channel.\n\nImpact summary: An attacker able to measure SM2 signing times may learn\ninformation about the per-signature secret nonce, which over many signatures\ncan, via a lattice / Hidden Number Problem attack, lead to recovery of the\nprivate key.\n\nCWE: CWE-208: Observable Timing Discrepancy\n\nDescription: SM2 signature generation computes the signature value using\nvariable-time BIGNUM operations on the secret nonce and the private key, so\nthe time taken to produce an SM2 signature depends on these secret values,\nforming a timing side-channel.\n\nApplications performing SM2 signature generation are affected on all\nplatforms.\n\nFIPS Impact: no\nSM2 is not a FIPS algorithm.",
+          "KnownExploited": false,
+          "EPSS": 0.00446,
+          "EPSSPercentile": 0.40364,
+          "Risk": 0.14941,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-95690",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "MEDIUM",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-95690",
+          "Description": "Issue summary: Receiving crafted out-of-sequence DTLS handshake fragments may\ncause OpenSSL to allocate a full message-length reassembly buffer for each\nbuffered message, so a small amount of wire data consumes a large amount of\nmemory.\n\nImpact summary: A remote attacker can send a few small crafted DTLS handshake\nfragments to make a DTLS server or client allocate well over a megabyte of\nmemory per connection, which may lead to memory exhaustion and Denial of\nService if many connections are made.\n\nCWE: CWE-770: Allocation of Resources Without Limits or Throttling\n\nDescription: DTLS handshake messages can arrive out of order and fragmented,\nso OpenSSL buffers fragments of up to ten out-of-sequence messages until\nreassembly is possible. When the first fragment of a new message arrives,\nOpenSSL allocates a buffer sized to the full message length declared in the\nfragment header, plus a reassembly bitmap, instead of storing only the bytes\nactually received. The declared length is capped by the maximum certificate\nlist size, 128KB by default, and that cap applies to every handshake message\ntype rather than only to Certificate messages.\n\nOnly DTLS endpoints reach this code. TLS, QUIC and applications that do not\nuse DTLS are unaffected. An attacker sends fragments that declare a large\nmessage length but carry almost no data, using up to ten distinct message\nsequence numbers.\n\nA single connection can then hold roughly 1.4MB of buffers from about 156\nbytes on the wire. Because the number of buffered messages is capped, memory\nexhaustion requires many connections or many peers, which is why the severity\nis Low.\n\nFIPS impact: no\nThe affected code is outside the FIPS module boundary.",
+          "KnownExploited": false,
+          "EPSS": 0.00273,
+          "EPSSPercentile": 0.20581,
+          "Risk": 0.140595,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-95690",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "MEDIUM",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-95690",
+          "Description": "Issue summary: Receiving crafted out-of-sequence DTLS handshake fragments may\ncause OpenSSL to allocate a full message-length reassembly buffer for each\nbuffered message, so a small amount of wire data consumes a large amount of\nmemory.\n\nImpact summary: A remote attacker can send a few small crafted DTLS handshake\nfragments to make a DTLS server or client allocate well over a megabyte of\nmemory per connection, which may lead to memory exhaustion and Denial of\nService if many connections are made.\n\nCWE: CWE-770: Allocation of Resources Without Limits or Throttling\n\nDescription: DTLS handshake messages can arrive out of order and fragmented,\nso OpenSSL buffers fragments of up to ten out-of-sequence messages until\nreassembly is possible. When the first fragment of a new message arrives,\nOpenSSL allocates a buffer sized to the full message length declared in the\nfragment header, plus a reassembly bitmap, instead of storing only the bytes\nactually received. The declared length is capped by the maximum certificate\nlist size, 128KB by default, and that cap applies to every handshake message\ntype rather than only to Certificate messages.\n\nOnly DTLS endpoints reach this code. TLS, QUIC and applications that do not\nuse DTLS are unaffected. An attacker sends fragments that declare a large\nmessage length but carry almost no data, using up to ten distinct message\nsequence numbers.\n\nA single connection can then hold roughly 1.4MB of buffers from about 156\nbytes on the wire. Because the number of buffered messages is capped, memory\nexhaustion requires many connections or many peers, which is why the severity\nis Low.\n\nFIPS impact: no\nThe affected code is outside the FIPS module boundary.",
+          "KnownExploited": false,
+          "EPSS": 0.00273,
+          "EPSSPercentile": 0.20581,
+          "Risk": 0.140595,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-35190",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "MEDIUM",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-35190",
+          "Description": "Issue summary: A server configured with the Suite B certificate flag through\nSSL_CTX_set_cert_flags() and with TLS 1.3 enabled may read past the end of a\nfixed group list when it processes a ClientHello whose supported_groups and\nkey_share contain no Suite B group.\n\nImpact summary: A remote client can send a ClientHello that makes the server\nread past the end of a static array. The values read are never returned to the\nclient, so no memory is disclosed; on builds with sanitizers or hardened\nallocators the read may crash the process, causing Denial of Service.\n\nCWE: CWE-125: Out-of-bounds Read\n\nDescription: When the Suite B certificate flag is set, OpenSSL restricts the\naccepted groups to P-256 and P-384 by substituting a fixed two-element list\nfor the configured group list. The tuple machinery used for key-share\nselection was not updated for this substitution: tls1_get_group_tuples() still\nreturns the configured tuples, which by default describe eight groups. The\nserver-side walk in tls_parse_ctos_key_share() then advances through the\ntwo-element list using those tuple counts without checking the cumulative\noffset against the number of groups present.\n\nOnly applications that call SSL_CTX_set_cert_flags() with\nSSL_CERT_FLAG_SUITEB_128_LOS and leave TLS 1.3 enabled are affected. The\nopenssl s_server -suiteB_128 option sets an X.509 verification parameter\ninstead, so the stock command line server is not vulnerable. Default\nconfigurations do not reach this code.\n\nA client that offers only groups outside the Suite B set, such as X25519,\nforces every tuple to be walked and the read to run past the array. The bytes\nread are compared against client group IDs and never sent back, so no memory\nis disclosed. On builds with address sanitizers or hardened allocators the\nread can abort the process; in ordinary release builds it reads a few bytes of\nadjacent constant data.\n\nFIPS impact: no\nThe affected code is outside the FIPS module boundary.",
+          "KnownExploited": false,
+          "EPSS": 0.00254,
+          "EPSSPercentile": 0.17567,
+          "Risk": 0.13081,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-35190",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "",
+          "Severity": "MEDIUM",
+          "Fixed": false,
+          "FixState": "unknown",
+          "Title": "CVE-2026-35190",
+          "Description": "Issue summary: A server configured with the Suite B certificate flag through\nSSL_CTX_set_cert_flags() and with TLS 1.3 enabled may read past the end of a\nfixed group list when it processes a ClientHello whose supported_groups and\nkey_share contain no Suite B group.\n\nImpact summary: A remote client can send a ClientHello that makes the server\nread past the end of a static array. The values read are never returned to the\nclient, so no memory is disclosed; on builds with sanitizers or hardened\nallocators the read may crash the process, causing Denial of Service.\n\nCWE: CWE-125: Out-of-bounds Read\n\nDescription: When the Suite B certificate flag is set, OpenSSL restricts the\naccepted groups to P-256 and P-384 by substituting a fixed two-element list\nfor the configured group list. The tuple machinery used for key-share\nselection was not updated for this substitution: tls1_get_group_tuples() still\nreturns the configured tuples, which by default describe eight groups. The\nserver-side walk in tls_parse_ctos_key_share() then advances through the\ntwo-element list using those tuple counts without checking the cumulative\noffset against the number of groups present.\n\nOnly applications that call SSL_CTX_set_cert_flags() with\nSSL_CERT_FLAG_SUITEB_128_LOS and leave TLS 1.3 enabled are affected. The\nopenssl s_server -suiteB_128 option sets an X.509 verification parameter\ninstead, so the stock command line server is not vulnerable. Default\nconfigurations do not reach this code.\n\nA client that offers only groups outside the Suite B set, such as X25519,\nforces every tuple to be walked and the read to run past the array. The bytes\nread are compared against client group IDs and never sent back, so no memory\nis disclosed. On builds with address sanitizers or hardened allocators the\nread can abort the process; in ordinary release builds it reads a few bytes of\nadjacent constant data.\n\nFIPS impact: no\nThe affected code is outside the FIPS module boundary.",
+          "KnownExploited": false,
+          "EPSS": 0.00254,
+          "EPSSPercentile": 0.17567,
+          "Risk": 0.13081,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-107493",
+          "PkgName": "libcrypto3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.9-r2",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-107493",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.0015,
+          "EPSSPercentile": 0.04183,
+          "Risk": 0.11399999999999999,
+          "Purl": "pkg:apk/alpine/libcrypto3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-107493",
+          "PkgName": "libssl3",
+          "PkgType": "apk",
+          "InstalledVersion": "3.5.7-r0",
+          "FixedVersion": "3.5.9-r2",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-107493",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.0015,
+          "EPSSPercentile": 0.04183,
+          "Risk": 0.11399999999999999,
+          "Purl": "pkg:apk/alpine/libssl3@3.5.7-r0?arch=x86_64&distro=alpine-3.22.5&upstream=openssl"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-38753",
+          "PkgName": "busybox",
+          "PkgType": "apk",
+          "InstalledVersion": "1.37.0-r20",
+          "FixedVersion": "1.37.0-r23",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-38753",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00145,
+          "EPSSPercentile": 0.03788,
+          "Risk": 0.10874999999999999,
+          "Purl": "pkg:apk/alpine/busybox@1.37.0-r20?arch=x86_64&distro=alpine-3.22.5"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-38753",
+          "PkgName": "busybox-binsh",
+          "PkgType": "apk",
+          "InstalledVersion": "1.37.0-r20",
+          "FixedVersion": "1.37.0-r23",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-38753",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00145,
+          "EPSSPercentile": 0.03788,
+          "Risk": 0.10874999999999999,
+          "Purl": "pkg:apk/alpine/busybox-binsh@1.37.0-r20?arch=x86_64&distro=alpine-3.22.5&upstream=busybox"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-38753",
+          "PkgName": "ssl_client",
+          "PkgType": "apk",
+          "InstalledVersion": "1.37.0-r20",
+          "FixedVersion": "1.37.0-r23",
+          "Severity": "HIGH",
+          "Fixed": true,
+          "FixState": "fixed",
+          "Title": "CVE-2026-38753",
+          "Description": "",
+          "KnownExploited": false,
+          "EPSS": 0.00145,
+          "EPSSPercentile": 0.03788,
+          "Risk": 0.10874999999999999,
+          "Purl": "pkg:apk/alpine/ssl_client@1.37.0-r20?arch=x86_64&distro=alpine-3.22.5&upstream=busybox"
+        }
+      ],
+      "suppressed": [],
+      "suppressed_count": 0,
+      "source": {
+        "fetched_at": "2026-12-20T19:58:52.604614+00:00",
+        "built_at": "2026-12-20T06:18:31Z",
+        "version": "v6.1.11",
+        "checksum": "sha256:62f8dda9990be848d4a7898a1211bda0ec619322c5354802ef4ee1108de4f1a4"
+      }
+    },
+    "secrets": {
+      "analyzer": "secrets",
+      "repository": "library/alpine",
+      "tag": "sha256:14358309a308569c32bdc37e2e0e9694be33a9d99e68afb0f5ff33cc1f695dce",
+      "scanner_version": "trufflehog 3.95.3",
+      "secrets_count": 0,
+      "verified_count": 0,
+      "findings": []
+    },
+    "metadata": {
+      "analyzer": "metadata",
+      "metadata": {},
+      "metadata_validation": {
+        "ci.platform": {
+          "valid": true
+        },
+        "ci.job.id": {
+          "valid": true
+        },
+        "ci.job.url": {
+          "valid": true
+        },
+        "upstream": {
+          "valid": true
+        },
+        "analyzers.endoflife.product": {
+          "valid": true
+        },
+        "analyzers.endoflife.version": {
+          "valid": true
+        }
+      },
+      "valid": true,
+      "schema_sources": [],
+      "enforcement": "enforcing"
+    }
+  },
+  "producers": {
+    "cve": {
+      "depends_on": "database",
+      "tool": "grype",
+      "tool_version": "0.122.1",
+      "database": {
+        "built_at": "2026-12-20T06:18:31Z",
+        "version": "v6.1.11",
+        "checksum": "sha256:62f8dda9990be848d4a7898a1211bda0ec619322c5354802ef4ee1108de4f1a4"
+      }
+    },
+    "metadata": {
+      "depends_on": "call"
+    },
+    "oci": {
+      "depends_on": "time"
+    },
+    "secrets": {
+      "depends_on": "time",
+      "tool": "trufflehog",
+      "tool_version": "3.95.3"
+    }
+  },
+  "rules": [
+    {
+      "slug": "cve-critical-embedded",
+      "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+      "level": "critical",
+      "tags": [
+        "version",
+        "discriminant",
+        "redhibitoire"
+      ],
+      "passed": true,
+      "status": "passed",
+      "message": "No more than 0 vulnerabilities match v.Severity == \"CRITICAL\" && !(v.PkgType in [\"deb\", \"apk\"]).",
+      "analyzers": [
+        "cve"
+      ],
+      "observed": {
+        "results.cve.vulnerabilities": "<list of 96>"
+      },
+      "threshold": {
+        "max_count": 0
+      },
+      "missing_keys": [],
+      "criterion": "cve-matching"
+    },
+    {
+      "slug": "cve-critical-os-unfixed",
+      "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+      "level": "critical",
+      "tags": [
+        "version",
+        "discriminant",
+        "redhibitoire"
+      ],
+      "passed": true,
+      "status": "passed",
+      "message": "No more than 0 vulnerabilities match v.Severity == \"CRITICAL\" && v.PkgType in [\"deb\", \"apk\"] && !v.Fixed.",
+      "analyzers": [
+        "cve"
+      ],
+      "observed": {
+        "results.cve.vulnerabilities": "<list of 96>"
+      },
+      "threshold": {
+        "max_count": 0
+      },
+      "missing_keys": [],
+      "criterion": "cve-matching"
+    },
+    {
+      "slug": "no-secret",
+      "description": "No verified, active credentials should be embedded in the image.",
+      "level": "critical",
+      "tags": [
+        "version",
+        "redhibitoire"
+      ],
+      "passed": true,
+      "status": "passed",
+      "message": "No verified secrets detected in the image.",
+      "analyzers": [
+        "secrets"
+      ],
+      "observed": {
+        "results.secrets.verified_count": 0
+      },
+      "threshold": {},
+      "missing_keys": [],
+      "criterion": "verified-secrets"
+    },
+    {
+      "slug": "cve-high-embedded",
+      "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+      "level": "warning",
+      "tags": [
+        "version"
+      ],
+      "passed": true,
+      "status": "passed",
+      "message": "No more than 0 vulnerabilities match v.Severity == \"HIGH\" && !(v.PkgType in [\"deb\", \"apk\"]).",
+      "analyzers": [
+        "cve"
+      ],
+      "observed": {
+        "results.cve.vulnerabilities": "<list of 96>"
+      },
+      "threshold": {
+        "max_count": 0
+      },
+      "missing_keys": [],
+      "criterion": "cve-matching"
+    },
+    {
+      "slug": "cve-critical-os-fixable",
+      "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+      "level": "critical",
+      "tags": [
+        "version",
+        "discriminant",
+        "curable"
+      ],
+      "passed": false,
+      "status": "failed",
+      "message": "Image has more than 0 vulnerabilities that match v.Severity == \"CRITICAL\" && v.PkgType in [\"deb\", \"apk\"] && v.Fixed.",
+      "analyzers": [
+        "cve"
+      ],
+      "observed": {
+        "results.cve.vulnerabilities": "<list of 96>"
+      },
+      "threshold": {
+        "max_count": 0
+      },
+      "missing_keys": [],
+      "criterion": "cve-matching"
+    },
+    {
+      "slug": "no-root",
+      "description": "Image must not run as root. An empty user is root; a user name is not resolved to its uid.",
+      "level": "warning",
+      "tags": [
+        "version",
+        "informatif"
+      ],
+      "passed": false,
+      "status": "failed",
+      "message": "Image runs as root or as 'root' (user ''; no user means root).",
+      "analyzers": [
+        "oci"
+      ],
+      "observed": {
+        "results.oci.platforms.0.user": ""
+      },
+      "threshold": {},
+      "missing_keys": [],
+      "criterion": "user-blacklist"
+    }
+  ],
+  "rules_summary": {
+    "score": 67,
+    "total": [
+      "cve-critical-embedded",
+      "cve-critical-os-unfixed",
+      "no-secret",
+      "cve-high-embedded",
+      "cve-critical-os-fixable",
+      "no-root"
+    ],
+    "passed": [
+      "cve-critical-embedded",
+      "cve-critical-os-unfixed",
+      "no-secret",
+      "cve-high-embedded"
+    ],
+    "by_tag": {
+      "version": {
+        "rules": [
+          "cve-critical-embedded",
+          "cve-critical-os-unfixed",
+          "no-secret",
+          "cve-high-embedded",
+          "cve-critical-os-fixable",
+          "no-root"
+        ],
+        "passed_rules": [
+          "cve-critical-embedded",
+          "cve-critical-os-unfixed",
+          "no-secret",
+          "cve-high-embedded"
+        ],
+        "score": 67
+      },
+      "discriminant": {
+        "rules": [
+          "cve-critical-embedded",
+          "cve-critical-os-unfixed",
+          "cve-critical-os-fixable"
+        ],
+        "passed_rules": [
+          "cve-critical-embedded",
+          "cve-critical-os-unfixed"
+        ],
+        "score": 67
+      },
+      "redhibitoire": {
+        "rules": [
+          "cve-critical-embedded",
+          "cve-critical-os-unfixed",
+          "no-secret"
+        ],
+        "passed_rules": [
+          "cve-critical-embedded",
+          "cve-critical-os-unfixed",
+          "no-secret"
+        ],
+        "score": 100
+      },
+      "curable": {
+        "rules": [
+          "cve-critical-os-fixable"
+        ],
+        "passed_rules": [],
+        "score": 0
+      },
+      "informatif": {
+        "rules": [
+          "no-root"
+        ],
+        "passed_rules": [],
+        "score": 0
+      }
+    }
+  },
+  "playbooks": [
+    {
+      "playbook_name": "Repair demonstration",
+      "playbook_version": "1.0.0",
+      "api_version": "regis.io/v1alpha1",
+      "score": 67,
+      "rules": [
+        {
+          "slug": "cve-critical-embedded",
+          "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+          "level": "critical",
+          "tags": [
+            "version",
+            "discriminant",
+            "redhibitoire"
+          ],
+          "passed": true,
+          "status": "passed",
+          "message": "No more than 0 vulnerabilities match v.Severity == \"CRITICAL\" && !(v.PkgType in [\"deb\", \"apk\"]).",
+          "analyzers": [
+            "cve"
+          ],
+          "observed": {
+            "results.cve.vulnerabilities": "<list of 96>"
+          },
+          "threshold": {
+            "max_count": 0
+          },
+          "missing_keys": [],
+          "criterion": "cve-matching"
+        },
+        {
+          "slug": "cve-critical-os-unfixed",
+          "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+          "level": "critical",
+          "tags": [
+            "version",
+            "discriminant",
+            "redhibitoire"
+          ],
+          "passed": true,
+          "status": "passed",
+          "message": "No more than 0 vulnerabilities match v.Severity == \"CRITICAL\" && v.PkgType in [\"deb\", \"apk\"] && !v.Fixed.",
+          "analyzers": [
+            "cve"
+          ],
+          "observed": {
+            "results.cve.vulnerabilities": "<list of 96>"
+          },
+          "threshold": {
+            "max_count": 0
+          },
+          "missing_keys": [],
+          "criterion": "cve-matching"
+        },
+        {
+          "slug": "no-secret",
+          "description": "No verified, active credentials should be embedded in the image.",
+          "level": "critical",
+          "tags": [
+            "version",
+            "redhibitoire"
+          ],
+          "passed": true,
+          "status": "passed",
+          "message": "No verified secrets detected in the image.",
+          "analyzers": [
+            "secrets"
+          ],
+          "observed": {
+            "results.secrets.verified_count": 0
+          },
+          "threshold": {},
+          "missing_keys": [],
+          "criterion": "verified-secrets"
+        },
+        {
+          "slug": "cve-high-embedded",
+          "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+          "level": "warning",
+          "tags": [
+            "version"
+          ],
+          "passed": true,
+          "status": "passed",
+          "message": "No more than 0 vulnerabilities match v.Severity == \"HIGH\" && !(v.PkgType in [\"deb\", \"apk\"]).",
+          "analyzers": [
+            "cve"
+          ],
+          "observed": {
+            "results.cve.vulnerabilities": "<list of 96>"
+          },
+          "threshold": {
+            "max_count": 0
+          },
+          "missing_keys": [],
+          "criterion": "cve-matching"
+        },
+        {
+          "slug": "cve-critical-os-fixable",
+          "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+          "level": "critical",
+          "tags": [
+            "version",
+            "discriminant",
+            "curable"
+          ],
+          "passed": false,
+          "status": "failed",
+          "message": "Image has more than 0 vulnerabilities that match v.Severity == \"CRITICAL\" && v.PkgType in [\"deb\", \"apk\"] && v.Fixed.",
+          "analyzers": [
+            "cve"
+          ],
+          "observed": {
+            "results.cve.vulnerabilities": "<list of 96>"
+          },
+          "threshold": {
+            "max_count": 0
+          },
+          "missing_keys": [],
+          "criterion": "cve-matching"
+        },
+        {
+          "slug": "no-root",
+          "description": "Image must not run as root. An empty user is root; a user name is not resolved to its uid.",
+          "level": "warning",
+          "tags": [
+            "version",
+            "informatif"
+          ],
+          "passed": false,
+          "status": "failed",
+          "message": "Image runs as root or as 'root' (user ''; no user means root).",
+          "analyzers": [
+            "oci"
+          ],
+          "observed": {
+            "results.oci.platforms.0.user": ""
+          },
+          "threshold": {},
+          "missing_keys": [],
+          "criterion": "user-blacklist"
+        }
+      ],
+      "rules_summary": {
+        "score": 67,
+        "total": [
+          "cve-critical-embedded",
+          "cve-critical-os-unfixed",
+          "no-secret",
+          "cve-high-embedded",
+          "cve-critical-os-fixable",
+          "no-root"
+        ],
+        "passed": [
+          "cve-critical-embedded",
+          "cve-critical-os-unfixed",
+          "no-secret",
+          "cve-high-embedded"
+        ],
+        "by_tag": {
+          "version": {
+            "rules": [
+              "cve-critical-embedded",
+              "cve-critical-os-unfixed",
+              "no-secret",
+              "cve-high-embedded",
+              "cve-critical-os-fixable",
+              "no-root"
+            ],
+            "passed_rules": [
+              "cve-critical-embedded",
+              "cve-critical-os-unfixed",
+              "no-secret",
+              "cve-high-embedded"
+            ],
+            "score": 67
+          },
+          "discriminant": {
+            "rules": [
+              "cve-critical-embedded",
+              "cve-critical-os-unfixed",
+              "cve-critical-os-fixable"
+            ],
+            "passed_rules": [
+              "cve-critical-embedded",
+              "cve-critical-os-unfixed"
+            ],
+            "score": 67
+          },
+          "redhibitoire": {
+            "rules": [
+              "cve-critical-embedded",
+              "cve-critical-os-unfixed",
+              "no-secret"
+            ],
+            "passed_rules": [
+              "cve-critical-embedded",
+              "cve-critical-os-unfixed",
+              "no-secret"
+            ],
+            "score": 100
+          },
+          "curable": {
+            "rules": [
+              "cve-critical-os-fixable"
+            ],
+            "passed_rules": [],
+            "score": 0
+          },
+          "informatif": {
+            "rules": [
+              "no-root"
+            ],
+            "passed_rules": [],
+            "score": 0
+          }
+        }
+      },
+      "slug": "repair-demo",
+      "ruleset_hash": "sha256:3527d464bf54eee02b940ecbb0768ea4491797e171f848842c09d4a9a2445694",
+      "tier": "Remediation required, then placement",
+      "tier_icon": null,
+      "tier_id": "remediation-required",
+      "_meta": {
+        "source_name": "repair-demo"
+      }
+    }
+  ],
+  "playbook": {
+    "playbook_name": "Repair demonstration",
+    "playbook_version": "1.0.0",
+    "api_version": "regis.io/v1alpha1",
+    "score": 67,
+    "rules": [
+      {
+        "slug": "cve-critical-embedded",
+        "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+        "level": "critical",
+        "tags": [
+          "version",
+          "discriminant",
+          "redhibitoire"
+        ],
+        "passed": true,
+        "status": "passed",
+        "message": "No more than 0 vulnerabilities match v.Severity == \"CRITICAL\" && !(v.PkgType in [\"deb\", \"apk\"]).",
+        "analyzers": [
+          "cve"
+        ],
+        "observed": {
+          "results.cve.vulnerabilities": "<list of 96>"
+        },
+        "threshold": {
+          "max_count": 0
+        },
+        "missing_keys": [],
+        "criterion": "cve-matching"
+      },
+      {
+        "slug": "cve-critical-os-unfixed",
+        "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+        "level": "critical",
+        "tags": [
+          "version",
+          "discriminant",
+          "redhibitoire"
+        ],
+        "passed": true,
+        "status": "passed",
+        "message": "No more than 0 vulnerabilities match v.Severity == \"CRITICAL\" && v.PkgType in [\"deb\", \"apk\"] && !v.Fixed.",
+        "analyzers": [
+          "cve"
+        ],
+        "observed": {
+          "results.cve.vulnerabilities": "<list of 96>"
+        },
+        "threshold": {
+          "max_count": 0
+        },
+        "missing_keys": [],
+        "criterion": "cve-matching"
+      },
+      {
+        "slug": "no-secret",
+        "description": "No verified, active credentials should be embedded in the image.",
+        "level": "critical",
+        "tags": [
+          "version",
+          "redhibitoire"
+        ],
+        "passed": true,
+        "status": "passed",
+        "message": "No verified secrets detected in the image.",
+        "analyzers": [
+          "secrets"
+        ],
+        "observed": {
+          "results.secrets.verified_count": 0
+        },
+        "threshold": {},
+        "missing_keys": [],
+        "criterion": "verified-secrets"
+      },
+      {
+        "slug": "cve-high-embedded",
+        "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+        "level": "warning",
+        "tags": [
+          "version"
+        ],
+        "passed": true,
+        "status": "passed",
+        "message": "No more than 0 vulnerabilities match v.Severity == \"HIGH\" && !(v.PkgType in [\"deb\", \"apk\"]).",
+        "analyzers": [
+          "cve"
+        ],
+        "observed": {
+          "results.cve.vulnerabilities": "<list of 96>"
+        },
+        "threshold": {
+          "max_count": 0
+        },
+        "missing_keys": [],
+        "criterion": "cve-matching"
+      },
+      {
+        "slug": "cve-critical-os-fixable",
+        "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+        "level": "critical",
+        "tags": [
+          "version",
+          "discriminant",
+          "curable"
+        ],
+        "passed": false,
+        "status": "failed",
+        "message": "Image has more than 0 vulnerabilities that match v.Severity == \"CRITICAL\" && v.PkgType in [\"deb\", \"apk\"] && v.Fixed.",
+        "analyzers": [
+          "cve"
+        ],
+        "observed": {
+          "results.cve.vulnerabilities": "<list of 96>"
+        },
+        "threshold": {
+          "max_count": 0
+        },
+        "missing_keys": [],
+        "criterion": "cve-matching"
+      },
+      {
+        "slug": "no-root",
+        "description": "Image must not run as root. An empty user is root; a user name is not resolved to its uid.",
+        "level": "warning",
+        "tags": [
+          "version",
+          "informatif"
+        ],
+        "passed": false,
+        "status": "failed",
+        "message": "Image runs as root or as 'root' (user ''; no user means root).",
+        "analyzers": [
+          "oci"
+        ],
+        "observed": {
+          "results.oci.platforms.0.user": ""
+        },
+        "threshold": {},
+        "missing_keys": [],
+        "criterion": "user-blacklist"
+      }
+    ],
+    "rules_summary": {
+      "score": 67,
+      "total": [
+        "cve-critical-embedded",
+        "cve-critical-os-unfixed",
+        "no-secret",
+        "cve-high-embedded",
+        "cve-critical-os-fixable",
+        "no-root"
+      ],
+      "passed": [
+        "cve-critical-embedded",
+        "cve-critical-os-unfixed",
+        "no-secret",
+        "cve-high-embedded"
+      ],
+      "by_tag": {
+        "version": {
+          "rules": [
+            "cve-critical-embedded",
+            "cve-critical-os-unfixed",
+            "no-secret",
+            "cve-high-embedded",
+            "cve-critical-os-fixable",
+            "no-root"
+          ],
+          "passed_rules": [
+            "cve-critical-embedded",
+            "cve-critical-os-unfixed",
+            "no-secret",
+            "cve-high-embedded"
+          ],
+          "score": 67
+        },
+        "discriminant": {
+          "rules": [
+            "cve-critical-embedded",
+            "cve-critical-os-unfixed",
+            "cve-critical-os-fixable"
+          ],
+          "passed_rules": [
+            "cve-critical-embedded",
+            "cve-critical-os-unfixed"
+          ],
+          "score": 67
+        },
+        "redhibitoire": {
+          "rules": [
+            "cve-critical-embedded",
+            "cve-critical-os-unfixed",
+            "no-secret"
+          ],
+          "passed_rules": [
+            "cve-critical-embedded",
+            "cve-critical-os-unfixed",
+            "no-secret"
+          ],
+          "score": 100
+        },
+        "curable": {
+          "rules": [
+            "cve-critical-os-fixable"
+          ],
+          "passed_rules": [],
+          "score": 0
+        },
+        "informatif": {
+          "rules": [
+            "no-root"
+          ],
+          "passed_rules": [],
+          "score": 0
+        }
+      }
+    },
+    "slug": "repair-demo",
+    "ruleset_hash": "sha256:3527d464bf54eee02b940ecbb0768ea4491797e171f848842c09d4a9a2445694",
+    "tier": "Remediation required, then placement",
+    "tier_icon": null,
+    "tier_id": "remediation-required",
+    "_meta": {
+      "source_name": "repair-demo"
+    }
+  }
+}
