@@ -1,0 +1,837 @@
+{
+  "schemaVersion": 7,
+  "version": "0.46.0",
+  "request": {
+    "url": "ghcr.io/sncfdevelopers/uske-transit/sncfdevelopers/uske-example/alpine@sha256:cc354dfd3801a54e65c41d4584b9008efce4ca5a42e7603d34ec9a6f6dcc318b",
+    "registry": "ghcr.io",
+    "repository": "sncfdevelopers/uske-transit/sncfdevelopers/uske-example/alpine",
+    "tag": "sha256:cc354dfd3801a54e65c41d4584b9008efce4ca5a42e7603d34ec9a6f6dcc318b",
+    "digest": "sha256-cc354dfd3801a54e65c41d4584b9008efce4ca5a42e7603d34ec9a6f6dcc318b",
+    "analyzers": [
+      "cve",
+      "metadata",
+      "oci",
+      "secrets"
+    ],
+    "timestamp": "2026-12-20T20:00:32.035378+00:00"
+  },
+  "results": {
+    "oci": {
+      "analyzer": "oci",
+      "repository": "sncfdevelopers/uske-transit/sncfdevelopers/uske-example/alpine",
+      "tag": "sha256:cc354dfd3801a54e65c41d4584b9008efce4ca5a42e7603d34ec9a6f6dcc318b",
+      "platforms": [
+        {
+          "architecture": "amd64",
+          "os": "linux",
+          "created": "2026-12-20T19:59:30.264189392Z",
+          "labels": {},
+          "user": "",
+          "env": [
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+          ],
+          "exposed_ports": [],
+          "layers_count": 3,
+          "size": 7539148,
+          "digest": "sha256:ce0e1cb1ce4ff715c275fc6795b32525887e24a96757209e3f6db92edbfc9ef3"
+        }
+      ],
+      "platforms_supported": [
+        "linux/amd64"
+      ],
+      "tags": [
+        "3.22.0",
+        "3.22.1",
+        "3.22.2",
+        "3.22.3",
+        "3.22.4",
+        "3.22.5",
+        "3.22.7",
+        "3.22.8",
+        "sha256-302060d3cdbc22acccbfc781be41f02de5f5898ded8ec9b621ad7fcd5ddfbbe0",
+        "sha256-385f13871ec45abfaed0e548c7107bbcd9c803df1d8b6b17218dc3a5ec4c2e62",
+        "sha256-6c75a6593d95ee427e38d157379a3943576c6acebe401c3c7ff569cd08d3a8fd",
+        "sha256-83ff9c10fa910dbf2ecb3bf59683fb131eac9e5a315e99e3518a4895b11d57bc",
+        "sha256-95eee28ab2fbe6bd1e751307271004eba439279a3c41cbc710f9b40a21cf631f",
+        "sha256-a8bc9932652066ea7e633478763ff1709e0d88c29a3f4e78b9a174d03df430fe",
+        "sha256-ab141e86b84cd1c9efdf50c63f679f3b2be3278e44483bef71d675dc9cd89426",
+        "sha256-c6d1c5e0abe1710a69c00e63a15dbacb06caaddcd9fa9d5471d27cf25e9a9770",
+        "sha256-c7262318c262258f1b89aeda569fb10d36395d9630119490f040394637603711",
+        "sha256-cc354dfd3801a54e65c41d4584b9008efce4ca5a42e7603d34ec9a6f6dcc318b",
+        "sha256-ce3abf87784e6379c3612b53ad3be983afb04d82c90b9beb5840116bd913ab36",
+        "sha256-d29cfd414f48478cf13deef1ac8a01765b7b8055d3b39fb7f0374e8af4bb3a68",
+        "sha256-ec2050406cd4b124af0c24bbc37f2d538da27a25082e1d1cf0299ca277559ebd",
+        "sha256-f0e434210481c1b52c31ee5b1a3a212da2109e0ece5355fad46408f77e5a54ba",
+        "sha256-fbca26c5cbc2632af6278a3f15fa581e1f792a5f0888efc411168ccf29a8394d",
+        "sha256-fed01ed02926d305f3e7c1aeec08273ebee796480a29562d634286dacd307fa1"
+      ]
+    },
+    "cve": {
+      "analyzer": "cve",
+      "repository": "sncfdevelopers/uske-transit/sncfdevelopers/uske-example/alpine",
+      "tag": "sha256:cc354dfd3801a54e65c41d4584b9008efce4ca5a42e7603d34ec9a6f6dcc318b",
+      "scanner_version": "0.122.1",
+      "vulnerability_count": 0,
+      "critical_count": 0,
+      "high_count": 0,
+      "medium_count": 0,
+      "low_count": 0,
+      "negligible_count": 0,
+      "unknown_count": 0,
+      "fixed_count": 0,
+      "without_cve_id_count": 0,
+      "vulnerabilities": [],
+      "suppressed": [],
+      "suppressed_count": 0,
+      "source": {
+        "fetched_at": "2026-12-20T20:00:29.858400+00:00",
+        "built_at": "2026-12-20T06:18:31Z",
+        "version": "v6.1.11",
+        "checksum": "sha256:62f8dda9990be848d4a7898a1211bda0ec619322c5354802ef4ee1108de4f1a4"
+      }
+    },
+    "secrets": {
+      "analyzer": "secrets",
+      "repository": "sncfdevelopers/uske-transit/sncfdevelopers/uske-example/alpine",
+      "tag": "sha256:cc354dfd3801a54e65c41d4584b9008efce4ca5a42e7603d34ec9a6f6dcc318b",
+      "scanner_version": "trufflehog 3.95.3",
+      "secrets_count": 0,
+      "verified_count": 0,
+      "findings": []
+    },
+    "metadata": {
+      "analyzer": "metadata",
+      "metadata": {},
+      "metadata_validation": {
+        "ci.platform": {
+          "valid": true
+        },
+        "ci.job.id": {
+          "valid": true
+        },
+        "ci.job.url": {
+          "valid": true
+        },
+        "upstream": {
+          "valid": true
+        },
+        "analyzers.endoflife.product": {
+          "valid": true
+        },
+        "analyzers.endoflife.version": {
+          "valid": true
+        }
+      },
+      "valid": true,
+      "schema_sources": [],
+      "enforcement": "enforcing"
+    }
+  },
+  "producers": {
+    "cve": {
+      "depends_on": "database",
+      "tool": "grype",
+      "tool_version": "0.122.1",
+      "database": {
+        "built_at": "2026-12-20T06:18:31Z",
+        "version": "v6.1.11",
+        "checksum": "sha256:62f8dda9990be848d4a7898a1211bda0ec619322c5354802ef4ee1108de4f1a4"
+      }
+    },
+    "metadata": {
+      "depends_on": "call"
+    },
+    "oci": {
+      "depends_on": "time"
+    },
+    "secrets": {
+      "depends_on": "time",
+      "tool": "trufflehog",
+      "tool_version": "3.95.3"
+    }
+  },
+  "rules": [
+    {
+      "slug": "cve-critical-embedded",
+      "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+      "level": "critical",
+      "tags": [
+        "version",
+        "discriminant",
+        "redhibitoire"
+      ],
+      "passed": true,
+      "status": "passed",
+      "message": "No more than 0 vulnerabilities match v.Severity == \"CRITICAL\" && !(v.PkgType in [\"deb\", \"apk\"]).",
+      "analyzers": [
+        "cve"
+      ],
+      "observed": {
+        "results.cve.vulnerabilities": []
+      },
+      "threshold": {
+        "max_count": 0
+      },
+      "missing_keys": [],
+      "criterion": "cve-matching"
+    },
+    {
+      "slug": "cve-critical-os-fixable",
+      "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+      "level": "critical",
+      "tags": [
+        "version",
+        "discriminant",
+        "curable"
+      ],
+      "passed": true,
+      "status": "passed",
+      "message": "No more than 0 vulnerabilities match v.Severity == \"CRITICAL\" && v.PkgType in [\"deb\", \"apk\"] && v.Fixed.",
+      "analyzers": [
+        "cve"
+      ],
+      "observed": {
+        "results.cve.vulnerabilities": []
+      },
+      "threshold": {
+        "max_count": 0
+      },
+      "missing_keys": [],
+      "criterion": "cve-matching"
+    },
+    {
+      "slug": "cve-critical-os-unfixed",
+      "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+      "level": "critical",
+      "tags": [
+        "version",
+        "discriminant",
+        "redhibitoire"
+      ],
+      "passed": true,
+      "status": "passed",
+      "message": "No more than 0 vulnerabilities match v.Severity == \"CRITICAL\" && v.PkgType in [\"deb\", \"apk\"] && !v.Fixed.",
+      "analyzers": [
+        "cve"
+      ],
+      "observed": {
+        "results.cve.vulnerabilities": []
+      },
+      "threshold": {
+        "max_count": 0
+      },
+      "missing_keys": [],
+      "criterion": "cve-matching"
+    },
+    {
+      "slug": "no-secret",
+      "description": "No verified, active credentials should be embedded in the image.",
+      "level": "critical",
+      "tags": [
+        "version",
+        "redhibitoire"
+      ],
+      "passed": true,
+      "status": "passed",
+      "message": "No verified secrets detected in the image.",
+      "analyzers": [
+        "secrets"
+      ],
+      "observed": {
+        "results.secrets.verified_count": 0
+      },
+      "threshold": {},
+      "missing_keys": [],
+      "criterion": "verified-secrets"
+    },
+    {
+      "slug": "cve-high-embedded",
+      "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+      "level": "warning",
+      "tags": [
+        "version"
+      ],
+      "passed": true,
+      "status": "passed",
+      "message": "No more than 0 vulnerabilities match v.Severity == \"HIGH\" && !(v.PkgType in [\"deb\", \"apk\"]).",
+      "analyzers": [
+        "cve"
+      ],
+      "observed": {
+        "results.cve.vulnerabilities": []
+      },
+      "threshold": {
+        "max_count": 0
+      },
+      "missing_keys": [],
+      "criterion": "cve-matching"
+    },
+    {
+      "slug": "no-root",
+      "description": "Image must not run as root. An empty user is root; a user name is not resolved to its uid.",
+      "level": "warning",
+      "tags": [
+        "version",
+        "informatif"
+      ],
+      "passed": false,
+      "status": "failed",
+      "message": "Image runs as root or as 'root' (user ''; no user means root).",
+      "analyzers": [
+        "oci"
+      ],
+      "observed": {
+        "results.oci.platforms.0.user": ""
+      },
+      "threshold": {},
+      "missing_keys": [],
+      "criterion": "user-blacklist"
+    }
+  ],
+  "rules_summary": {
+    "score": 83,
+    "total": [
+      "cve-critical-embedded",
+      "cve-critical-os-fixable",
+      "cve-critical-os-unfixed",
+      "no-secret",
+      "cve-high-embedded",
+      "no-root"
+    ],
+    "passed": [
+      "cve-critical-embedded",
+      "cve-critical-os-fixable",
+      "cve-critical-os-unfixed",
+      "no-secret",
+      "cve-high-embedded"
+    ],
+    "by_tag": {
+      "version": {
+        "rules": [
+          "cve-critical-embedded",
+          "cve-critical-os-fixable",
+          "cve-critical-os-unfixed",
+          "no-secret",
+          "cve-high-embedded",
+          "no-root"
+        ],
+        "passed_rules": [
+          "cve-critical-embedded",
+          "cve-critical-os-fixable",
+          "cve-critical-os-unfixed",
+          "no-secret",
+          "cve-high-embedded"
+        ],
+        "score": 83
+      },
+      "discriminant": {
+        "rules": [
+          "cve-critical-embedded",
+          "cve-critical-os-fixable",
+          "cve-critical-os-unfixed"
+        ],
+        "passed_rules": [
+          "cve-critical-embedded",
+          "cve-critical-os-fixable",
+          "cve-critical-os-unfixed"
+        ],
+        "score": 100
+      },
+      "redhibitoire": {
+        "rules": [
+          "cve-critical-embedded",
+          "cve-critical-os-unfixed",
+          "no-secret"
+        ],
+        "passed_rules": [
+          "cve-critical-embedded",
+          "cve-critical-os-unfixed",
+          "no-secret"
+        ],
+        "score": 100
+      },
+      "curable": {
+        "rules": [
+          "cve-critical-os-fixable"
+        ],
+        "passed_rules": [
+          "cve-critical-os-fixable"
+        ],
+        "score": 100
+      },
+      "informatif": {
+        "rules": [
+          "no-root"
+        ],
+        "passed_rules": [],
+        "score": 0
+      }
+    }
+  },
+  "playbooks": [
+    {
+      "playbook_name": "Repair demonstration",
+      "playbook_version": "1.0.0",
+      "api_version": "regis.io/v1alpha1",
+      "score": 83,
+      "rules": [
+        {
+          "slug": "cve-critical-embedded",
+          "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+          "level": "critical",
+          "tags": [
+            "version",
+            "discriminant",
+            "redhibitoire"
+          ],
+          "passed": true,
+          "status": "passed",
+          "message": "No more than 0 vulnerabilities match v.Severity == \"CRITICAL\" && !(v.PkgType in [\"deb\", \"apk\"]).",
+          "analyzers": [
+            "cve"
+          ],
+          "observed": {
+            "results.cve.vulnerabilities": []
+          },
+          "threshold": {
+            "max_count": 0
+          },
+          "missing_keys": [],
+          "criterion": "cve-matching"
+        },
+        {
+          "slug": "cve-critical-os-fixable",
+          "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+          "level": "critical",
+          "tags": [
+            "version",
+            "discriminant",
+            "curable"
+          ],
+          "passed": true,
+          "status": "passed",
+          "message": "No more than 0 vulnerabilities match v.Severity == \"CRITICAL\" && v.PkgType in [\"deb\", \"apk\"] && v.Fixed.",
+          "analyzers": [
+            "cve"
+          ],
+          "observed": {
+            "results.cve.vulnerabilities": []
+          },
+          "threshold": {
+            "max_count": 0
+          },
+          "missing_keys": [],
+          "criterion": "cve-matching"
+        },
+        {
+          "slug": "cve-critical-os-unfixed",
+          "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+          "level": "critical",
+          "tags": [
+            "version",
+            "discriminant",
+            "redhibitoire"
+          ],
+          "passed": true,
+          "status": "passed",
+          "message": "No more than 0 vulnerabilities match v.Severity == \"CRITICAL\" && v.PkgType in [\"deb\", \"apk\"] && !v.Fixed.",
+          "analyzers": [
+            "cve"
+          ],
+          "observed": {
+            "results.cve.vulnerabilities": []
+          },
+          "threshold": {
+            "max_count": 0
+          },
+          "missing_keys": [],
+          "criterion": "cve-matching"
+        },
+        {
+          "slug": "no-secret",
+          "description": "No verified, active credentials should be embedded in the image.",
+          "level": "critical",
+          "tags": [
+            "version",
+            "redhibitoire"
+          ],
+          "passed": true,
+          "status": "passed",
+          "message": "No verified secrets detected in the image.",
+          "analyzers": [
+            "secrets"
+          ],
+          "observed": {
+            "results.secrets.verified_count": 0
+          },
+          "threshold": {},
+          "missing_keys": [],
+          "criterion": "verified-secrets"
+        },
+        {
+          "slug": "cve-high-embedded",
+          "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+          "level": "warning",
+          "tags": [
+            "version"
+          ],
+          "passed": true,
+          "status": "passed",
+          "message": "No more than 0 vulnerabilities match v.Severity == \"HIGH\" && !(v.PkgType in [\"deb\", \"apk\"]).",
+          "analyzers": [
+            "cve"
+          ],
+          "observed": {
+            "results.cve.vulnerabilities": []
+          },
+          "threshold": {
+            "max_count": 0
+          },
+          "missing_keys": [],
+          "criterion": "cve-matching"
+        },
+        {
+          "slug": "no-root",
+          "description": "Image must not run as root. An empty user is root; a user name is not resolved to its uid.",
+          "level": "warning",
+          "tags": [
+            "version",
+            "informatif"
+          ],
+          "passed": false,
+          "status": "failed",
+          "message": "Image runs as root or as 'root' (user ''; no user means root).",
+          "analyzers": [
+            "oci"
+          ],
+          "observed": {
+            "results.oci.platforms.0.user": ""
+          },
+          "threshold": {},
+          "missing_keys": [],
+          "criterion": "user-blacklist"
+        }
+      ],
+      "rules_summary": {
+        "score": 83,
+        "total": [
+          "cve-critical-embedded",
+          "cve-critical-os-fixable",
+          "cve-critical-os-unfixed",
+          "no-secret",
+          "cve-high-embedded",
+          "no-root"
+        ],
+        "passed": [
+          "cve-critical-embedded",
+          "cve-critical-os-fixable",
+          "cve-critical-os-unfixed",
+          "no-secret",
+          "cve-high-embedded"
+        ],
+        "by_tag": {
+          "version": {
+            "rules": [
+              "cve-critical-embedded",
+              "cve-critical-os-fixable",
+              "cve-critical-os-unfixed",
+              "no-secret",
+              "cve-high-embedded",
+              "no-root"
+            ],
+            "passed_rules": [
+              "cve-critical-embedded",
+              "cve-critical-os-fixable",
+              "cve-critical-os-unfixed",
+              "no-secret",
+              "cve-high-embedded"
+            ],
+            "score": 83
+          },
+          "discriminant": {
+            "rules": [
+              "cve-critical-embedded",
+              "cve-critical-os-fixable",
+              "cve-critical-os-unfixed"
+            ],
+            "passed_rules": [
+              "cve-critical-embedded",
+              "cve-critical-os-fixable",
+              "cve-critical-os-unfixed"
+            ],
+            "score": 100
+          },
+          "redhibitoire": {
+            "rules": [
+              "cve-critical-embedded",
+              "cve-critical-os-unfixed",
+              "no-secret"
+            ],
+            "passed_rules": [
+              "cve-critical-embedded",
+              "cve-critical-os-unfixed",
+              "no-secret"
+            ],
+            "score": 100
+          },
+          "curable": {
+            "rules": [
+              "cve-critical-os-fixable"
+            ],
+            "passed_rules": [
+              "cve-critical-os-fixable"
+            ],
+            "score": 100
+          },
+          "informatif": {
+            "rules": [
+              "no-root"
+            ],
+            "passed_rules": [],
+            "score": 0
+          }
+        }
+      },
+      "slug": "repair-demo",
+      "ruleset_hash": "sha256:3527d464bf54eee02b940ecbb0768ea4491797e171f848842c09d4a9a2445694",
+      "tier": "Direct placement",
+      "tier_icon": null,
+      "tier_id": "direct-placement",
+      "_meta": {
+        "source_name": "repair-demo"
+      }
+    }
+  ],
+  "playbook": {
+    "playbook_name": "Repair demonstration",
+    "playbook_version": "1.0.0",
+    "api_version": "regis.io/v1alpha1",
+    "score": 83,
+    "rules": [
+      {
+        "slug": "cve-critical-embedded",
+        "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+        "level": "critical",
+        "tags": [
+          "version",
+          "discriminant",
+          "redhibitoire"
+        ],
+        "passed": true,
+        "status": "passed",
+        "message": "No more than 0 vulnerabilities match v.Severity == \"CRITICAL\" && !(v.PkgType in [\"deb\", \"apk\"]).",
+        "analyzers": [
+          "cve"
+        ],
+        "observed": {
+          "results.cve.vulnerabilities": []
+        },
+        "threshold": {
+          "max_count": 0
+        },
+        "missing_keys": [],
+        "criterion": "cve-matching"
+      },
+      {
+        "slug": "cve-critical-os-fixable",
+        "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+        "level": "critical",
+        "tags": [
+          "version",
+          "discriminant",
+          "curable"
+        ],
+        "passed": true,
+        "status": "passed",
+        "message": "No more than 0 vulnerabilities match v.Severity == \"CRITICAL\" && v.PkgType in [\"deb\", \"apk\"] && v.Fixed.",
+        "analyzers": [
+          "cve"
+        ],
+        "observed": {
+          "results.cve.vulnerabilities": []
+        },
+        "threshold": {
+          "max_count": 0
+        },
+        "missing_keys": [],
+        "criterion": "cve-matching"
+      },
+      {
+        "slug": "cve-critical-os-unfixed",
+        "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+        "level": "critical",
+        "tags": [
+          "version",
+          "discriminant",
+          "redhibitoire"
+        ],
+        "passed": true,
+        "status": "passed",
+        "message": "No more than 0 vulnerabilities match v.Severity == \"CRITICAL\" && v.PkgType in [\"deb\", \"apk\"] && !v.Fixed.",
+        "analyzers": [
+          "cve"
+        ],
+        "observed": {
+          "results.cve.vulnerabilities": []
+        },
+        "threshold": {
+          "max_count": 0
+        },
+        "missing_keys": [],
+        "criterion": "cve-matching"
+      },
+      {
+        "slug": "no-secret",
+        "description": "No verified, active credentials should be embedded in the image.",
+        "level": "critical",
+        "tags": [
+          "version",
+          "redhibitoire"
+        ],
+        "passed": true,
+        "status": "passed",
+        "message": "No verified secrets detected in the image.",
+        "analyzers": [
+          "secrets"
+        ],
+        "observed": {
+          "results.secrets.verified_count": 0
+        },
+        "threshold": {},
+        "missing_keys": [],
+        "criterion": "verified-secrets"
+      },
+      {
+        "slug": "cve-high-embedded",
+        "description": "Max allowed vulnerabilities that match a CEL predicate on one vulnerability, `v`: its severity, package type, fix state, CISA KEV listing, EPSS score… For example `v.FixState == \"not-fixed\" && has(v.EPSS) && v.EPSS >= 0.1`.",
+        "level": "warning",
+        "tags": [
+          "version"
+        ],
+        "passed": true,
+        "status": "passed",
+        "message": "No more than 0 vulnerabilities match v.Severity == \"HIGH\" && !(v.PkgType in [\"deb\", \"apk\"]).",
+        "analyzers": [
+          "cve"
+        ],
+        "observed": {
+          "results.cve.vulnerabilities": []
+        },
+        "threshold": {
+          "max_count": 0
+        },
+        "missing_keys": [],
+        "criterion": "cve-matching"
+      },
+      {
+        "slug": "no-root",
+        "description": "Image must not run as root. An empty user is root; a user name is not resolved to its uid.",
+        "level": "warning",
+        "tags": [
+          "version",
+          "informatif"
+        ],
+        "passed": false,
+        "status": "failed",
+        "message": "Image runs as root or as 'root' (user ''; no user means root).",
+        "analyzers": [
+          "oci"
+        ],
+        "observed": {
+          "results.oci.platforms.0.user": ""
+        },
+        "threshold": {},
+        "missing_keys": [],
+        "criterion": "user-blacklist"
+      }
+    ],
+    "rules_summary": {
+      "score": 83,
+      "total": [
+        "cve-critical-embedded",
+        "cve-critical-os-fixable",
+        "cve-critical-os-unfixed",
+        "no-secret",
+        "cve-high-embedded",
+        "no-root"
+      ],
+      "passed": [
+        "cve-critical-embedded",
+        "cve-critical-os-fixable",
+        "cve-critical-os-unfixed",
+        "no-secret",
+        "cve-high-embedded"
+      ],
+      "by_tag": {
+        "version": {
+          "rules": [
+            "cve-critical-embedded",
+            "cve-critical-os-fixable",
+            "cve-critical-os-unfixed",
+            "no-secret",
+            "cve-high-embedded",
+            "no-root"
+          ],
+          "passed_rules": [
+            "cve-critical-embedded",
+            "cve-critical-os-fixable",
+            "cve-critical-os-unfixed",
+            "no-secret",
+            "cve-high-embedded"
+          ],
+          "score": 83
+        },
+        "discriminant": {
+          "rules": [
+            "cve-critical-embedded",
+            "cve-critical-os-fixable",
+            "cve-critical-os-unfixed"
+          ],
+          "passed_rules": [
+            "cve-critical-embedded",
+            "cve-critical-os-fixable",
+            "cve-critical-os-unfixed"
+          ],
+          "score": 100
+        },
+        "redhibitoire": {
+          "rules": [
+            "cve-critical-embedded",
+            "cve-critical-os-unfixed",
+            "no-secret"
+          ],
+          "passed_rules": [
+            "cve-critical-embedded",
+            "cve-critical-os-unfixed",
+            "no-secret"
+          ],
+          "score": 100
+        },
+        "curable": {
+          "rules": [
+            "cve-critical-os-fixable"
+          ],
+          "passed_rules": [
+            "cve-critical-os-fixable"
+          ],
+          "score": 100
+        },
+        "informatif": {
+          "rules": [
+            "no-root"
+          ],
+          "passed_rules": [],
+          "score": 0
+        }
+      }
+    },
+    "slug": "repair-demo",
+    "ruleset_hash": "sha256:3527d464bf54eee02b940ecbb0768ea4491797e171f848842c09d4a9a2445694",
+    "tier": "Direct placement",
+    "tier_icon": null,
+    "tier_id": "direct-placement",
+    "_meta": {
+      "source_name": "repair-demo"
+    }
+  }
+}

@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ghcr.io/sncfdevelopers/uske-transit/sncfdevelopers/uske-example/alpine:sha256:ec2050406cd4b124af0c24bbc37f2d538da27a25082e1d1cf0299ca277559ebd — regis report</title>
+  <style>
+    :root {
+      --bg:#fff; --fg:#18181b; --muted:#71717a; --line:#e4e4e7; --panel:#fafafa;
+      --crit:#991b1b; --crit-bg:#fef2f2; --high:#c2410c; --high-bg:#fff7ed;
+      --med:#a16207; --low:#166534; --low-bg:#f0fdf4; --accent:#18181b;
+    }
+    *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:system-ui,-apple-system,sans-serif; font-size:14px; line-height:1.5; color:var(--fg); background:var(--bg); }
+    .mono { font-family:ui-monospace,"SF Mono",Menlo,monospace; }
+    .muted { color:var(--muted); }
+    a { color:inherit; }
+    .layout { display:grid; grid-template-columns:200px 1fr; max-width:1200px; margin:0 auto; min-height:100vh; }
+    .sidebar { position:sticky; top:0; align-self:start; max-height:100vh; overflow:auto; background:var(--panel); border-right:1px solid var(--line); padding:1.25rem 1rem; }
+    .brand { font-weight:800; letter-spacing:.05em; margin-bottom:1rem; }
+    .toc a { display:flex; justify-content:space-between; gap:.5rem; text-decoration:none; color:var(--muted); padding:.2rem 0; font-size:13px; }
+    .toc a:hover { color:var(--fg); }
+    .st-fail { color:var(--crit); font-weight:700; }
+    .st-pass { color:var(--low); }
+    main { padding:1.5rem 2rem; min-width:0; }
+    header.rep { border-bottom:1px solid var(--line); padding-bottom:1rem; margin-bottom:1.25rem; }
+    header.rep h1 { font-size:1.3rem; word-break:break-all; }
+    header.rep .meta { display:grid; grid-template-columns:max-content 1fr; gap:.1rem .75rem; font-size:13px; margin-top:.5rem; }
+    header.rep .meta dt { font-weight:600; color:var(--muted); }
+    header.rep .meta dd { color:var(--fg); word-break:break-all; }
+    .verdict { margin:1rem 0 1.25rem; }
+    .hero { display:flex; align-items:center; gap:1rem; }
+    .ring { width:64px; height:64px; border-radius:50%; border:5px solid var(--accent); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:1.3rem; flex:0 0 auto; }
+    .verdict-headline { font-size:1.2rem; margin:0; }
+    .counts { color:var(--muted); font-size:13px; margin-top:.15rem; }
+    .verdict-badges { margin-top:.5rem; }
+    .pill, .badge { display:inline-block; padding:.12rem .5rem; border-radius:999px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.02em; }
+    .badge { border-radius:3px; }
+    .badge-critical { background:var(--crit-bg); color:var(--crit); }
+    .badge-high { background:var(--high-bg); color:var(--high); }
+    .badge-medium { background:#fefce8; color:var(--med); }
+    .badge-low { background:var(--low-bg); color:var(--low); }
+    .badge-pass, .badge-passed { background:var(--low-bg); color:var(--low); }
+    .badge-fail, .badge-failed { background:var(--crit-bg); color:var(--crit); }
+    .badge-warn, .badge-warning, .badge-incomplete { background:var(--high-bg); color:var(--high); }
+    .badge-none { background:var(--panel); color:var(--muted); }
+    .triage { border:1px solid var(--line); border-left:3px solid var(--high); border-radius:6px; background:var(--panel); padding:.75rem 1rem; margin:1rem 0; }
+    .triage.clear { border-left-color:var(--low); }
+    .triage h2 { font-size:.95rem; margin-bottom:.4rem; }
+    .triage table { width:100%; border-collapse:collapse; font-size:13px; margin:0; }
+    .triage td { padding:.25rem .4rem; border:none; border-top:1px solid var(--line); vertical-align:top; background:transparent; }
+    .triage-source { font-size:12px; margin:0 0 .4rem; }
+    .triage th { padding:.25rem .4rem; border:none; border-bottom:1px solid var(--line); text-align:left; font-size:11px; text-transform:uppercase; color:var(--muted); background:transparent; }
+    .sev { display:grid; grid-template-columns:repeat(4,1fr); gap:.5rem; margin:1rem 0; }
+    .sev .cell { border:1px solid var(--line); border-radius:6px; text-align:center; padding:.5rem; }
+    .sev .n { display:block; font-size:1.4rem; font-weight:800; line-height:1; }
+    .sev .l { font-size:11px; text-transform:uppercase; color:var(--muted); }
+    .sev .critical .n { color:var(--crit); } .sev .high .n { color:var(--high); }
+    .sev .medium .n { color:var(--med); } .sev .low .n { color:var(--low); }
+    h2.section-title { font-size:1rem; margin:1.5rem 0 .5rem; }
+    details.an { border:1px solid var(--line); border-radius:6px; margin:.75rem 0; }
+    details.an > summary { cursor:pointer; padding:.5rem .75rem; font-weight:700; list-style:none; display:flex; justify-content:space-between; align-items:center; }
+    details.an > summary::-webkit-details-marker { display:none; }
+    details.an > summary::before { content:"▸"; margin-right:.5rem; color:var(--muted); }
+    details.an[open] > summary::before { content:"▾"; }
+    details.an .an-body { padding:.25rem .75rem .75rem; }
+    details.an:target { border-color:var(--accent); }
+    table { border-collapse:collapse; width:100%; margin:.5rem 0; font-size:13px; }
+    th { background:var(--panel); text-align:left; padding:.4rem .75rem; border:1px solid var(--line); font-weight:600; color:#52525b; }
+    td { padding:.35rem .75rem; border:1px solid var(--line); vertical-align:top; }
+    ul { padding-left:1.2rem; } li { margin:.1rem 0; }
+    dl.scalars { display:grid; grid-template-columns:max-content 1fr; gap:.15rem .75rem; font-size:13px; }
+    dl.scalars dt { font-weight:600; color:var(--muted); }
+    em { color:var(--muted); font-style:normal; }
+    footer { margin-top:2rem; padding-top:1rem; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
+    @media (max-width:720px) {
+      .layout { grid-template-columns:1fr; }
+      .sidebar { position:sticky; top:0; max-height:none; height:auto; border-right:none; border-bottom:1px solid var(--line); padding:.6rem .75rem; z-index:5; }
+      .brand { display:inline-block; margin:0 .5rem 0 0; }
+      .toc { display:flex; gap:.4rem; overflow-x:auto; white-space:nowrap; }
+      .toc a { flex:0 0 auto; border:1px solid var(--line); border-radius:999px; padding:.2rem .6rem; }
+      .sev { grid-template-columns:repeat(2,1fr); }
+      main { padding:1rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">regis</div>
+    <nav class="toc">
+      <a href="#verdict"><span>Verdict</span></a>
+      <a href="#triage"><span>Triage</span></a>
+      
+      <a href="#oci"><span>oci</span><span class="st-fail">✗</span></a>
+      
+      <a href="#cve"><span>cve</span><span class="st-pass">✓</span></a>
+      
+      <a href="#secrets"><span>secrets</span><span class="st-pass">✓</span></a>
+      
+      <a href="#metadata"><span>metadata</span><span class="st-pass">✓</span></a>
+      
+    </nav>
+  </aside>
+
+  <main>
+    <header class="rep" id="top">
+      <h1>ghcr.io/sncfdevelopers/uske-transit/sncfdevelopers/uske-example/alpine:sha256:ec2050406cd4b124af0c24bbc37f2d538da27a25082e1d1cf0299ca277559ebd</h1>
+      <dl class="meta">
+        <dt>Registry</dt><dd>ghcr.io</dd>
+        <dt>Repository</dt><dd>sncfdevelopers/uske-transit/sncfdevelopers/uske-example/alpine</dd>
+        <dt>Tag</dt><dd class="mono">sha256:ec2050406cd4b124af0c24bbc37f2d538da27a25082e1d1cf0299ca277559ebd</dd>
+        
+        <dt>Digest</dt><dd class="mono">sha256-ec2050406cd4b124af0c24bbc37f2d538da27a25082e1d1cf0299ca277559ebd</dd>
+        
+        
+        <dt>Analysis date</dt><dd>2026-12-20T20:01:03.897223+00:00</dd>
+        
+      </dl>
+    </header>
+
+    
+    <section id="verdict" class="verdict">
+      <div class="hero">
+        <div class="ring" aria-label="Score 83 out of 100">83</div>
+        <div>
+          <h2 class="verdict-headline">🏷️ Direct placement · 83/100</h2>
+          <p class="counts">5/6 rules · 1 failed · worst: 🟧 warning</p>
+        </div>
+      </div>
+      
+    </section>
+    
+
+    
+    
+    <section id="triage" class="triage ">
+      <h2>⚠ Attention required</h2>
+      
+      
+      <p class="triage-source">
+        Playbook <strong>Repair demonstration</strong> <span class="muted">1.0.0</span>
+        · ruleset <span class="mono">sha256:3527d464bf54eee02b940ecbb0768ea4491797e171f848842c09d4a9a2445694</span>
+      </p>
+      <table>
+        <thead><tr><th></th><th>Rule</th><th>Severity</th><th>Observed</th><th>Threshold</th><th>Detail</th></tr></thead>
+        <tbody>
+          
+          <tr class="rule-failed">
+            <td>✗</td>
+            <td><span class="mono">no-root</span><br><span class="muted">Image must not run as root. An empty user is root; a user name is not resolved to its uid.</span></td>
+            <td>warning</td>
+            <td><span class="mono">results.oci.platforms.0.user</span> = <strong></strong></td>
+            <td><span class="muted">—</span></td>
+            <td>Image runs as root or as &#39;root&#39; (user &#39;&#39;; no user means root).</td>
+          </tr>
+          
+          
+          
+        </tbody>
+      </table>
+      
+    </section>
+    
+
+    
+    <section class="sev">
+      
+      <div class="cell critical"><span class="n">0</span><span class="l">critical</span></div>
+      
+      <div class="cell high"><span class="n">0</span><span class="l">high</span></div>
+      
+      <div class="cell medium"><span class="n">0</span><span class="l">medium</span></div>
+      
+      <div class="cell low"><span class="n">0</span><span class="l">low</span></div>
+      
+    </section>
+    
+
+    
+
+    
+    <section id="playbooks">
+      <h2 class="section-title">Playbook results</h2>
+      <table>
+        <thead>
+          <tr><th>Playbook</th><th>Tier</th><th>Score</th><th>Failing rules</th></tr>
+        </thead>
+        <tbody>
+          
+          <tr>
+            <td>Repair demonstration <span class="muted">1.0.0</span></td>
+            <td>None Direct placement</td>
+            <td>83%</td>
+            <td>1</td>
+          </tr>
+          
+        </tbody>
+      </table>
+    </section>
+    
+
+    
+    
+    <details class="an" id="oci" open>
+      <summary>
+        <span>oci</span>
+        <span class="st-fail">✗</span>
+      </summary>
+      <div class="an-body">
+        
+          <table>
+      <tbody>
+        
+        <tr><th>analyzer</th><td>oci</td></tr>
+        
+        <tr><th>repository</th><td>sncfdevelopers/uske-transit/sncfdevelopers/uske-example/alpine</td></tr>
+        
+        <tr><th>tag</th><td>sha256:ec2050406cd4b124af0c24bbc37f2d538da27a25082e1d1cf0299ca277559ebd</td></tr>
+        
+        <tr><th>platforms</th><td><table>
+    <thead><tr><th>architecture</th><th>os</th><th>created</th><th>labels</th><th>user</th><th>env</th><th>exposed_ports</th><th>layers_count</th><th>size</th><th>digest</th></tr></thead>
+    <tbody>
+      
+      <tr><td>amd64</td><td>linux</td><td>2026-12-20T19:59:32.43473133Z</td><td><table>
+      <tbody>
+        
+      </tbody>
+    </table></td><td></td><td><ul><li>PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin</li></ul></td><td><em>none</em></td><td>3</td><td>7547198</td><td>sha256:e9bf8e60b4a80c835ec20b75cde3ddfa0db3e0bf77295b5e7a519b28550185c9</td></tr>
+      
+    </tbody>
+  </table></td></tr>
+        
+        <tr><th>platforms_supported</th><td><ul><li>linux/amd64</li></ul></td></tr>
+        
+        <tr><th>tags</th><td><ul><li>3.22.0</li><li>3.22.1</li><li>3.22.2</li><li>3.22.3</li><li>3.22.4</li><li>3.22.5</li><li>3.22.7</li><li>3.22.8</li><li>sha256-302060d3cdbc22acccbfc781be41f02de5f5898ded8ec9b621ad7fcd5ddfbbe0</li><li>sha256-385f13871ec45abfaed0e548c7107bbcd9c803df1d8b6b17218dc3a5ec4c2e62</li><li>sha256-6c75a6593d95ee427e38d157379a3943576c6acebe401c3c7ff569cd08d3a8fd</li><li>sha256-83ff9c10fa910dbf2ecb3bf59683fb131eac9e5a315e99e3518a4895b11d57bc</li><li>sha256-95eee28ab2fbe6bd1e751307271004eba439279a3c41cbc710f9b40a21cf631f</li><li>sha256-a8bc9932652066ea7e633478763ff1709e0d88c29a3f4e78b9a174d03df430fe</li><li>sha256-ab141e86b84cd1c9efdf50c63f679f3b2be3278e44483bef71d675dc9cd89426</li><li>sha256-c6d1c5e0abe1710a69c00e63a15dbacb06caaddcd9fa9d5471d27cf25e9a9770</li><li>sha256-c7262318c262258f1b89aeda569fb10d36395d9630119490f040394637603711</li><li>sha256-cc354dfd3801a54e65c41d4584b9008efce4ca5a42e7603d34ec9a6f6dcc318b</li><li>sha256-ce3abf87784e6379c3612b53ad3be983afb04d82c90b9beb5840116bd913ab36</li><li>sha256-d29cfd414f48478cf13deef1ac8a01765b7b8055d3b39fb7f0374e8af4bb3a68</li><li>sha256-ec2050406cd4b124af0c24bbc37f2d538da27a25082e1d1cf0299ca277559ebd</li><li>sha256-f0e434210481c1b52c31ee5b1a3a212da2109e0ece5355fad46408f77e5a54ba</li><li>sha256-fbca26c5cbc2632af6278a3f15fa581e1f792a5f0888efc411168ccf29a8394d</li><li>sha256-fed01ed02926d305f3e7c1aeec08273ebee796480a29562d634286dacd307fa1</li></ul></td></tr>
+        
+      </tbody>
+    </table>
+        
+      </div>
+    </details>
+    
+    
+    
+    <details class="an" id="cve">
+      <summary>
+        <span>cve</span>
+        <span class="st-pass">✓</span>
+      </summary>
+      <div class="an-body">
+        
+          <table>
+      <tbody>
+        
+        <tr><th>analyzer</th><td>cve</td></tr>
+        
+        <tr><th>repository</th><td>sncfdevelopers/uske-transit/sncfdevelopers/uske-example/alpine</td></tr>
+        
+        <tr><th>tag</th><td>sha256:ec2050406cd4b124af0c24bbc37f2d538da27a25082e1d1cf0299ca277559ebd</td></tr>
+        
+        <tr><th>scanner_version</th><td>0.122.1</td></tr>
+        
+        <tr><th>vulnerability_count</th><td>0</td></tr>
+        
+        <tr><th>critical_count</th><td>0</td></tr>
+        
+        <tr><th>high_count</th><td>0</td></tr>
+        
+        <tr><th>medium_count</th><td>0</td></tr>
+        
+        <tr><th>low_count</th><td>0</td></tr>
+        
+        <tr><th>negligible_count</th><td>0</td></tr>
+        
+        <tr><th>unknown_count</th><td>0</td></tr>
+        
+        <tr><th>fixed_count</th><td>0</td></tr>
+        
+        <tr><th>without_cve_id_count</th><td>0</td></tr>
+        
+        <tr><th>vulnerabilities</th><td><em>none</em></td></tr>
+        
+        <tr><th>suppressed</th><td><em>none</em></td></tr>
+        
+        <tr><th>suppressed_count</th><td>0</td></tr>
+        
+        <tr><th>source</th><td><table>
+      <tbody>
+        
+        <tr><th>fetched_at</th><td>2026-12-20T20:01:01.396199+00:00</td></tr>
+        
+        <tr><th>built_at</th><td>2026-12-20T06:18:31Z</td></tr>
+        
+        <tr><th>version</th><td>v6.1.11</td></tr>
+        
+        <tr><th>checksum</th><td>sha256:62f8dda9990be848d4a7898a1211bda0ec619322c5354802ef4ee1108de4f1a4</td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+      </tbody>
+    </table>
+        
+      </div>
+    </details>
+    
+    
+    
+    <details class="an" id="secrets">
+      <summary>
+        <span>secrets</span>
+        <span class="st-pass">✓</span>
+      </summary>
+      <div class="an-body">
+        
+          <table>
+      <tbody>
+        
+        <tr><th>analyzer</th><td>secrets</td></tr>
+        
+        <tr><th>repository</th><td>sncfdevelopers/uske-transit/sncfdevelopers/uske-example/alpine</td></tr>
+        
+        <tr><th>tag</th><td>sha256:ec2050406cd4b124af0c24bbc37f2d538da27a25082e1d1cf0299ca277559ebd</td></tr>
+        
+        <tr><th>scanner_version</th><td>trufflehog 3.95.3</td></tr>
+        
+        <tr><th>secrets_count</th><td>0</td></tr>
+        
+        <tr><th>verified_count</th><td>0</td></tr>
+        
+        <tr><th>findings</th><td><em>none</em></td></tr>
+        
+      </tbody>
+    </table>
+        
+      </div>
+    </details>
+    
+    
+    
+    <details class="an" id="metadata">
+      <summary>
+        <span>metadata</span>
+        <span class="st-pass">✓</span>
+      </summary>
+      <div class="an-body">
+        
+          <table>
+      <tbody>
+        
+        <tr><th>analyzer</th><td>metadata</td></tr>
+        
+        <tr><th>metadata</th><td><table>
+      <tbody>
+        
+      </tbody>
+    </table></td></tr>
+        
+        <tr><th>metadata_validation</th><td><table>
+      <tbody>
+        
+        <tr><th>ci.platform</th><td><table>
+      <tbody>
+        
+        <tr><th>valid</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+        <tr><th>ci.job.id</th><td><table>
+      <tbody>
+        
+        <tr><th>valid</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+        <tr><th>ci.job.url</th><td><table>
+      <tbody>
+        
+        <tr><th>valid</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+        <tr><th>upstream</th><td><table>
+      <tbody>
+        
+        <tr><th>valid</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+        <tr><th>analyzers.endoflife.product</th><td><table>
+      <tbody>
+        
+        <tr><th>valid</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+        <tr><th>analyzers.endoflife.version</th><td><table>
+      <tbody>
+        
+        <tr><th>valid</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+      </tbody>
+    </table></td></tr>
+        
+        <tr><th>valid</th><td><span class="badge badge-pass">yes</span></td></tr>
+        
+        <tr><th>schema_sources</th><td><em>none</em></td></tr>
+        
+        <tr><th>enforcement</th><td>enforcing</td></tr>
+        
+      </tbody>
+    </table>
+        
+      </div>
+    </details>
+    
+    
+
+    <footer>Generated by regis 0.46.0 on 2026-12-20 20:01 UTC</footer>
+  </main>
+</div>
+</body>
+</html>
