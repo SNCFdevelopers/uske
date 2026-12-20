@@ -21,7 +21,7 @@ import yaml
 
 from tests.envelope import dumps, envelope
 from tests.fakes.s3 import FakeS3
-from uske import cli, journal, outcomes, results
+from uske import cli, gate, journal, outcomes, results
 
 HERE = Path(__file__).parent
 FIXTURES = HERE / "fixtures" / "policies"
@@ -232,7 +232,7 @@ class Classify(Workdir):
         line = self.classify(FULL, "r:1", D2, report(repair, [critical, age_unread]))
         self.assertEqual(
             (line["state"], line["reason"]),
-            ("remediation-required", "cve/cve-count-by-package"),
+            ("remediation-required", "cve/cve-matching"),
         )
         line = self.classify(
             FULL, "r:1", D3, report("Quarantine", [SECRET_FAILED, age_unread])
@@ -891,6 +891,33 @@ class Rebuild(Workdir):
             (D1, "inconclusive", "uske/no-transit"),
         )
 
+    def test_each_operation_hands_knock_the_report_its_source_was_judged_on(self):
+        self.judge_source(D1, report("Direct placement"))
+        result, tags = self.approve(plan(self.NAME, [("1.0", D1), ("1.0-alt", D1)]))
+        self.assertEqual((result["approved"], tags), (2, ["1.0", "1.0-alt"]))
+        ops = json.loads((self.tmp / "approved.json").read_text())["operations"]
+        evidence = f"evidence/{self.NAME}/{D1.split(':')[-1]}.json"
+        self.assertEqual({op["evidence"]["report"] for op in ops}, {evidence})
+        self.assertEqual(
+            json.loads((self.tmp / evidence).read_text()), report("Direct placement")
+        )
+
+    def test_without_its_report_the_source_is_withheld_and_judged_again(self):
+        """knock refuses to admit without the report (report-missing): uske withholds the
+        operation itself, and records the source inconclusive so the next screening judges it."""
+        self.judge_source(D1, report("Direct placement"))
+        (self.tmp / f"report-{D1[-4:]}.json").unlink()
+        out = self.tmp / "approve-lines.json"
+        result, tags = self.approve(
+            plan(self.NAME, [("1.0", D1)]), "--lines-out", str(out)
+        )
+        self.assertEqual((result["discarded"], tags), ({"report-missing": 1}, []))
+        [line] = json.loads(out.read_text())
+        self.assertEqual(
+            (line["digest"], line["state"], line["reason"]),
+            (D1, "inconclusive", "uske/report-missing"),
+        )
+
     def test_the_order_carries_the_screening_epoch(self):
         self.judge_source(D1, self.REPAIR)
         self.approve(
@@ -1059,9 +1086,14 @@ class Rebuild(Workdir):
         value = staged(self.NAME, [("1.0", D1, S1), ("1.1", D2, S2)])
         result, kept = self.approve_held(value)
         self.assertEqual(result, {"approved": 1})
+        evidence = f"evidence/{self.NAME}/{S1.split(':')[-1]}.json"
+        # handed back as knock wrote it, with the report the held digest was judged on
         self.assertEqual(
-            kept, [value["entries"][0]]
-        )  # handed back exactly as knock wrote it
+            kept, [{**value["entries"][0], "evidence": {"report": evidence}}]
+        )
+        self.assertEqual(
+            json.loads((self.tmp / evidence).read_text()), report("Direct placement")
+        )
 
     def test_a_refused_rebuild_closes_its_source(self):
         self.judge_source(D1, self.REPAIR)
@@ -1624,7 +1656,20 @@ class ObjectStore(Workdir):
         self.assertEqual(run("pending", *base, "--plan", plan_file)[1], [])
         out = self.tmp / "approved.json"
         _, approved = run("approve", *base, "--plan", plan_file, "--out", str(out))
+        # the report the line cites is not in the bucket: nothing to hand knock
+        self.assertEqual(approved["approved"], 0)
+        self.assertEqual(approved["discarded"], {"report-missing": 1})
+        cited = gate.report_json(verdict["report"])
+        journal.open_store(self.URL).put_report(
+            cited, json.dumps(report("Direct placement")).encode()
+        )
+        _, approved = run("approve", *base, "--plan", plan_file, "--out", str(out))
         self.assertEqual(approved["approved"], 1)
+        [op] = json.loads(out.read_text())["operations"]
+        self.assertEqual(
+            json.loads((self.tmp / op["evidence"]["report"]).read_text()),
+            report("Direct placement"),
+        )
 
     def test_the_report_lands_before_the_segment_that_cites_it(self):
         report_dir = self.tmp / "judged"

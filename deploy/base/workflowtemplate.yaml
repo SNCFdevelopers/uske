@@ -752,6 +752,10 @@ spec:
             if [ -f "{{inputs.parameters.html}}" ]; then
               mkdir -p "$(dirname "$copy")" && cp "{{inputs.parameters.html}}" "$copy";
             fi &&
+            json="$(dirname "{{inputs.parameters.html}}")/report.json" &&
+            if [ -f "{{inputs.parameters.html}}" ] && [ -f "$json" ]; then
+              cp "$json" "${copy%.html}.json";
+            fi &&
             python -m uske {{inputs.parameters.args}} | tee "$out"
         workingDir: /app
       outputs:
@@ -765,6 +769,12 @@ spec:
             optional: true
             archive: {none: {}}
             s3: {key: "runs/{{workflow.parameters.run}}/policies/{{workflow.parameters.name}}/{{workflow.name}}/reports/{{workflow.parameters.name}}/{{inputs.parameters.digest}}/{{workflow.parameters.run}}.html"}
+          # The JSON beside it: knock signs it on what it admits (`evidence.report`, knock #376).
+          - name: report-json
+            path: /work/reports/{{workflow.parameters.name}}/{{inputs.parameters.digest}}/{{workflow.parameters.run}}.json
+            optional: true
+            archive: {none: {}}
+            s3: {key: "runs/{{workflow.parameters.run}}/policies/{{workflow.parameters.name}}/{{workflow.name}}/reports/{{workflow.parameters.name}}/{{inputs.parameters.digest}}/{{workflow.parameters.run}}.json"}
 
     - name: regis-analyze
       # Always: the ~530 MB artifact is fetched by the init container, and OnFailure does not

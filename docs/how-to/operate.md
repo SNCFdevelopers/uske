@@ -298,7 +298,7 @@ critical CVE rules stay incomplete. What follows depends on the regime:
 
 | Regime | Effect |
 |--------|--------|
-| Full (the CVE rules are `critical`) | The decision is `inconclusive`, with the reason of the first critical CVE rule (its criterion, such as `cve/cve-count-by-package` in `standard`): nothing is placed |
+| Full (the CVE rules are `critical`) | The decision is `inconclusive`, with the reason of the first critical CVE rule (its criterion, such as `cve/cve-matching` in `standard`): nothing is placed |
 | Light (D-05, CVEs informative) | The decision does not change |
 
 - **After you upgrade the `regis` image**, refresh by hand: a new `grype` can change the database

@@ -11,8 +11,8 @@ resources:
   - artifacts.yaml
 images:
   - {name: uske, newName: uske, newTag: dev}
-  - {name: regis, newName: ghcr.io/sncfdevelopers/regis, digest: "sha256:eec7c952cce7c6dd98b7d324035baf51b05c9e9ebbac1f72842d189ab2e2a5d8"}  # 0.45.0-full
-  - {name: knock, newName: ghcr.io/sncfdevelopers/knock, digest: "sha256:603a8475d083fc65259772bb8c7a3b48a0e1fb3d4e2197205a0c3e76945db143"}  # 0.20.0
+  - {name: regis, newName: ghcr.io/sncfdevelopers/regis, digest: "sha256:a94076b5c4102299f66e609549e76c0c0d1c0b2e8e02df55758168beba0aa944"}  # 0.46.0-full
+  - {name: knock, newName: ghcr.io/sncfdevelopers/knock, digest: "sha256:26ae46d5dd5a87a0eaff1606f33c445559e1c39f44ecf5159bf0c4b39060038a"}  # 0.21.0
 patches:
   # Rounds are started by hand here.
   - target: {kind: CronWorkflow, name: uske}

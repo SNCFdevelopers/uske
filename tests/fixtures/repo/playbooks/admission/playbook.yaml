@@ -11,14 +11,11 @@ spec:
   # The first tier whose condition is true wins: order matters.
   tiers:
     - name: Admissible policy
-      condition:
-        and:
-          - { var: rules.registry-source-approuvee.passed }
-          - { var: rules.no-latest.passed }
+      condition: rules["registry-source-approuvee"].passed && rules["no-latest"].passed
     - name: Admissible with reservations
-      condition: { var: rules.registry-source-approuvee.passed }
+      condition: rules["registry-source-approuvee"].passed
     - name: Arbitration required
-      condition: { "!": [{ var: rules.registry-source-approuvee.passed }] }
+      condition: '!rules["registry-source-approuvee"].passed'
 
   rules:
     # --- The source itself: blocking ---
@@ -28,7 +25,7 @@ spec:
       level: critical
       tags: [politique, redhibitoire]
       options:
-        whitelist:
+        domains:
           - docker.io
           - ghcr.io
           - gcr.io

@@ -1,5 +1,21 @@
 {
   "$defs": {
+    "Evidence": {
+      "additionalProperties": false,
+      "description": "What the orchestrator judged an operation on, handed to knock to attest (#376).",
+      "properties": {
+        "report": {
+          "description": "Path of the regis report (JSON) the verdict was reached on, relative to this document. knock checks that it judged the approved digest, and signs it on the placed digest as https://regis.dev/predicate/report/v1.",
+          "title": "Report",
+          "type": "string"
+        }
+      },
+      "required": [
+        "report"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
     "StagedEntry": {
       "additionalProperties": false,
       "description": "One rebuilt image held in the staging registry, and where it is meant to go.",
@@ -84,6 +100,18 @@
           ],
           "default": null,
           "title": "Transformversion"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Evidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Written by the orchestrator once it judged the staged digest: what it was judged on. Required to promote an image whose policy admits."
         }
       },
       "required": [

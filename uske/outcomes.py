@@ -279,6 +279,14 @@ REASONS = (
         "Name the workflow's transit. The next screening judges the source again.",
     ),
     Reason(
+        "uske/report-missing",
+        (Outcome.INCONCLUSIVE,),
+        "The source was judged, but the regis report of that judgment is not in the results: "
+        "knock admits an image only with the report it was judged on, so the operation was "
+        "withdrawn.",
+        "Nothing to do: the next screening judges the source again and keeps its report.",
+    ),
+    Reason(
         "uske/reopened",
         (Outcome.INCONCLUSIVE,),
         "Line written by hand: someone reopened the source (SDR-0016), as "
