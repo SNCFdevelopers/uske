@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.13.0](https://github.com/SNCFdevelopers/uske/compare/v0.12.0...v0.13.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* **gate:** move to regis 0.46.0 and knock 0.21.0, and hand knock the judged report ([#155](https://github.com/SNCFdevelopers/uske/issues/155))
+* **journal:** read journal lines, policies and oracle answers through models ([#142](https://github.com/SNCFdevelopers/uske/issues/142))
+* **gate:** read knock's and regis's documents through pydantic models ([#141](https://github.com/SNCFdevelopers/uske/issues/141))
+
+### Features
+
+* **gate:** move to regis 0.46.0 and knock 0.21.0, and hand knock the judged report ([#155](https://github.com/SNCFdevelopers/uske/issues/155)) ([56c8edd](https://github.com/SNCFdevelopers/uske/commit/56c8edd897004b8ee714bbc9e138558247f7ec08))
+* **gate:** read knock's and regis's documents through pydantic models ([#141](https://github.com/SNCFdevelopers/uske/issues/141)) ([fefbe42](https://github.com/SNCFdevelopers/uske/commit/fefbe421b0ce3c5bcf517b6a35acf1b035f35510))
+* **journal:** read journal lines, policies and oracle answers through models ([#142](https://github.com/SNCFdevelopers/uske/issues/142)) ([dfb524d](https://github.com/SNCFdevelopers/uske/commit/dfb524d1c2ad8a4a121b58f402a3be284877fe88))
+* **journal:** send decisions to their owners, GitHub Issues first ([#144](https://github.com/SNCFdevelopers/uske/issues/144)) ([ccc5854](https://github.com/SNCFdevelopers/uske/commit/ccc5854103db7c1c83dc21dc915e360905012846))
+* **journal:** write each journal line as a CloudEvent ([#140](https://github.com/SNCFdevelopers/uske/issues/140)) ([f49fe4e](https://github.com/SNCFdevelopers/uske/commit/f49fe4ec571f53c2685c212f04a090f8eba5e4c5))
+
+
+### Bug Fixes
+
+* count every Harbor project in the census, and a Harbor on the kind bench ([#147](https://github.com/SNCFdevelopers/uske/issues/147)) ([0179d53](https://github.com/SNCFdevelopers/uske/commit/0179d53628fea7ea5cf4ff7deab03e4404896554))
+* **deps:** Bump boto3 from 1.44.21 to 1.44.22 in the python-patch group ([#130](https://github.com/SNCFdevelopers/uske/issues/130)) ([bae5081](https://github.com/SNCFdevelopers/uske/commit/bae508127643a6bf30adda496842beae7b2b5d87))
+* make the repair demonstrations repair something again ([#157](https://github.com/SNCFdevelopers/uske/issues/157)) ([f3b25b2](https://github.com/SNCFdevelopers/uske/commit/f3b25b2db6c6581ed0661d8fe90104f8dd77179d))
+* run the bench census and install Harbor's pinned chart ([#152](https://github.com/SNCFdevelopers/uske/issues/152)) ([f93339e](https://github.com/SNCFdevelopers/uske/commit/f93339e0421f97cc6d29b256e363b54b4f6d13c3))
+
+
+### Documentation
+
+* keep the grype database cache of the screen job (local ADR 0032) ([#134](https://github.com/SNCFdevelopers/uske/issues/134)) ([bcc5be7](https://github.com/SNCFdevelopers/uske/commit/bcc5be7baf45522632b5bc60c4cc723cd910aeaf))
+
 ## [0.12.0](https://github.com/SNCFdevelopers/uske/compare/v0.11.1...v0.12.0) (2026-12-16)
 
 
