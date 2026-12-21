@@ -1,13 +1,20 @@
+# The example a pull request screens. Its tags carry critical vulnerabilities with a fix: each is
+# repaired in the transit, judged, then placed.
 apiVersion: knock.io/v1alpha1
 kind: MirrorPolicy
 metadata:
-  name: example-alpine
+  # A journal of its own: under its former name, `example-alpine`, these digests are already refused
+  # by the `standard` track, and a decided digest is not judged again.
+  name: example-alpine-repair
   labels:
-    admission-track: standard
+    admission-track: repair-demo
 spec:
   artifactType: image
   source: {registry: docker.io, repository: library/alpine}
   imports:
     - name: v3
       tags: {includeRegex: "^3\\.22\\.[0-9]+$"}
+      remediate:
+        - rewritePackageSources: {mirror: public}
+        - upgradePackages: {}
       destinations: [{registry: ghcr, project: sncfdevelopers, repository: uske-example/alpine}]

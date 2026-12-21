@@ -3,7 +3,7 @@ kind: MirrorPolicy
 metadata:
   name: example-repair
   labels:
-    admission-track: standard
+    admission-track: repair-demo
 spec:
   artifactType: image
   source: {registry: docker.io, repository: library/alpine}
