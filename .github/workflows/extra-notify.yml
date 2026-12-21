@@ -32,7 +32,7 @@ on:
 permissions: {}
 
 env:
-  USKE_VERSION: 0.12.0 # x-release-please-version
+  USKE_VERSION: 0.13.0 # x-release-please-version
 
 jobs:
   issues:
