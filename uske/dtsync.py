@@ -19,7 +19,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from uske.gate import first_error
-from uske.policies import Policy, owners
+from uske.policies import Policy
 
 # knock audit's CoverageReport, a published contract since knock 0.12.0 (additive within a version).
 AUDIT_API = ("knock.io/v1alpha1", "CoverageReport")
@@ -57,6 +57,9 @@ class ReadOutcome(BaseModel):
     sbom: bool | None
     sbom_formats: list[str] | None
     policy: str | None
+    owners: (
+        list[str] | None
+    )  # the stamp's io.knock.owners: this image's import, not the policy
     error: None = None
 
 
@@ -108,14 +111,18 @@ def identity(image_ref: str) -> tuple[str, str, str]:
     return repository, repository.split("/", 1)[1], tag
 
 
-def tags(policy_name: str, policy: Policy | None) -> list[str]:
+def tags(
+    policy_name: str, policy: Policy | None, owners: list[str] | None
+) -> list[str]:
     """Filterable in Dependency-Track, and a notification rule can select on them (decision 5).
-    Lower case: Dependency-Track lowers tags itself."""
+    Lower case: Dependency-Track lowers tags itself.
+
+    The owners are the ones knock stamped on the image, those of its import. The policy's are
+    every import's: a rule on `owner:x` would then reach teams whose images are not affected."""
     out = [MANAGED_TAG, f"policy:{policy_name}"]
-    if policy is not None:
-        if policy.track:
-            out.append(f"track:{policy.track}")
-        out += [f"owner:{o}" for o in owners(policy)]
+    if policy is not None and policy.track:
+        out.append(f"track:{policy.track}")
+    out += [f"owner:{o}" for o in owners or []]
     return [t.lower() for t in out]
 
 
@@ -150,7 +157,7 @@ def plan(fleet: list[dict], policies: dict[str, Policy], tracked: list[dict]) ->
             "digest": image["digest"],
             "project": project,
             "version": version,
-            "tags": tags(image["policy"], policy),
+            "tags": tags(image["policy"], policy, image["owners"]),
             "uuid": known["uuid"] if known else None,
         }
         if image.get("unverified"):

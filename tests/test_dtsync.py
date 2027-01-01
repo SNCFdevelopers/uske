@@ -33,6 +33,7 @@ def outcome(
     sbom=True,
     policy="pilot",
     formats=FORMATS,
+    owners=("group:default/TTC",),
 ):
     return {
         "image_ref": f"{HOST}/{ref}",
@@ -42,6 +43,7 @@ def outcome(
         "sbom": sbom,
         "sbom_formats": formats if sbom else ([] if sbom is False else None),
         "policy": policy,
+        "owners": list(owners) if covered else None,
         "error": None,
     }
 
@@ -144,13 +146,24 @@ class Plan(unittest.TestCase):
     def plan(self, fleet, known):
         return dtsync.plan(dtsync.placed(audit(*fleet)), self.policies, known)
 
-    def test_an_import_without_owners_inherits_the_default_ones(self):
-        inherited = policy()
-        inherited.document["spec"] = {
-            "defaults": {"owners": ["group:default/platform"]},
-            "imports": [{"name": "a"}],
-        }
-        self.assertIn("owner:group:default/platform", dtsync.tags("pilot", inherited))
+    def test_owners_are_the_image_stamp_not_every_import_of_the_policy(self):
+        # Two imports, two teams: each image goes to the team of its own import only.
+        shared = policy(owners=("group:default/shop", "group:default/ops"))
+        self.policies = {"pilot": shared}
+        result = self.plan(
+            [outcome("shared-test/app:2.0", owners=("group:default/shop",))], []
+        )
+        self.assertEqual(
+            [t for t in result["send"][0]["tags"] if t.startswith("owner:")],
+            ["owner:group:default/shop"],
+        )
+
+    def test_an_image_stamped_without_owners_gets_no_owner_tag(self):
+        result = self.plan([outcome("shared-test/app:2.0", owners=())], [])
+        self.assertEqual(
+            result["send"][0]["tags"],
+            ["dt-sync", "policy:pilot", "track:redistribution"],
+        )
 
     def test_new_image_is_sent_with_its_identity_and_owners(self):
         result = self.plan([outcome("shared-test/app:2.0")], [])
@@ -215,9 +228,12 @@ class Plan(unittest.TestCase):
         result = self.plan([], [])
         self.assertEqual(result["retire"], [])
 
-    def test_unknown_policy_is_sent_without_owners_and_reported(self):
+    def test_unknown_policy_is_sent_with_its_stamped_owners_and_reported(self):
         result = self.plan([outcome("shared-test/app:2.0", policy="gone")], [])
-        self.assertEqual(result["send"][0]["tags"], ["dt-sync", "policy:gone"])
+        self.assertEqual(
+            result["send"][0]["tags"],
+            ["dt-sync", "policy:gone", "owner:group:default/ttc"],
+        )
         self.assertEqual(
             result["report"],
             [

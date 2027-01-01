@@ -200,6 +200,22 @@
           "description": "The stamped `{prefix}.policy`, when covered and the label prefix is set.",
           "title": "Policy"
         },
+        "owners": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The owners stamped in `{prefix}.owners` (Backstage entity refs): the owners of this image's import, not of the whole policy. Empty when none is stamped. Null unless covered and the label prefix is set.",
+          "title": "Owners"
+        },
         "error": {
           "anyOf": [
             {
