@@ -1057,8 +1057,11 @@ spec:
               artifacts:
                 - {name: work, from: "{{steps.sign.outputs.artifacts.work}}"}
 
-    # knock exits 1 or 2 when one entry was refused or failed: what it signed is in its answer all
-    # the same, and `record` fails on the others once that is recorded.
+    # Signed with the orchestrator's own key, from the Secret `uske-verdict-signer`, never with the
+    # admission's: one stolen key must not be enough to admit an image and to judge it again.
+    # Without that Secret, nothing is signed and the step says what to create; the verdicts stay
+    # due. knock exits 1 or 2 when one entry was refused or failed: what it signed is in its answer
+    # all the same, and `record` fails on the others once that is recorded.
     - name: knock-sign
       retryStrategy: *child-retry
       inputs:
@@ -1068,17 +1071,28 @@ spec:
         image: knock
         command: [sh, -c]
         args:
-          - >-
-            cd /work/verdicts && rm -f {{workflow.parameters.name}}.signed.json;
-            knock sign-verdicts --rejudgments {{workflow.parameters.name}}.json
-            --out {{workflow.parameters.name}}.signed.json
-            || test -s {{workflow.parameters.name}}.signed.json
+          - |
+            if [ -z "$VERDICT_SIGNER" ] || [ -z "$VERDICT_ADMISSION_SIGNER" ] ||
+               { [ "$VERDICT_SIGNER" != keyless ] && [ -z "$VERDICT_KEY_REF" ]; }; then
+              echo "No verdict signed: uske has no key of its own for re-judgments, and never signs with the admission's." >&2
+              echo "Create the Secret uske-verdict-signer with KNOCK_ATTEST_SIGNER, KNOCK_ATTEST_KEY_REF and KNOCK_ATTEST_ADMISSION_SIGNER (docs/how-to/operate.md, Sign the re-judgments)." >&2
+              exit 1
+            fi
+            cd /work/verdicts || exit 1
+            rm -f "{{workflow.parameters.name}}.signed.json"
+            knock sign-verdicts --rejudgments "{{workflow.parameters.name}}.json" \
+              --out "{{workflow.parameters.name}}.signed.json" ||
+              test -s "{{workflow.parameters.name}}.signed.json"
         envFrom:
-          - secretRef: {name: uske-knock}
-          # The orchestrator's own key, when the verdicts of a re-judgment are not signed with the
-          # admission's: KNOCK_ATTEST_* of that key, and KNOCK_ATTEST_VERDICT_SIGNERS naming the
-          # admission's public key.
+          - secretRef: {name: uske-knock}  # the registries; its signer is replaced by the next one
           - secretRef: {name: uske-verdict-signer, optional: true}
+        env:  # read from that Secret alone: a key missing there must not fall back on uske-knock's
+          - name: VERDICT_SIGNER
+            valueFrom: {secretKeyRef: {name: uske-verdict-signer, key: KNOCK_ATTEST_SIGNER, optional: true}}
+          - name: VERDICT_KEY_REF
+            valueFrom: {secretKeyRef: {name: uske-verdict-signer, key: KNOCK_ATTEST_KEY_REF, optional: true}}
+          - name: VERDICT_ADMISSION_SIGNER
+            valueFrom: {secretKeyRef: {name: uske-verdict-signer, key: KNOCK_ATTEST_ADMISSION_SIGNER, optional: true}}
       outputs:
         artifacts:
           - *work-out

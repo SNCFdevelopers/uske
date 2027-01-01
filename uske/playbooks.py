@@ -1,7 +1,8 @@
 """The track picks the rule set (D-21), by file name: `<playbooks>/<track>.yaml`.
 
 uske knows no track: a repository adds one by adding its file. What uske reads in a playbook is
-the `id` of its tiers and the rules tagged `curable`; the schema stays `regis`'s to check.
+which tiers accept an image (`accepts`), the `id` of the others and the rules tagged `curable`; the
+schema stays `regis`'s to check.
 """
 
 from __future__ import annotations
@@ -15,11 +16,10 @@ import yaml
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from uske.gate import first_error
-from uske.outcomes import RENAMED_TIERS, TIERS
+from uske.outcomes import REFUSALS, RENAMED_TIERS
 
 # a label value becomes a file name: never a path (`../x`)
 TRACK = re.compile(r"[a-z0-9][a-z0-9-]*")
-TIER_IDS = frozenset(TIERS)
 CURABLE = "curable"
 
 
@@ -44,6 +44,7 @@ class PlaybookRule(_Regis):
 class PlaybookTier(_Regis):
     name: str
     id: str | None = None
+    accepts: bool = False
 
 
 class PlaybookSpec(_Regis):
@@ -57,22 +58,27 @@ class Playbook(_Regis):
 
 
 def parse(document: object, where: str) -> Playbook:
-    """A playbook uske can classify with: the shape it reads, and a known `id` on every tier."""
+    """A playbook uske can follow: the shape it reads, a tier that accepts an image, and on each
+    other tier an `id` that says what kind of refusal it is."""
     try:
         playbook = Playbook.model_validate(document)
     except ValidationError as exc:
         raise PlaybookError(f"{where}: not a Playbook: {first_error(exc)}") from exc
+    refusals = " or ".join(sorted(REFUSALS))
     for tier in playbook.spec.tiers:
-        if tier.id in TIER_IDS:
-            continue
+        named = f"{where}: tier {tier.name!r} has id {tier.id!r}"
         if tier.id in RENAMED_TIERS:
+            raise PlaybookError(f"{named}, now named {RENAMED_TIERS[tier.id]!r}")
+        if tier.accepts and tier.id in REFUSALS:
+            raise PlaybookError(f"{named}, a refusal, but `accepts: true`")
+        if not tier.accepts and tier.id not in REFUSALS:
             raise PlaybookError(
-                f"{where}: tier {tier.name!r} has id {tier.id!r}, "
-                f"now named {RENAMED_TIERS[tier.id]!r}"
+                f"{named}: mark it `accepts: true` if it accepts an image, "
+                f"else give it the id {refusals}"
             )
-        raise PlaybookError(
-            f"{where}: tier {tier.name!r} has no id among {', '.join(sorted(TIER_IDS))}"
-        )
+    if not any(tier.accepts for tier in playbook.spec.tiers):
+        # regis would write no conclusion, and every image would stay inconclusive
+        raise PlaybookError(f"{where}: no tier accepts an image (`accepts: true`)")
     return playbook
 
 

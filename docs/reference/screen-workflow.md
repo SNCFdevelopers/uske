@@ -25,6 +25,8 @@ The file name and the inputs are a public interface: renaming or removing one is
 | `registry-token` | no | Token for the login to `ghcr.io`. Absent, `GITHUB_TOKEN`. |
 | `cosign-key` | no | Cosign key for the placer. Absent, the placer signs without a key. With it, signatures and attestations carry the public key and go to no public log. |
 | `cosign-password` | no | Password of `cosign-key`. |
+| `verdict-key` | no | Cosign key that signs the re-judgments of placed images. Absent, none is signed, and the job fails when one is due. Equal to `cosign-key`, the job fails before anything is judged. |
+| `verdict-password` | no | Password of `verdict-key`. |
 
 ## Registries
 

@@ -8,6 +8,26 @@ is refused. Each of these decisions is recorded in the journal, which only moves
 
 ## Requirements
 
+### Requirement: An image is placed on its verdict only if the report accepts it
+
+An image SHALL be `direct-placement` only when the judge's report concludes `accepted`. On
+`refused`, the `id` of the tier reached SHALL tell `remediation-required` from `rejected`; any other
+`id` is `rejected`. An `inconclusive`, missing or unknown conclusion SHALL be `inconclusive`. An
+image a person places by exception does not go through this requirement. A playbook without an
+accepting tier MUST be refused before anything is judged.
+
+#### Scenario: The report does not accept the image
+
+- **GIVEN** a report whose tier is `direct-placement` and whose conclusion is not `accepted`
+- **WHEN** the verdict is read
+- **THEN** the image is not placed
+
+#### Scenario: A report without a conclusion
+
+- **GIVEN** a report that carries no conclusion
+- **WHEN** the verdict is read
+- **THEN** the image is recorded `inconclusive`, and nothing is placed
+
 ### Requirement: A source to repair is handed back to the placer only if it says it will rebuild it
 
 The screening MUST NOT hand back to the placer an operation whose source digest is in
@@ -344,7 +364,8 @@ the new verdict on the placed digest: `PASSED` for `direct-placement`, `FAILED` 
 conclusive state. A replay that leaves a critical rule unfinished MUST NOT change the verdict in
 force, unless another critical rule failed under a refusing tier: the verdict is then `FAILED`. An
 image a person decided on MUST be left alone. A signature that failed SHALL be due again at the next
-screening.
+screening. The verdict MUST be signed with a key that is not the admission's. Without such a key,
+nothing is signed, the screening says what to configure, and the verdict stays due.
 
 #### Scenario: A placed image that no longer passes
 

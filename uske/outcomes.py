@@ -20,16 +20,10 @@ class Outcome(StrEnum):
     INCONCLUSIVE = "inconclusive"
 
 
-# Tier `id` -> outcome: the playbook's own names are labels for humans, in any language.
-# inconclusive is no tier: it says an evaluation did not finish (D-23).
-TIERS = {
-    o.value: o
-    for o in (
-        Outcome.DIRECT_PLACEMENT,
-        Outcome.REMEDIATION_REQUIRED,
-        Outcome.REJECTED,
-    )
-}
+# The `id` of a tier that refuses -> outcome: whether a repair may cure the image. Which tiers
+# accept one is the playbook's to say (`accepts: true`), and regis's to conclude: uske reads
+# `conclusion`, and no tier makes it place an image.
+REFUSALS = {o.value: o for o in (Outcome.REMEDIATION_REQUIRED, Outcome.REJECTED)}
 
 # A tier `id`, and the outcome it names, renamed since: a playbook or a line written by hand
 # that still uses it is refused with its new name.
@@ -65,7 +59,7 @@ class _Regis(BaseModel):
 class RuleVerdict(_Regis):
     slug: str
     passed: bool
-    status: Literal["passed", "failed", "incomplete", "error"]
+    status: Literal["passed", "failed", "incomplete", "error"]  # error: not computed
     level: str | None = None
 
     @property
@@ -73,12 +67,14 @@ class RuleVerdict(_Regis):
         return (self.level or "").lower() == "critical"
 
     @property
-    def incomplete(self) -> bool:
-        return self.status == "incomplete"
+    def unfinished(self) -> bool:
+        return self.status in ("incomplete", "error")
 
 
 class PlaybookResult(_Regis):
     tier_id: str | None = None
+    # absent: the playbook marks no tier, or an older regis wrote the report
+    conclusion: Literal["accepted", "refused", "inconclusive"] | None = None
     rules: list[RuleVerdict] = []
 
 
@@ -107,67 +103,55 @@ def _result(report: dict | None) -> PlaybookResult | str:
 
 
 def classify(
-    report: dict | None, playbook: Playbook, regis_exit: int = 0
+    report: dict | None,
+    playbook: Playbook,
+    regis_exit: int = 0,
+    *,
+    replayed: bool = False,
 ) -> tuple[Outcome, str | None]:
-    """(outcome, reason). Anything short of a known tier on a complete evaluation is inconclusive."""
+    """(outcome, reason). An image is placed on the report's conclusion `accepted` and on nothing
+    else; the tier only tells a refusal that a repair may cure from a rejection.
+
+    uske never goes beyond the conclusion, but may wait where regis refuses. At admission nothing
+    is placed: a refusal with an unfinished critical rule is left to the next screening. `replayed`:
+    the image is already placed, and waiting would leave an accepted verdict standing against a
+    certain failure, so a failed critical rule refuses whatever else is unfinished."""
     if regis_exit != 0:
         return Outcome.INCONCLUSIVE, f"regis/exit-{regis_exit}"
     result = _result(report)
     if isinstance(result, str):
         return Outcome.INCONCLUSIVE, result
+    if result.conclusion is None:
+        return Outcome.INCONCLUSIVE, "regis/no-conclusion"
+    if result.conclusion == "accepted":
+        return Outcome.DIRECT_PLACEMENT, None
     names = criteria(playbook)
 
     def reason(rule: RuleVerdict) -> str:
         return names.get(rule.slug, rule.slug)
 
-    critical = [r for r in result.rules if r.critical]
-    incomplete = next((r for r in critical if r.incomplete), None)
-    if incomplete:
-        return Outcome.INCONCLUSIVE, reason(incomplete)
-
-    outcome = TIERS.get(result.tier_id or "")
-    if outcome is None:
-        return Outcome.INCONCLUSIVE, "regis/unknown-tier"
-    if outcome is Outcome.DIRECT_PLACEMENT:
-        return outcome, None
-    failed = next((r for r in critical if not r.passed), None)
-    if failed is None:
-        # nothing critical failed: if a rule did not finish, the better tier was missed on it,
-        # and an evaluation that did not conclude decides nothing (D-23)
-        unfinished = next((r for r in result.rules if r.incomplete), None)
-        if unfinished:
-            # its own reason: the same slug under inconclusive also means a critical rule did
-            # not finish, and the reader must tell the two apart
-            return Outcome.INCONCLUSIVE, BETTER_TIER_MISSED + reason(unfinished)
-    return outcome, reason(failed) if failed else None
-
-
-def classify_standing(
-    report: dict | None, playbook: Playbook
-) -> tuple[Outcome, str | None]:
-    """`classify`, for an image already placed, whose kept report the playbook is replayed on.
-
-    A playbook that reads a new analyzer leaves rules unfinished on an older report. Nothing is
-    decided on a doubt: the verdict in force stays. But a critical rule that did fail, on a tier
-    that refuses, refuses the image whatever else is unfinished: otherwise the accepted verdict
-    would stand against a certain failure. At admission `classify` can wait: nothing is placed.
-    A rule in error is a doubt too: it was not computed."""
-    outcome, why = classify(report, playbook)
-    result = _result(report)
-    if isinstance(result, str):
-        return outcome, why
-    critical = [r for r in result.rules if r.critical]
-    unfinished = next(
-        (r for r in critical if r.status in ("incomplete", "error")), None
+    unfinished = [r for r in result.rules if r.unfinished]
+    # what kept regis from concluding: a critical rule first, then any rule in error
+    blocking = next((r for r in unfinished if r.critical), None) or next(
+        (r for r in unfinished if r.status == "error"), None
     )
-    if unfinished is None:
-        return outcome, why
-    names = criteria(playbook)
-    failed = next((r for r in critical if r.status == "failed"), None)
-    tier = TIERS.get(result.tier_id or "")
-    if failed and tier not in (None, Outcome.DIRECT_PLACEMENT):
-        return tier, names.get(failed.slug, failed.slug)
-    return Outcome.INCONCLUSIVE, names.get(unfinished.slug, unfinished.slug)
+    if result.conclusion == "inconclusive":
+        if blocking is None:
+            return Outcome.INCONCLUSIVE, "regis/tier-not-computed"
+        return Outcome.INCONCLUSIVE, reason(blocking)
+
+    failed = next(
+        (r for r in result.rules if r.critical and r.status == "failed"), None
+    )
+    if failed is None and unfinished:
+        # nothing critical failed: the better tier was missed on a rule that did not finish, and
+        # an evaluation that did not conclude decides nothing (D-23). Its own reason: the same
+        # slug under inconclusive also means that a critical rule did not finish.
+        return Outcome.INCONCLUSIVE, BETTER_TIER_MISSED + reason(unfinished[0])
+    if not replayed and blocking is not None and blocking.critical:
+        return Outcome.INCONCLUSIVE, reason(blocking)
+    outcome = REFUSALS.get(result.tier_id or "", Outcome.REJECTED)
+    return outcome, reason(failed) if failed else None
 
 
 def analyzed_at(report: dict | None) -> str | None:
@@ -186,15 +170,15 @@ def repairable(report: dict | None, slugs: frozenset[str]) -> bool:
     """Whether a refusal can be remediated: the tier is `remediation-required` (never
     `rejected`: the playbook said nothing repairs it), at least one failed rule is curable,
     and every failed critical rule is. An unfinished rule is not a failure here; classify has
-    already made an incomplete critical rule inconclusive (D-23)."""
+    already made an unfinished critical rule inconclusive (D-23)."""
     if not slugs:
         return False
     result = _result(report)
     if isinstance(result, str):
         return False
-    if TIERS.get(result.tier_id or "") is not Outcome.REMEDIATION_REQUIRED:
+    if result.tier_id != Outcome.REMEDIATION_REQUIRED:
         return False
-    failed = [r for r in result.rules if not r.passed and not r.incomplete]
+    failed = [r for r in result.rules if r.status == "failed"]
     critical = {r.slug for r in failed if r.critical}
     return any(r.slug in slugs for r in failed) and critical <= slugs
 
@@ -225,9 +209,11 @@ REASONS = (
     Reason(
         "<provider>/<criterion>",
         (Outcome.INCONCLUSIVE,),
-        "A critical rule did not finish: a tool failed, or some data was missing. Nothing is "
-        "decided about the image (D-23).",
-        "Read in the report why the rule is `incomplete`. The next screening judges it again.",
+        "A critical rule did not finish: a tool failed, or some data was missing. Or a rule of "
+        "any level is in `error`: the playbook is wrong. Nothing is decided about the image "
+        "(D-23).",
+        "Read in the report why the rule is `incomplete` or in `error`. Fix the playbook if it "
+        "is in `error`. The next screening judges the image again.",
     ),
     Reason(
         BETTER_TIER_MISSED + "<provider>/<criterion>",
@@ -278,13 +264,26 @@ REASONS = (
         "Check that the workflow passes a playbook to `regis`.",
     ),
     Reason(
+        "regis/no-conclusion",
+        (Outcome.INCONCLUSIVE,),
+        "The report does not say whether the image is accepted: an older `regis` wrote it. "
+        "`uske` derives no conclusion from the tier.",
+        "Run `regis` 0.48.0 or later. The next screening judges the image again.",
+    ),
+    Reason(
+        "regis/tier-not-computed",
+        (Outcome.INCONCLUSIVE,),
+        "`regis` could not compute the condition of a tier, though every rule that counts "
+        "finished: the image might have reached that tier.",
+        "Read the logs of the workflow's `regis` step, which name the tier, then fix its "
+        "condition in the playbook.",
+    ),
+    Reason(
         "regis/unknown-tier",
         (Outcome.INCONCLUSIVE,),
-        "The tier returned carries no `id`, or one `uske` does not know: "
-        + ", ".join(f"`{tier_id}`" for tier_id in TIERS)
-        + ". The tier's `name` is a label and is never read.",
-        "Give the playbook's tier this `id`, and check that `regis` writes `tier_id` in its "
-        "report.",
+        "Older line, written when `uske` read the verdict from the tier: the tier carried no "
+        "`id` that `uske` knew.",
+        "Nothing: the next screening judges the image again.",
     ),
     Reason(
         "uske/unknown-track",
@@ -359,9 +358,9 @@ REASONS = (
     ),
     Reason(
         "",
-        (Outcome.DIRECT_PLACEMENT, Outcome.REMEDIATION_REQUIRED),
-        "No reason. Under `remediation-required`, the tier comes from a playbook condition "
-        "that names no failed critical rule.",
+        (Outcome.DIRECT_PLACEMENT, Outcome.REMEDIATION_REQUIRED, Outcome.REJECTED),
+        "No reason. On a refusal, no critical rule failed: the image reached a tier that does "
+        "not accept it, or no tier at all.",
         "Nothing for a direct placement; otherwise, read the report.",
     ),
 )

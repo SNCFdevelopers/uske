@@ -84,6 +84,26 @@ called workflow, `SNCFdevelopers/uske/.github/workflows/extra-screen.yml`, whate
 - **WHEN** the placer places an image
 - **THEN** the image is signed with that key, and the judge's container does not see the key
 
+### Requirement: Re-judgments are signed with a key of their own
+
+With the optional `verdict-key` secret (and `verdict-password`), the workflow SHALL have the placer
+sign the re-judgments of placed images with that key, and name the admission's signer to it: the
+called workflow's identity, or the public half of `cosign-key`. The admission's private key MUST NOT
+reach that container. Without `verdict-key`, the workflow MUST sign no re-judgment. A `verdict-key`
+equal to `cosign-key` MUST fail the job before anything is judged.
+
+#### Scenario: A key for the re-judgments
+
+- **GIVEN** a call that provides `verdict-key`, and a placed image that a changed playbook refuses
+- **WHEN** the workflow screens its policy
+- **THEN** a `FAILED` verdict is signed on the image with `verdict-key`
+
+#### Scenario: The same key twice
+
+- **GIVEN** a call whose `verdict-key` is its `cosign-key`
+- **WHEN** the workflow runs
+- **THEN** the job fails, and nothing is judged
+
 ### Requirement: Rebuilding is available on a hosted runner
 
 The workflow SHALL start a BuildKit daemon the placer can reach, published on the local

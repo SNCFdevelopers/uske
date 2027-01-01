@@ -159,14 +159,22 @@ playbooks/
 example's `standard.yaml`, `no-root` is critical and not `curable`. An image that declares no user is
 then never repaired. `repair-demo.yaml` makes that rule a warning.
 
-To add a track, add its file. In a playbook, `uske` reads only the `id` of each tier
-(`direct-placement`, `remediation-required` or `rejected`) and the rules tagged `curable`, the
-ones a remediation can fix (see [how it works](../explanation/how-it-works.md)).
+To add a track, add its file. Mark each tier that lets an image in with `accepts: true`, and give
+every other tier the `id` `remediation-required` or `rejected`:
+
+```yaml
+tiers:
+  - id: direct-placement
+    accepts: true
+```
+
+`uske` places an image only when `regis` concludes that it is accepted. It also reads the rules
+tagged `curable`, the ones a remediation can fix (see [how it works](../explanation/how-it-works.md)).
 
 When the playbooks are wrong:
 
-- If the directory is missing, or a file at its root is not a `kind: Playbook` or has a tier
-  without one of these `id`s, the job fails (exit 1) before anything is judged or placed.
+- If the directory is missing, or a file at its root is not a `kind: Playbook`, has no
+  accepting tier, or has another tier without one of these `id`s, the job fails (exit 1) before anything is judged or placed.
 - If a policy names a track that has no file, its images are not evaluated. Each one is recorded
   `inconclusive` with the reason `uske/unknown-track`, nothing is placed, and the run stays green
   (see [journal states and reasons](../reference/reasons.md)).
@@ -216,6 +224,17 @@ To keep names out of a public log, give the workflow a cosign key:
 ```
 
 Keep `id-token: write` in the caller even then.
+
+When a playbook changes, the verdicts of the images already placed are signed again, with a key of
+their own. Give a second cosign key, different from `cosign-key`:
+
+```yaml
+      verdict-key: ${{ secrets.VERDICT_KEY }}
+      verdict-password: ${{ secrets.VERDICT_PASSWORD }}
+```
+
+Without it, none is signed: the run fails once such a verdict is due, after it recorded the
+decisions. Your readers must trust this key too, for verdicts only.
 
 ## Read the journal
 

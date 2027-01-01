@@ -3,6 +3,7 @@
     {
       "tier": "Direct placement",
       "tier_id": "direct-placement",
+      "conclusion": "accepted",
       "rules": []
     }
   ]

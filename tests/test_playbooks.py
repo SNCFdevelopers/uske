@@ -1,4 +1,4 @@
-"""The playbook is named after the track; uske reads only tier ids and `curable` (playbook-routing)."""
+"""The playbook is named after the track; uske reads only its tiers and `curable` (playbook-routing)."""
 
 import contextlib
 import io
@@ -17,12 +17,20 @@ def playbook(*tiers: dict, rules: list[dict] | None = None) -> dict:
     return {
         "apiVersion": "regis.io/v1alpha1",
         "kind": "Playbook",
-        "spec": {"tiers": list(tiers), "rules": rules or []},
+        "spec": {"tiers": [ACCEPTING, *tiers], "rules": rules or []},
     }
 
 
-def tier(name: str, tier_id: str | None = None) -> dict:
-    return {"name": name, **({"id": tier_id} if tier_id else {}), "condition": True}
+def tier(name: str, tier_id: str | None = None, **more) -> dict:
+    return {
+        "name": name,
+        **({"id": tier_id} if tier_id else {}),
+        "condition": True,
+        **more,
+    }
+
+
+ACCEPTING = {"name": "Accepted", "accepts": True, "condition": True}
 
 
 class Directory(unittest.TestCase):
@@ -82,6 +90,26 @@ class Check(Directory):
                 self.write("standard.yaml", playbook(tier("T", tier_id)))
                 self.assertRefused("standard.yaml", "'T'")
 
+    def test_a_playbook_that_accepts_nothing(self):
+        """regis would write no conclusion on any image."""
+        doc = playbook(tier("T", "rejected"))
+        doc["spec"]["tiers"].pop(0)
+        self.write("standard.yaml", doc)
+        self.assertRefused("standard.yaml", "accepts: true")
+
+    def test_a_direct_placement_that_is_not_marked(self):
+        """A playbook written before `accepts`: the message says what to add."""
+        self.write("standard.yaml", playbook(tier("T", "direct-placement")))
+        self.assertRefused("standard.yaml", "'T'", "accepts: true")
+
+    def test_a_refusal_that_accepts(self):
+        self.write("standard.yaml", playbook(tier("T", "rejected", accepts=True)))
+        self.assertRefused("standard.yaml", "'T'", "accepts: true")
+
+    def test_an_accepting_tier_has_any_id(self):
+        self.write("standard.yaml", playbook(tier("T", "gold", accepts=True)))
+        playbooks.check(self.root)
+
     def test_the_old_id_gives_the_new_name(self):
         """*Ancien identifiant*: the journal reads it, a playbook never does."""
         for old, new in (
@@ -139,6 +167,7 @@ class Curable(unittest.TestCase):
 
 class TierId(unittest.TestCase):
     def classify(self, result: dict):
+        result = {"conclusion": "refused", **result}
         return outcomes.classify(
             {"playbooks": [{"rules": [], **result}]}, playbooks.parse(playbook(), "doc")
         )
@@ -150,13 +179,12 @@ class TierId(unittest.TestCase):
             outcomes.Outcome.REJECTED,
         )
 
-    def test_a_report_without_tier_id(self):
+    def test_a_refusal_without_a_known_id_is_never_repaired(self):
         """*Identifiant absent du rapport*."""
         for result in ({"tier": "Rejected"}, {"tier_id": "inconclusive"}):
             with self.subTest(result=result):
                 self.assertEqual(
-                    self.classify(result),
-                    (outcomes.Outcome.INCONCLUSIVE, "regis/unknown-tier"),
+                    self.classify(result), (outcomes.Outcome.REJECTED, None)
                 )
 
 

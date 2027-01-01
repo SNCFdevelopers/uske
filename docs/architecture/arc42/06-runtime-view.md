@@ -111,7 +111,7 @@ sequenceDiagram
 
 The scenario that demonstrates the **Safety** goal.
 
-1. `regis` fails, or its report is empty, unreadable, or has no known tier. The step fails without
+1. `regis` fails, or its report is empty, unreadable, or has no conclusion. The step fails without
    stopping the screening (`continueOn: failed`).
 2. `classify` receives its exit code (`--regis-exit`); *Outcomes* returns `inconclusive`.
 3. The *Gate* returns **no** operation for this digest: nothing is placed.
@@ -155,7 +155,7 @@ The scenario that keeps a decision true after admission.
    `inconclusive` (`uske/report-missing`). A replay that failed gives no line, and is tried again.
 4. `verdicts` lists the signatures due: the last conclusive judgment rests on another report than
    the last verdict signed. The placer signs them (`knock sign-verdicts`, IF-03) `PASSED` or
-   `FAILED`, on the placed digest.
+   `FAILED`, on the placed digest, with a key that cannot admit. Without that key, none is signed.
 5. `record --signed` writes each signed verdict. What the placer could not sign stays due, and the
    policy fails once the others are recorded.
 

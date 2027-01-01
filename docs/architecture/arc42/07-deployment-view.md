@@ -26,7 +26,7 @@ flowchart LR
     pp["Parent pods<br>checkout, import, list, summary"]
     pods["Child step pods<br>uske, regis, knock, git images"]
     work[("<code>work</code> 1 Gi RWO<br>the parent's checkout and list")]
-    sec["Secrets<br><code>uske-repository</code>, <code>uske-harbor</code>,<br><code>uske-knock</code>, <code>uske-dt</code>, <code>uske-journal</code>"]
+    sec["Secrets<br><code>uske-repository</code>, <code>uske-harbor</code>,<br><code>uske-knock</code>, <code>uske-verdict-signer</code>,<br><code>uske-dt</code>, <code>uske-journal</code>"]
     c1 --> wt --> pp
     wt -->|"creates, Role <code>uske-children</code>"| wc --> pods
     c4 --> wr --> pods
@@ -56,7 +56,7 @@ flowchart LR
 | Artifact repository | The database `grype-db/current.tar.zst` (about 530 MB) and its pointer `grype-db/current.json`, outside `runs/` and kept by artifact GC; read by each `regis-analyze` step, which refuses a database built more than 48 hours ago. A child's work from step to step (`work`), and its success mark (`runs/<run>/done/<policy>`) | Provided by the overlay: configmap `artifact-repositories`, key `default-v1`; unreachable, nothing is placed. A child's work goes with it (`artifactGC`); the marks stay: a lifecycle rule on the bucket's `runs/` expires them |
 | Journal prefix, the `results` parameter (`s3://<bucket>/<prefix>`) | The journal, one series of immutable segments per policy (`<prefix>/<policy>/<UTC timestamp>-<run>-<random>.jsonl`), and the reports the lines cite (`<prefix>/reports/<policy>/<digest>/`) | Outlives the screenings. Each write adds a segment under `If-None-Match: *`; nothing is rewritten or deleted. Versioning must be `Enabled`, or `uske` refuses to write. One writer per journal: the child's lock and `Forbid`; one namespace per prefix, since the locks are namespace resources |
 | Service account `uske` | The screening pods | Two permissions: report step outputs and artifact GC tasks to Argo (`uske-executor`); create, read and watch `Workflow`s, and update their finalizers, which `blockOwnerDeletion` requires on OpenShift (`uske-children`) |
-| Secrets | `uske-repository` (repository token), `uske-harbor` (registry credentials), `uske-knock` (the placer's credentials and signing key), `uske-dt` (Dependency-Track), `uske-journal` (the journal's S3 keys, with the ConfigMap `uske-journal` for its endpoint and region) | Read through the environment of only the containers that need them; none is a workflow parameter |
+| Secrets | `uske-repository` (repository token), `uske-harbor` (registry credentials), `uske-knock` (the placer's credentials and signing key), `uske-verdict-signer` (the key of the re-judgments), `uske-dt` (Dependency-Track), `uske-journal` (the journal's S3 keys, with the ConfigMap `uske-journal` for its endpoint and region) | Read through the environment of only the containers that need them; none is a workflow parameter |
 
 **Block mapping.** The *Parent Workflow* is `uske-screening` and its two `CronWorkflow`s; the
 *Child Workflow* is `uske-policy`. The renewal's two templates run the same blocks. The *Subcommands*, *Outcomes*, the *Gate*, the *Policies*, the
@@ -109,7 +109,7 @@ flowchart LR
 |---------|-----------------|----------------------|
 | Job `name` | The policy's `metadata.name`, read by `uske list` | `contents: read`; fails if the path names no policy, or more than one |
 | Job `screen` | A whole screening of one policy, by `uske screen` | `contents`, `packages` and `id-token: write`, granted by the caller; one lock per policy name (`concurrency`), at most one run waiting |
-| `regis` and `knock` containers | The judge and the placer, each in its image, started by `uske` through `USKE_REGIS_CMD` and `USKE_KNOCK_CMD` | Versions pinned in the workflow, followed by Renovate; host network, runner uid, the work directory under `$RUNNER_TEMP` mounted at the same path |
+| `regis` and `knock` containers | The judge and the placer, each in its image, started by `uske` through `USKE_REGIS_CMD`, `USKE_KNOCK_CMD` and `USKE_KNOCK_SIGN_CMD` | Versions pinned in the workflow, followed by Renovate; host network, runner uid, the work directory under `$RUNNER_TEMP` mounted at the same path |
 | `buildkitd` container | Rebuilds, by `transform:` and by remediation | Privileged, published on `127.0.0.1` only; acceptable on a throwaway hosted runner |
 | Branch `uske-journal` | The journal, one file per policy, and the reports its lines cite, each committed with the first line that cites it | Cloned under `$RUNNER_TEMP`, outside the caller's checkout; born orphan by an empty commit, written only by the hook (`USKE_AFTER_RECORD`) and the final push, three rebases at most; never protected against the workflow |
 | Run artifact | A copy of the reports this run wrote, as one `reports.tar` that keeps the paths the journal lines cite | Re-running the job deletes the copy of its earlier attempt, not the reports on the branch (RISK-13); `report-retention-days`, 90 by default and at most on a public repository |
@@ -136,7 +136,7 @@ trade-offs: change `github-action`, D1 to D7.
 
 `deploy/kind/up.sh` sets up a kind cluster, Argo Workflows, and Zot in place of Harbor (TLS, with a
 self-signed certificate authority that each tool receives through `SSL_CERT_FILE`). The
-`CronWorkflow` is suspended there: screenings are started by hand. `regis` 0.47.0 and `knock`
+`CronWorkflow` is suspended there: screenings are started by hand. `regis` 0.48.0 and `knock`
 0.23.0 are pinned there by digest. An S3 gateway (RustFS) holds the artifact repository there,
 with the `artifact-repositories` configmap; both ceilings stay at 1, and its patches target the
 parent's and the child's templates. `up.sh repair` adds `buildkitd` and two sources to remediate;

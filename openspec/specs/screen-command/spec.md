@@ -85,6 +85,28 @@ else from the tool than its output files and its exit code.
 - **THEN** the error output carries `error:` and `knock`, the command exits with code 1
 - **AND** the journal is not changed
 
+### Requirement: Re-judgments are signed through a command of their own
+
+`uske screen` and `uske renew` SHALL run `sign-verdicts` through `USKE_KNOCK_SIGN_CMD` only, split
+like the other prefixes. They MUST NOT fall back on `USKE_KNOCK_CMD`, which holds the admission
+key. Without the variable, a policy with a verdict due SHALL record its decisions, sign nothing,
+name what to configure and fail. A value equal to `USKE_KNOCK_CMD` MUST fail the command before any
+journal write.
+
+#### Scenario: No key for the re-judgments
+
+- **GIVEN** a placed image whose replay leaves a verdict due, and `USKE_KNOCK_SIGN_CMD` not set
+- **WHEN** `uske screen` is run
+- **THEN** the decision is in the journal, no verdict is signed, and the error output names
+  `USKE_KNOCK_SIGN_CMD`
+- **AND** the command exits with code 1, and the verdict stays due
+
+#### Scenario: No verdict due
+
+- **GIVEN** `USKE_KNOCK_SIGN_CMD` not set, and no verdict due
+- **WHEN** `uske screen` is run
+- **THEN** the screening goes on as with it
+
 ### Requirement: Judging without recording or placing
 
 With `--judge-only`, `uske screen` SHALL have each due digest planned and judged, and write

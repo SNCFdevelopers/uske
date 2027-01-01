@@ -77,7 +77,8 @@ uv run uske screen --policies policies/ --playbooks playbooks/ --results results
 ```
 
 It is the only `uske` command that runs regis and knock itself: from `PATH`, or through the
-prefixes in `USKE_REGIS_CMD` and `USKE_KNOCK_CMD` (a `docker run …`). `USKE_AFTER_RECORD` runs after
+prefixes in `USKE_REGIS_CMD` and `USKE_KNOCK_CMD` (a `docker run …`). `USKE_KNOCK_SIGN_CMD` holds the key
+that signs re-judgments. `USKE_AFTER_RECORD` runs after
 each journal write, before the next placement: commit the journal there. See
 [Screen locally](docs/how-to/operate.md#screen-locally). To run it from a policy repository on GitHub,
 see [Screen from GitHub Actions](docs/how-to/screen-from-github.md).

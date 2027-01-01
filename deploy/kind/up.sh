@@ -302,6 +302,16 @@ if ! kubectl -n "$NS" get secret registry-tls >/dev/null 2>&1; then
     --from-file=cosign.key="$tls/cosign.key" --from-file=cosign.pub="$tls/cosign.pub"
   rm -rf "$tls"
 fi
+# The key that signs the re-judgments, apart: it cannot admit an image. Its own test, so that a
+# bench created before it gets one.
+if ! kubectl -n "$NS" get secret uske-verdict-key >/dev/null 2>&1; then
+  keys="$(mktemp -d)"
+  docker run --rm -u "$(id -u):$(id -g)" -e COSIGN_PASSWORD= -v "$keys:/keys" -w /keys \
+    --entrypoint cosign "$KNOCK" generate-key-pair >/dev/null
+  kubectl -n "$NS" create secret generic uske-verdict-key \
+    --from-file=cosign.key="$keys/cosign.key" --from-file=cosign.pub="$keys/cosign.pub"
+  rm -rf "$keys"
+fi
 # knock rebuilds for the node's architecture: syft and regis then read the image where they run.
 # The apt mirror is plain HTTP: a Debian image without ca-certificates cannot verify HTTPS.
 build_platform="linux/$(docker exec "$CLUSTER-control-plane" uname -m | sed 's/aarch64/arm64/;s/x86_64/amd64/')"
@@ -313,6 +323,12 @@ kubectl -n "$NS" create secret generic uske-knock \
   --from-literal=KNOCK_ATTEST_SIGNER=key --from-literal=KNOCK_ATTEST_KEY_REF=/keys/cosign.key \
   --from-literal=COSIGN_PASSWORD= --from-literal=SSL_CERT_FILE=/etc/registry-ca/bundle.pem \
   --from-literal=KNOCK_SBOM_FORMATS='["spdx-json","cyclonedx-json"]' \
+  --dry-run=client -o yaml | kubectl apply -f -
+# What replaces knock's signer on the step that signs the re-judgments (`knock-sign`).
+kubectl -n "$NS" create secret generic uske-verdict-signer \
+  --from-literal=KNOCK_ATTEST_SIGNER=key --from-literal=KNOCK_ATTEST_KEY_REF=/keys/verdict/cosign.key \
+  --from-literal=COSIGN_PASSWORD= \
+  --from-literal=KNOCK_ATTEST_ADMISSION_SIGNER='{"key": "/keys/admission/cosign.pub"}' \
   --dry-run=client -o yaml | kubectl apply -f -
 # The artifact repository's credentials (artifacts.yaml): created once, never committed.
 kubectl -n "$NS" get secret uske-artifacts >/dev/null 2>&1 || kubectl -n "$NS" create secret generic uske-artifacts \
@@ -342,7 +358,7 @@ kubectl -n "$NS" rollout status deploy/registry --timeout=120s
 kubectl -n "$NS" rollout status deploy/artifacts --timeout=120s
 
 # knock's public key becomes Zot's only trusted cosign key: a green badge then means "signed at
-# admission by knock", nothing else (design, decision 13).
+# admission by knock", nothing else (design, decision 13). The key of the re-judgments stays out.
 kubectl -n "$NS" delete pod trust-key --ignore-not-found >/dev/null
 kubectl -n "$NS" run trust-key --rm -i --restart=Never --image=uske:dev --overrides='{"spec":{
   "containers":[{"name":"t","image":"uske:dev","imagePullPolicy":"Never",
