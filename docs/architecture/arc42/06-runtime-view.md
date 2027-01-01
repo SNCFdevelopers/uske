@@ -91,7 +91,7 @@ sequenceDiagram
 ```
 
 
-1. As in R-1 up to step 4; the verdict is *remediation required*, and each failed critical rule
+1. As in R-1 up to step 4; the outcome is *remediation required*, and each failed critical rule
    is tagged `curable` in the track's playbook.
 2. The *Gate* returns the operation with a remediation order, only if the workflow names a
    transit; without a transit, the source is recorded as `inconclusive` (`uske/no-transit`) and
