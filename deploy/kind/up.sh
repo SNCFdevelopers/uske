@@ -6,6 +6,7 @@
 #   mise run bench:dt       # deploy/kind/up.sh dt: then Dependency-Track, on that cluster
 #   mise run bench:repair   # deploy/kind/up.sh repair: then the rebuild path, buildkitd and two sources to repair
 #   mise run bench:harbor   # deploy/kind/up.sh harbor: then a Harbor filled from Zot, for `uske census`
+#   mise run bench:kyverno  # deploy/kind/up.sh kyverno: then Kyverno, and the images it refuses
 #   mise run bench:down     # deploy/kind/up.sh down
 #
 # kind, kubectl, helm and jq come from mise.toml (`mise install --locked`); Docker, curl and
@@ -33,6 +34,8 @@ ARGO_WORKFLOWS_CHART=2.0.11
 DEPENDENCY_TRACK_CHART=2.4.0
 # renovate: datasource=helm registryUrl=https://helm.goharbor.io depName=harbor
 HARBOR_CHART=1.20.0  # Harbor 2.16.0
+# renovate: datasource=helm registryUrl=https://kyverno.github.io/kyverno depName=kyverno
+KYVERNO_CHART=3.10.0  # Kyverno 1.20.0: knock's policy needs 1.20 or later
 REGISTRY="registry.$NS.svc.cluster.local:5000"
 
 CRANE="gcr.io/go-containerregistry/crane/debug@sha256:94f61956845714bea3b788445454ae4827f49a90dcd9dac28255c4cccb6220ad"  # v0.20.3
@@ -246,6 +249,33 @@ done'
   exit 0
 fi
 
+# Kyverno, on a cluster `up.sh` has built: knock's policy refuses a Pod whose image lacks a proof
+# (issue #190). The admission controller alone: the others report and clean up. No screening is
+# needed: check.sh places its own images, and exits 1 if a case changes.
+if [[ "${1:-}" == "kyverno" ]]; then
+  kubectl config use-context "kind-$CLUSTER" >/dev/null
+  # The registry's CA, the last of the bundle: with all of it, helm's release outgrows a Secret.
+  ca="$(mktemp)"
+  kubectl -n "$NS" get secret registry-ca -o jsonpath='{.data.bundle\.pem}' | base64 -d \
+    | awk '/BEGIN CERT/{c=""} {c=c $0 "\n"} END{printf "%s", c}' > "$ca"
+  cd "$ROOT"  # from here, helm would take the directory kyverno/ for the chart
+  helm upgrade --install kyverno kyverno --repo https://kyverno.github.io/kyverno --version "$KYVERNO_CHART" \
+    --namespace kyverno --create-namespace --wait --timeout 10m \
+    --set backgroundController.enabled=false --set cleanupController.enabled=false \
+    --set reportsController.enabled=false --set-file global.caCertificates.data="$ca"
+  # The node starts images of the bench registry: it needs its name and its CA.
+  ip="$(kubectl -n "$NS" get svc registry -o jsonpath='{.spec.clusterIP}')"
+  docker exec -i "$CLUSTER-control-plane" sh -ec '
+    grep -q "^$1 $2\$" /etc/hosts || echo "$1 $2" >> /etc/hosts
+    dir="/etc/containerd/certs.d/$2:5000"
+    mkdir -p "$dir"
+    cat > "$dir/ca.crt"
+    printf "server = \"https://%s:5000\"\nca = \"ca.crt\"\n" "$2" > "$dir/hosts.toml"
+  ' sh "$ip" "${REGISTRY%:*}" < "$ca"
+  rm -f "$ca"
+  exec "$HERE/kyverno/check.sh"
+fi
+
 # 1. Cluster, with this repository mounted on the node for the checkout step.
 if ! kind get clusters | grep -qx "$CLUSTER"; then
   kind create cluster --name "$CLUSTER" --config - <<EOF
@@ -417,4 +447,5 @@ echo "Argo UI:     kubectl -n $NS port-forward svc/argo-workflows-server 2746:27
 echo "Registry UI: kubectl -n $NS port-forward svc/registry 8082:5000               → https://localhost:8082"
 echo "What knock attached to a placed image, verified: $HERE/attestations.sh 2.0"
 echo "Dependency-Track: mise run bench:dt, then a dt-sync pass: kubectl -n $NS create -f $HERE/sync.yaml"
+echo "What a cluster refuses without proof: mise run bench:kyverno"
 echo "Rebuild path: mise run bench:repair, then: kubectl -n $NS create -f $HERE/repair.yaml"

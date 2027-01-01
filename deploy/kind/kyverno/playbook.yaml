@@ -1,0 +1,17 @@
+# The playbook of the admission: one rule, no vulnerability database, a few seconds.
+apiVersion: regis.io/v1alpha1
+kind: Playbook
+metadata:
+  name: kyverno-bench
+  labels: {app.kubernetes.io/version: "1.0.0"}
+spec:
+  tiers:
+    - id: accepted
+      name: Accepted
+      accepts: true
+      condition: 'rules["no-root"].passed'
+    - id: rejected
+      name: Rejected
+      condition: '!rules["no-root"].passed'
+  rules:
+    - {provider: oci, criterion: user-blacklist, slug: no-root, level: critical}

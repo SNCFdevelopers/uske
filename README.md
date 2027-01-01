@@ -95,6 +95,7 @@ admission decision written down where it can be contested.
 Everything lives in [`docs/`](docs/):
 [operate uske](docs/how-to/operate.md) ·
 [screen from GitHub Actions](docs/how-to/screen-from-github.md) ·
+[refuse an image without proof in a cluster](docs/how-to/refuse-without-proof.md) ·
 [how it works](docs/explanation/how-it-works.md) ·
 [journal states and reasons](docs/reference/reasons.md) ·
 [architecture](docs/architecture/README.md) ·

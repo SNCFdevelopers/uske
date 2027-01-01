@@ -141,4 +141,6 @@ self-signed certificate authority that each tool receives through `SSL_CERT_FILE
 with the `artifact-repositories` configmap; both ceilings stay at 1, and its patches target the
 parent's and the child's templates. `up.sh repair` adds `buildkitd` and two sources to remediate;
 `buildkitd` listens **in cleartext** on the cluster network there, which is acceptable only for a
-throwaway cluster (RISK-06).
+throwaway cluster (RISK-06). `up.sh kyverno` adds Kyverno with `knock`'s policy, and checks which
+images the cluster starts and which it refuses
+([guide](../../how-to/refuse-without-proof.md)).
