@@ -1161,3 +1161,128 @@ class PlaybookChanged(Fakes):
                     )
                 self.change("redistribution")
                 self.assertEqual(self.judged(REDISTRIBUTION), [])
+
+
+class Exceptions(Fakes):
+    """A person places an image despite its verdict (change `hand-knock-exceptions`)."""
+
+    NAME = "fixture-standard"
+    LINE = {  # noqa: RUF012
+        "ts": "2026-10-10T16:13:29Z",
+        "ref": "harbor.example/producer/app:1.1",
+        "digest": D2,
+        "state": "placed-by-exception",
+        "ruleset": "none",
+        "arbitration": {"by": "cao-data", "reason": "Accepted until 1.2."},
+    }
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.repo = self.tmp / "policies"
+        self.repo.mkdir()
+        shutil.copy(STANDARD, self.repo)
+        self.verdicts(**{D1: "rejected", D2: "rejected", D3: "rejected"})
+        self.go()
+        self.assertFalse(self.applied())
+        self.calls_file.unlink()
+
+    def go(self) -> dict:
+        code, out, err = self.screen("--policy", str(STANDARD))
+        self.assertEqual(code, 0, err)
+        self.err = err
+        return out[0]
+
+    def applied(self) -> list[str]:
+        return [c for c in self.calls() if "--apply-plan" in c]
+
+    def merge(self, *lines: dict) -> None:
+        """Lines merged in the policies repository, and the import that opens the screening."""
+        path = self.repo / "standard.journal.jsonl"
+        with path.open("a") as out:
+            out.writelines(json.dumps(line) + "\n" for line in lines)
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = cli.main(
+                ["import", "--policies", str(self.repo),
+                 "--results", str(self.results), "--run", "I"]
+            )  # fmt: skip
+        self.assertEqual(code, 0)
+
+    def approved(self) -> list[dict]:
+        path = self.work / "plans" / f"{self.NAME}.approved.json"
+        return json.loads(path.read_text())["operations"]
+
+    def last(self, digest: str) -> dict:
+        return [x for x in self.journal(self.NAME) if x["digest"] == digest][-1]
+
+    def test_a_merged_line_places_the_image_and_records_its_digest(self):
+        self.merge(self.LINE)
+        self.assertEqual(self.go()["approved"], 1)
+        [op] = self.approved()
+        self.assertEqual(op["sourceDigest"], D2)
+        self.assertEqual(
+            op["exception"],
+            {
+                "by": "cao-data",
+                "why": "Accepted until 1.2.",
+                "at": "2026-10-10T16:13:29Z",
+            },
+        )
+        self.assertNotIn("evidence", op)
+        self.assertEqual(self.last(D2)["state"], "placed-by-exception")
+        self.assertEqual(self.last(D2)["placed"], placed(D2))
+        self.assertFalse([c for c in self.calls() if c.startswith("regis")])
+
+        # the next screening judges nothing, and adds no line
+        before = self.journal(self.NAME)
+        self.go()
+        self.assertEqual(self.journal(self.NAME), before)
+
+    def test_a_copied_reason_does_not_make_the_source_sound(self):
+        self.merge({**self.LINE, "reason": "uske/transformation-refused"})
+        self.go()
+        [op] = self.approved()
+        self.assertEqual(op["exception"]["by"], "cao-data")
+
+    def test_a_new_digest_of_the_tag_is_judged(self):
+        self.merge(self.LINE)
+        plans = self.tmp / "plans"
+        plans.mkdir()
+        source = HERE / f"fixtures/fakes/plans/{self.NAME}.json"
+        plan = json.loads(source.read_text())
+        plan["operations"][1]["sourceDigest"] = D5
+        (plans / source.name).write_text(json.dumps(plan))
+        os.environ["FAKE_PLANS"] = str(plans)
+        self.verdicts(**{D5: "rejected"})
+        self.assertEqual(self.go()["judged"], 1)
+        self.assertEqual(self.last(D5)["state"], "rejected")
+        self.assertFalse(self.applied())
+
+    def test_an_abandoned_or_rejected_image_stays_withheld(self):
+        self.merge(
+            self.LINE,
+            {**self.LINE, "ts": "2026-10-11T00:00:00Z", "state": "abandoned"},
+            {**self.LINE, "digest": D1, "state": "rejected"},
+        )
+        self.assertEqual(self.go()["approved"], 0)
+        self.assertFalse(self.applied())
+
+    def test_an_image_the_transit_would_hold_is_withheld(self):
+        self.merge(self.LINE)
+        plans = self.tmp / "plans"
+        plans.mkdir()
+        source = HERE / f"fixtures/fakes/plans/{self.NAME}.json"
+        plan = json.loads(source.read_text())
+        plan["operations"][1]["staged"] = True
+        (plans / source.name).write_text(json.dumps(plan))
+        os.environ["FAKE_PLANS"] = str(plans)
+        self.assertEqual(self.go()["approved"], 0)
+        self.assertIn("1 exception(s) withheld: the transform", self.err)
+        self.assertEqual(self.last(D2)["state"], "placed-by-exception")
+
+    def test_an_incomplete_line_written_straight_to_the_journal_is_withheld(self):
+        """knock refuses the whole plan on an incomplete exception: none is handed over."""
+        line = {**self.LINE, "ts": "2027-06-01T00:00:00Z", "arbitration": {"by": "x"}}
+        with (self.results / f"{self.NAME}.jsonl").open("a") as out:
+            out.write(dumps(line, self.NAME) + "\n")
+        self.assertEqual(self.go()["approved"], 0)
+        self.assertIn("1 exception(s) withheld: the journal line", self.err)

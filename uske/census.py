@@ -45,6 +45,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, ValidationError
 
+from uske.outcomes import EXCEPTION
+
 # knock's definitive provenance signal, read exactly as knock's own coverage predicate reads it
 # (knock/domain/coverage.py, `is_stamped`): the namespaced lineage key under the default prefix.
 STAMP_KEY = "io.knock.policy"
@@ -53,7 +55,6 @@ IMPORT_KEY = "io.knock.import"
 VARIANT_KEY = "io.knock.variant"
 SOURCE_KEY = "org.opencontainers.image.base.digest"  # the source an image was made from
 CREATED_KEY = "org.opencontainers.image.created"  # when knock placed it
-EXCEPTION = "placed-by-exception"  # the state a person writes by hand
 PAGE_SIZE = 100
 HOUSE_IDLE_DAYS = 15  # the window the existing retention uses (specification 7.3)
 
