@@ -144,9 +144,13 @@ screened; 2 for a usage error. A missing tool is checked before anything is writ
 
 Reports are kept at `reports/<policy>/<digest>/<name>.<ext>`, relative to `--results`, where
 `<name>` is the sha256 of the JSON `regis` wrote: each judgment has its own name, and a kept report
-is never rewritten. The date and the run are on the journal line, in `ts` and `run`. The line cites
+is never rewritten, unless it no longer matches its name. The date and the run are on the journal line, in `ts` and `run`. The line cites
 the Markdown one (the HTML without it, else the JSON) by that relative path, so the journal can
-travel in a git repository. To check a JSON report, compare `sha256sum` with its name.
+travel in a git repository. `uske` checks the JSON against its
+name each time it reads one back, and hands `knock` none that does not match
+([`uske/report-altered`](../reference/reasons.md)). To check one yourself, compare `sha256sum` with
+its name. The Markdown and the HTML carry the name of the JSON, not their own hash: nothing checks
+them.
 
 ## The workflow
 
@@ -194,7 +198,7 @@ The overlay must provide:
 
 A policy's journal is a series of immutable segments,
 `<prefix>/<policy>/<UTC timestamp>-<run>-<random>.jsonl`, read in key order. Each write adds one
-segment; nothing is rewritten or deleted. The reports a line cites go under
+segment; none is rewritten or deleted. The reports a line cites go under
 `<prefix>/reports/<policy>/<digest>/`, before the line. They are named as
 [in a local screening](#screen-locally): a policy relaunched under the same `run` never
 meets an earlier report.

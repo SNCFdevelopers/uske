@@ -152,7 +152,8 @@ The scenario that keeps a decision true after admission.
    under another playbook. With none, and no verdict due, the scenario stops there: one pod.
 2. `replay` runs the judge's `evaluate` on each report kept: no registry, no new analysis.
 3. `replay-record` writes one decision per image, marked `standing`. A missing report gives
-   `inconclusive` (`uske/report-missing`). A replay that failed gives no line, and is tried again.
+   `inconclusive` (`uske/report-missing`), and so does an altered one (`uske/report-altered`), or one
+   a verdict to sign rests on. A replay that failed gives no line, and is tried again.
 4. `verdicts` lists the signatures due: the last conclusive judgment rests on another report than
    the last verdict signed. The placer signs them (`knock sign-verdicts`, IF-03) `PASSED` or
    `FAILED`, on the placed digest, with a key that cannot admit. Without that key, none is signed.

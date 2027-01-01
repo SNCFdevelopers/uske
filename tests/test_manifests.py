@@ -145,7 +145,7 @@ class Manifests(unittest.TestCase):
             if param["name"] == "args"
         ]
         records = [a for a in args if a.startswith("record ")]
-        self.assertEqual(len(records), 6)
+        self.assertEqual(len(records), 7)
         replays = [a for a in args if a.startswith("replay-record ")]
         self.assertEqual(len(replays), 1)
         for arg in records + replays:

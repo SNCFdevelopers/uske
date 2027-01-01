@@ -71,6 +71,39 @@ class Cases:
         line = {"digest": D1, "state": "direct-placement", "report": cited}
         self.assertEqual(self.judged.evidence([line], D1), b"1")
 
+    def alter(self, cited: str) -> None:
+        key = str(Path(cited).with_suffix(".json"))
+        self.store.put_report(key, b"forged", replace=True)
+
+    def test_an_altered_report_is_never_returned(self):
+        cited = self.judged.keep(D1, self.regis("r", json="1", md="m"))
+        self.alter(cited)
+        line = {"digest": D1, "state": "direct-placement", "report": cited}
+        for read in (
+            lambda: self.judged.read(cited),
+            lambda: self.judged.evidence([line], D1),
+        ):
+            with self.assertRaises(reports.NoReport) as caught:
+                read()
+            self.assertEqual(caught.exception.reason, "uske/report-altered")
+
+    def test_the_same_judgment_made_again_replaces_the_altered_report(self):
+        regis = self.regis("r", json="1")
+        cited = self.judged.keep(D1, regis)
+        self.alter(cited)
+        self.judged.keep(D1, regis)
+        self.assertEqual(self.judged.read(cited), b"1")
+        aside = journal.DirStore(self.tmp / "kept")
+        reports.JudgedReports(aside, "p").keep(D1, regis)
+        self.alter(cited)
+        self.judged.transfer(aside.root)
+        self.assertEqual(self.judged.read(cited), b"1")
+        self.assertEqual(self.store.report_keys(), [cited])
+        # never the other way round
+        aside.put_report(cited, b"forged", replace=True)
+        self.judged.transfer(aside.root)
+        self.assertEqual(self.judged.read(cited), b"1")
+
     def test_nothing_was_kept_aside(self):
         self.judged.transfer(self.tmp / "absent")
         self.assertEqual(self.store.report_keys(), [])
@@ -96,7 +129,12 @@ class Cases:
         }
         for name, (lines, expected) in cases.items():
             with self.subTest(name):
-                self.assertEqual(self.judged.evidence(lines, D1), expected)
+                if expected is not None:
+                    self.assertEqual(self.judged.evidence(lines, D1), expected)
+                    continue
+                with self.assertRaises(reports.NoReport) as caught:
+                    self.judged.evidence(lines, D1)
+                self.assertEqual(caught.exception.reason, "uske/report-missing")
 
 
 class InADirectory(Cases, unittest.TestCase):

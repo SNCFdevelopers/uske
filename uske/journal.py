@@ -120,9 +120,14 @@ class DirStore:
     def get_report(self, relative: str) -> bytes:
         return (self.root / relative).read_bytes()
 
-    def put_report(self, relative: str, body: bytes) -> None:
+    def put_report(self, relative: str, body: bytes, replace: bool = False) -> None:
         target = self.root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
+        if replace:
+            fresh = target.with_name(f"{target.name}.{secrets.token_hex(4)}.tmp")
+            fresh.write_bytes(body)
+            fresh.replace(target)  # never half a report
+            return
         with target.open("xb") as dst:
             dst.write(body)
 
@@ -207,9 +212,10 @@ class S3Store:
             )
         self._versioned = True
 
-    def _put(self, key: str, body: bytes) -> None:
+    def _put(self, key: str, body: bytes, replace: bool = False) -> None:
+        create_only = {} if replace else {"IfNoneMatch": "*"}
         try:
-            self.s3.put_object(Bucket=self.bucket, Key=key, Body=body, IfNoneMatch="*")
+            self.s3.put_object(Bucket=self.bucket, Key=key, Body=body, **create_only)
         except (BotoCoreError, ClientError) as exc:
             raise _fail(f"s3://{self.bucket}/{key}", exc) from exc
 
@@ -285,9 +291,9 @@ class S3Store:
         except (BotoCoreError, ClientError) as exc:
             raise _fail(f"s3://{self.bucket}/{key}", exc) from exc
 
-    def put_report(self, relative: str, body: bytes) -> None:
-        self._check_versioning()
-        self._put(self._key(relative), body)
+    def put_report(self, relative: str, body: bytes, replace: bool = False) -> None:
+        self._check_versioning()  # what is replaced stays readable as an older version
+        self._put(self._key(relative), body, replace)
 
 
 def open_store(results_arg: str | Path) -> DirStore | S3Store:

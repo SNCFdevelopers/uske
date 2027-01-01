@@ -546,12 +546,18 @@ def plan_replay(
 
     Writes `<out>/index.json`, and `<out>/<key>/kept.json` for each report: the input of
     `regis evaluate`, which writes `report.json` beside it. An unknown track replays nothing.
+
+    An image with a verdict to sign whose report cannot be relied on is listed too: recorded, it
+    reaches the operators, and the next renewal analyzes it at any age.
     """
     store = journal.open_store(results_dir)
     lines = store.read(policy.name)
     owed = []
     if playbook is not None:
-        owed = standing.to_replay(lines, current_ruleset(playbook))
+        owed = [
+            (image, standing.last_report(lines, image.judged))
+            for image in standing.to_replay(lines, current_ruleset(playbook))
+        ]
     shutil.rmtree(out, ignore_errors=True)  # never an earlier replay's files
     out.mkdir(parents=True)
     kept, decided, images = (
@@ -559,9 +565,23 @@ def plan_replay(
         results.last_verdicts(lines),
         [],
     )
-    for image in owed:
-        cited = standing.last_report(lines, image.judged)
-        body = kept.read(cited) if cited else None
+    replayed = {image.judged for image, _ in owed}
+    if playbook is not None:
+        # once per judged digest, and once only: recorded, it is in doubt until it is analyzed
+        owed += {
+            v.image.judged: (v.image, v.decision["report"])
+            for v in standing.due(lines)
+            if v.image.judged not in replayed
+            and not standing.in_doubt(decided.get(v.image.judged))
+        }.values()
+    for image, cited in owed:
+        body, reason = None, None
+        try:
+            body = kept.read(cited)
+        except reports.NoReport as exc:
+            reason = exc.reason
+        if body is not None and image.judged not in replayed:
+            continue  # its verdict only waits for its signature
         key = image.judged.split(":")[-1][:16]
         ref = decided[image.judged].get("ref") or image.destination or ""
         images.append(
@@ -570,14 +590,14 @@ def plan_replay(
                 "ref": ref,
                 "key": key,
                 "held": image.judged != image.source,
-                "missing": body is None,
+                "reason": reason,  # why there is no report to replay
             }
         )
         if body is not None:
             (out / key).mkdir()
             (out / key / "kept.json").write_bytes(body)
     (out / "index.json").write_text(json.dumps({"images": images}, ensure_ascii=False))
-    missing = sum(i["missing"] for i in images)
+    missing = sum(bool(i["reason"]) for i in images)
     return {
         "replay": len(images) - missing,
         "missing": missing,
@@ -595,7 +615,8 @@ def replayed_lines(
     """(a decision line per replayed image, its report kept first; the images regis left no
     report on).
 
-    A kept report that is gone is recorded inconclusive (`uske/report-missing`), never accepted.
+    A kept report that is gone or altered is recorded inconclusive (`uske/report-missing`,
+    `uske/report-altered`), never accepted.
     A replay that failed is a technical failure: no line, so the next screening tries again.
     """
     store = journal.open_store(results_dir)
@@ -604,14 +625,14 @@ def replayed_lines(
     for image in read_json(str(replay / "index.json"))["images"]:
         digest = image["digest"]
         report = replay / image["key"] / "report.json"
-        if image["missing"]:
+        if image["reason"]:
             line = results.ResultLine(
                 ts=_now(),
                 ref=image["ref"],
                 digest=digest,
                 state=outcomes.Outcome.INCONCLUSIVE.value,
                 ruleset=current_ruleset(playbook),
-                reason=gate.REPORT_MISSING,
+                reason=image["reason"],
                 run=run or None,
                 standing=True,
             ).to_dict()
@@ -634,7 +655,7 @@ def due_verdicts(
     policy: policies.Policy, results_dir: str | Path, out: Path, renewed: str = ""
 ) -> dict:
     """Write the verdicts knock has yet to sign as its Rejudgments document, each with its
-    report under `evidence/` beside it. One whose report is gone is named, and left out.
+    report under `evidence/` beside it. One whose report is gone or altered is named, and left out.
 
     `renewed` names a renewal: the images it could not conclude on are added, each with the verdict it
     already carries, so that knock says which ones left the registry."""
@@ -645,12 +666,13 @@ def due_verdicts(
     asked = standing.unanalyzed(lines, renewed) if renewed else []
     for verdict in standing.due(lines) + asked:
         cited = verdict.decision["report"]
-        body = kept.read(cited)
-        if body is None:
+        try:
+            body = kept.read(cited)
+        except reports.NoReport as exc:
             missing += 1
             print(
-                f"warning: {policy.name}: {verdict.image.digest}: {cited} is gone, "
-                "its verdict cannot be signed",
+                f"warning: {policy.name}: {verdict.image.digest}: {cited} cannot be relied on "
+                f"({exc.reason}), its verdict cannot be signed",
                 file=sys.stderr,
             )
             continue
@@ -780,26 +802,30 @@ def attach_evidence(
     lines: list[dict],
     store,
     base: Path,
-) -> tuple[list[dict], list[dict]]:
+) -> tuple[list[dict], list[tuple[dict, str]]]:
     """(the entries, each with `evidence.report`, the regis report its digest was judged on;
-    the entries with no such report to hand).
+    the entries with no such report to hand, each with the reason).
 
     knock signs that report on what it admits, and refuses to admit without it (knock #376). An
     exception is placed, not admitted: it is kept as it is, and knock refuses a report on it. The
     JSON is copied from the store under `base/evidence/`, and named relative to `base`: the
     directory of the document knock reads.
     """
-    kept, missing, fetched = [], [], {}
+    kept, withheld = [], []
+    fetched: dict[str, str] = {}  # digest -> its report's path
+    unusable: dict[str, str] = {}  # digest -> why it has none
     judged = reports.JudgedReports(store, policy.name)
     for entry in entries:
         if entry.get("exception"):
             kept.append(entry)
             continue
         digest = entry[digest_key]
-        if digest not in fetched:
-            fetched[digest] = None
-            body = judged.evidence(lines, digest)
-            if body is not None:
+        if digest not in fetched and digest not in unusable:
+            try:
+                body = judged.evidence(lines, digest)
+            except reports.NoReport as exc:
+                unusable[digest] = exc.reason
+            else:
                 relative = (
                     Path("evidence") / policy.name / f"{digest.split(':')[-1]}.json"
                 )
@@ -809,11 +835,34 @@ def attach_evidence(
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(body)
                 fetched[digest] = relative.as_posix()
-        if fetched[digest] is None:
-            missing.append(entry)
+        if digest in unusable:
+            withheld.append((entry, unusable[digest]))
         else:
             kept.append({**entry, "evidence": {"report": fetched[digest]}})
-    return kept, missing
+    return kept, withheld
+
+
+def _unproven(
+    digest: str, ref: str, reason: str, lines: list[dict], run: str, **of: str | None
+) -> dict:
+    """The line that has `digest` judged again: its report cannot be handed to knock."""
+    last = results.last_verdicts(lines).get(digest) or {}
+    return results.ResultLine(
+        ts=_now(),
+        ref=last.get("ref") or ref,
+        digest=digest,
+        state=outcomes.Outcome.INCONCLUSIVE.value,
+        ruleset=last.get("ruleset") or "none",
+        reason=reason,
+        run=run or None,
+        **of,
+    ).to_dict()
+
+
+def _write_lines(path: str | Path | None, lines: list[dict]) -> None:
+    if path:
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        Path(path).write_text(json.dumps(lines, ensure_ascii=False))
 
 
 def approve_staged(
@@ -821,27 +870,41 @@ def approve_staged(
     results_dir: str | Path,
     staged: str | Path,
     evidence_base: Path | None = None,
+    run: str = "",
+    lines_out: str | Path | None = None,
 ) -> tuple[dict, dict]:
     """The held rebuilds this screening approves, and their count.
 
     With `evidence_base`, the directory the approved file is written to, each entry hands knock
-    the report its held digest was judged on; an entry without one is not promoted.
+    the report its held digest was judged on; an entry without one is not promoted. Two lines
+    then go to `lines_out`: the held digest's, without which the same image, held again, would
+    never be judged again, and its source's, which has the source planned and judged again and
+    tells the operators.
     """
     store = journal.open_store(results_dir)
     lines = store.read(policy.name)
     approved = gate.approve_staged(read_staged(str(staged)), policy, lines)
+    written: dict[tuple[str, str], list[dict]] = {}
     if evidence_base is not None:
-        kept, missing = attach_evidence(
+        kept, withheld = attach_evidence(
             approved["entries"], "stagedDigest", policy, lines, store, evidence_base
         )
         approved = {**approved, "entries": kept}
-        for entry in missing:
+        for entry, reason in withheld:
+            held, source = entry["stagedDigest"], entry["sourceDigest"]
             print(
-                f"warning: {policy.name}: {entry['stagedDigest']}: no judged report to hand "
-                "knock: not promoted",
+                f"warning: {policy.name}: {held}: no judged report to hand knock "
+                f"({reason}): not promoted",
                 file=sys.stderr,
             )
-    return approved, {"approved": len(approved["entries"])}
+            held_ref = f"{entry['staged']}:{entry['tag']}"
+            source_ref = f"{entry['source']}:{entry['sourceTag']}"
+            written[held, source] = [
+                _unproven(held, held_ref, reason, lines, run, source=source),
+                _unproven(source, source_ref, reason, lines, run, rebuilt=held),
+            ]
+    _write_lines(lines_out, [line for pair in written.values() for line in pair])
+    return approved, {"approved": len(approved["entries"]), "withheld": len(written)}
 
 
 # why `gate.approve` withholds an exception: nobody else says it
@@ -866,8 +929,8 @@ def approve_plan(
 
     With `evidence_base`, the directory the approved plan is written to, each operation hands
     knock the report its source digest was judged on (`evidence.report`). An operation without
-    one is withheld, and its source recorded inconclusive (`uske/report-missing`): the next
-    screening judges it again, and writes the report.
+    one is withheld, and its source recorded inconclusive (`uske/report-missing`, or
+    `uske/report-altered`): the next screening judges it again, and writes the report.
     """
     store = journal.open_store(results_dir)
     lines = store.read(policy.name)
@@ -887,30 +950,19 @@ def approve_plan(
                 file=sys.stderr,
             )
     if evidence_base is not None:
-        kept, missing = attach_evidence(
+        kept, withheld = attach_evidence(
             approved["operations"], "sourceDigest", policy, lines, store, evidence_base
         )
         approved = {**approved, "operations": kept}
-        if missing:
-            discarded["report-missing"] = len(missing)
-        last = results.last_verdicts(lines)
         recorded = {line["digest"] for line in written}
-        for op in missing:
+        for op, reason in withheld:
+            cause = reason.removeprefix("uske/")
+            discarded[cause] = discarded.get(cause, 0) + 1
             if op["sourceDigest"] in recorded:
                 continue
             recorded.add(op["sourceDigest"])
-            source = last.get(op["sourceDigest"]) or {}
-            written.append(
-                results.ResultLine(
-                    ts=_now(),
-                    ref=source.get("ref") or f"{op['source']}:{op['sourceTag']}",
-                    digest=op["sourceDigest"],
-                    state=outcomes.Outcome.INCONCLUSIVE.value,
-                    ruleset=source.get("ruleset") or "none",
-                    reason=gate.REPORT_MISSING,
-                    run=run or None,
-                ).to_dict()
-            )
+            ref = f"{op['source']}:{op['sourceTag']}"
+            written.append(_unproven(op["sourceDigest"], ref, reason, lines, run))
     count = {
         "approved": len(approved["operations"]),
         "ordered": gate.ordered(approved),
@@ -918,9 +970,7 @@ def approve_plan(
         "staged": gate.staged(approved),
         "discarded": discarded,
     }
-    if lines_out:
-        Path(lines_out).parent.mkdir(parents=True, exist_ok=True)
-        Path(lines_out).write_text(json.dumps(written, ensure_ascii=False))
+    _write_lines(lines_out, written)
     return approved, count
 
 
@@ -928,7 +978,12 @@ def cmd_approve(args) -> None:
     policy = _policy(args.policy)
     if args.staged:
         approved, count = approve_staged(
-            policy, args.results, args.staged, Path(args.out).parent
+            policy,
+            args.results,
+            args.staged,
+            Path(args.out).parent,
+            args.run_id,
+            args.lines_out,
         )
     else:
         approved, count = approve_plan(
@@ -1599,7 +1654,8 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument(
         "--lines-out",
         default="",
-        help="where to write the journal lines this decision calls for (uske/no-transit)",
+        help="where to write the journal lines this decision calls for "
+        "(uske/no-transit, uske/report-missing, uske/report-altered)",
     )
     s.add_argument(
         "--run", dest="run_id", default="", help="the screening that decides"

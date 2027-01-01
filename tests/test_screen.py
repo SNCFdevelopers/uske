@@ -299,6 +299,7 @@ class Parity(Fakes):
         promoted = step(
             "approve", "--policy", path, "--results", str(results),
             "--staged", str(staged), "--out", str(staged_approved),
+            "--lines-out", str(work / "staged-approve-lines" / name), "--run", run,
         )  # fmt: skip
         if promoted["approved"]:
             tool("knock", "promote", str(directory), "--staged", str(staged_approved))
@@ -503,6 +504,42 @@ class Repair(Fakes):
         self.assertEqual(journal[-1]["placed"], held(D2))
         self.assertEqual(journal[-1]["digest"], D2)
         self.assertEqual((out[0]["ordered"], out[0]["promoted"]), (1, 1))
+
+    def test_a_held_image_whose_report_was_altered_is_not_promoted_and_judged_again(
+        self,
+    ):
+        name = "fixture-standard"
+        self.verdicts(**{D2: "repairable", held(D2): "direct"})
+        forged = f"{self.results}/reports/{name}/{held(D2)}"
+        os.environ["USKE_AFTER_RECORD"] = (
+            f"[ $USKE_STEP != record-held ] || for r in {forged}/*.json; "
+            'do echo "{}" > "$r"; done'
+        )
+        argv = ("--policy", str(STANDARD), "--transit", "transit")
+        code, out, _ = self.screen(*argv)
+        self.assertEqual((code, out[0]["promoted"]), (0, 0))
+        self.assertFalse([c for c in self.calls() if c.startswith("knock promote")])
+        self.assertEqual(
+            [
+                (
+                    x["digest"],
+                    x["state"],
+                    x["reason"],
+                    x.get("source"),
+                    x.get("rebuilt"),
+                )
+                for x in self.journal(name)[-2:]
+            ],
+            [
+                (held(D2), "inconclusive", "uske/report-altered", D2, None),
+                (D2, "inconclusive", "uske/report-altered", None, held(D2)),
+            ],
+        )
+        # the next screening judges it again, and the genuine report takes its place back
+        os.environ["USKE_AFTER_RECORD"] = ""
+        code, out, _ = self.screen(*argv)
+        self.assertEqual((code, out[0]["promoted"]), (0, 1))
+        self.assertEqual(self.journal(name)[-1]["placed"], held(D2))
 
     def test_a_refused_repair_is_never_promoted(self):
         """*A source to repair*: refused, not promoted, and the source closed."""
@@ -1331,6 +1368,41 @@ class Replayed(Placing):
         )
         self.assertNotIn("knock sign-verdicts", self.verbs())
 
+    def alter(self) -> None:
+        for kept in (self.results / "reports").rglob("*.json"):
+            kept.write_text("{}")
+
+    def test_an_altered_report_is_never_replayed(self):
+        self.place()
+        self.alter()
+        self.change("redistribution")
+        code, summary, _ = self.again()
+        self.assertEqual((code, summary["signed"]), (0, 0))
+        last = self.journal(self.name)[-1]
+        self.assertEqual(
+            (last["state"], last["reason"], last["standing"]),
+            ("inconclusive", "uske/report-altered", True),
+        )
+        self.assertNotIn("regis evaluate", self.verbs())
+        self.assertNotIn("knock sign-verdicts", self.verbs())
+
+    def test_a_verdict_due_on_an_altered_report_is_recorded_once_and_not_signed(self):
+        self.place()
+        self.change("redistribution")
+        with mock.patch.dict(os.environ, {"FAKE_FAIL": "sign"}):
+            self.again()  # replayed, its verdict not signed
+        self.alter()
+        code, summary, err = self.again()
+        self.assertEqual((code, summary["signed"]), (0, 0))
+        self.assertIn("uske/report-altered", err)
+        before = self.journal(self.name)
+        self.assertEqual(
+            (before[-1]["reason"], before[-1]["standing"]),
+            ("uske/report-altered", True),
+        )
+        self.again()
+        self.assertEqual(self.journal(self.name), before)
+
     def test_a_failed_replay_writes_nothing_and_is_tried_again(self):
         self.place()
         self.change("redistribution")
@@ -1563,6 +1635,18 @@ class Renewed(Placing):
         shutil.rmtree(self.results / "reports")
         self.change("redistribution")
         self.again()  # uske/report-missing
+        code, [plan, done], _ = self.renew()
+        self.assertEqual((code, plan["due"], done["signed"]), (0, 1, 1))
+
+    def test_what_rests_on_an_altered_report_is_analyzed_at_any_age(self):
+        self.reports_say(datetime.now(UTC).isoformat())
+        self.place()
+        self.change("redistribution")
+        with mock.patch.dict(os.environ, {"FAKE_FAIL": "sign"}):
+            self.again()
+        for kept in (self.results / "reports").rglob("*.json"):
+            kept.write_text("{}")
+        self.again()  # uske/report-altered
         code, [plan, done], _ = self.renew()
         self.assertEqual((code, plan["due"], done["signed"]), (0, 1, 1))
 

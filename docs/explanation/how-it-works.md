@@ -41,6 +41,13 @@ sha256 of that JSON. The report handed over is the one the digest's last judgmen
 earlier one. A source whose report is gone, or whose last line cites none, is withheld and recorded `inconclusive` (`uske/report-missing`): the
 next screening judges it again.
 
+`uske` checks each JSON against its name when it reads it back. One that does not match was altered
+after the judgment: it is never handed over, and the source is withheld and judged again the same
+way, under `uske/report-altered`. The operators are told at once. A held image whose report is
+altered or gone is not promoted, and both it and its source are judged again. This check does not
+stop someone who writes a false report under its own hash and the journal line that cites it: `uske`
+does not check who wrote a line.
+
 A source whose last decision is `placed-by-exception` needs no report: a person decided, not a
 judge. Its operation carries `exception` instead of `evidence`, with the person, the rationale and
 the date from the journal line. `knock` places the image and signs those three, but neither the
@@ -144,7 +151,7 @@ its source, follows its source's judgment; an image held in the transit has its 
 | is accepted | `PASSED`, under the new playbook |
 | fails a critical rule, whatever else is unfinished | `FAILED` |
 | leaves a critical rule unfinished, and fails none | the former one stays; the operators are told |
-| has no report to read (`uske/report-missing`) | the former one stays; the operators are told |
+| has no report to read (`uske/report-missing`), or an altered one (`uske/report-altered`) | the former one stays; the operators are told |
 
 The third case comes from a rule that reads an analyzer the kept report does not have. At
 admission, one unfinished critical rule is enough to wait, since nothing is placed yet. On a placed

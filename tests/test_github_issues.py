@@ -176,6 +176,24 @@ class AdapterTest(unittest.TestCase):
         self.assertIn("### Analyze a placed image again", issue["body"])
         self.assertNotIn("acme/team-a", [r for r, i in self.gh.issues.items() if i])
 
+    def test_an_altered_report_goes_to_the_operators_at_once(self):
+        """The next screening judges the image again: a streak would never form."""
+        altered = {"reason": "uske/report-altered"}
+        self.adapter.apply(
+            [
+                event("sha256:h", "2026-12-19T10:00:00Z", "inconclusive",
+                      source="sha256:a", **altered),
+                event("sha256:a", "2026-12-19T10:00:00Z", "inconclusive",
+                      rebuilt="sha256:h", **altered),
+            ]
+        )  # fmt: skip
+        issue = self.gh.only("acme/policies")
+        self.assertIn("### Find who altered a kept report", issue["body"])
+        self.adapter.apply(
+            [event("sha256:a", "2026-12-20T10:00:00Z", "direct-placement")]
+        )
+        self.assertEqual(issue["state"], "closed")
+
     def test_a_placed_image_gone_from_the_registry_leaves_the_issue(self):
         first = event("sha256:a", "2026-12-19T10:00:00Z", standing=True)
         gone = {"removed": "sha256:p"}
