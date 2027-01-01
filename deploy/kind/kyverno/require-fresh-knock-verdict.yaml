@@ -1,0 +1,113 @@
+# Needs Kyverno 1.20 or later. Of several attestations of one type, it keeps the last one signed,
+# whoever signed it among the attestors a check names. Earlier versions keep one in no useful
+# order: an old PASSED could hide the FAILED of a re-judgment (ADR 0075).
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: require-fresh-knock-verdict
+  annotations:
+    policies.kyverno.io/title: Require an admission and a passed verdict
+    policies.kyverno.io/category: Supply Chain Security
+    policies.kyverno.io/description: >-
+      Admit a Pod only if knock admitted each of its images, if the last verdict signed on
+      them says PASSED, and if the findings that verdict rests on are recent enough. The admission is
+      the image signature, from the admission key only. A verdict is a SLSA Verification Summary
+      Attestation, signed by knock at admission or by the orchestrator that judged the image again.
+      It has no expiry field: the reader decides how old is too old.
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        # `kubectl debug` adds a container through this subresource.
+        resources: ["pods", "pods/ephemeralcontainers"]
+  # An update that changes no image is not judged. Otherwise a running Pod whose verdict has since
+  # failed or aged could not even lose a finalizer: Kubernetes could no longer clean it up.
+  matchConditions:
+    - name: an-image-is-new
+      expression: >-
+        request.operation == 'CREATE'
+        || object.spec.containers.map(c, c.image) != oldObject.spec.containers.map(c, c.image)
+        || object.spec.?initContainers.orValue([]).map(c, c.image)
+        != oldObject.spec.?initContainers.orValue([]).map(c, c.image)
+        || object.spec.?ephemeralContainers.orValue([]).map(c, c.image)
+        != oldObject.spec.?ephemeralContainers.orValue([]).map(c, c.image)
+  # Scope to your front-door registry: images that entered through knock.
+  matchImageReferences:
+    - glob: "registry.example.internal/*"
+  attestors:
+    # The key that signs at admission (KNOCK_ATTEST_KEY_REF of `reconcile` and `promote`).
+    - name: admission
+      cosign:
+        key:
+          data: |
+            -----BEGIN PUBLIC KEY-----
+            REPLACE_WITH_THE_ADMISSION_PUBLIC_KEY
+            -----END PUBLIC KEY-----
+        # Without a log, Kyverno orders the verdicts by the `timestamp` knock signs in each.
+        ctlog:
+          insecureIgnoreTlog: true
+          insecureIgnoreSCT: true
+    # The key that signs re-judgments (KNOCK_ATTEST_KEY_REF of `sign-verdicts`). It never admits.
+    - name: orchestrator
+      cosign:
+        key:
+          data: |
+            -----BEGIN PUBLIC KEY-----
+            REPLACE_WITH_THE_ORCHESTRATOR_PUBLIC_KEY
+            -----END PUBLIC KEY-----
+        ctlog:
+          insecureIgnoreTlog: true
+          insecureIgnoreSCT: true
+  attestations:
+    # The image signature of cosign v3 is an attestation of this type. Ask for the type, and not with
+    # `verifyImageSignatures`: that one also accepts an image that only carries attestations, and
+    # the admission key attests every image knock places, admitted or not (ADR 0076).
+    - name: signature
+      intoto:
+        type: https://sigstore.dev/cosign/sign/v1
+    - name: verdict
+      intoto:
+        type: https://slsa.dev/verification_summary/v1
+  variables:
+    # Every image the Pod runs. Kyverno refuses a covered image that no expression checks, without
+    # saying which proof is missing.
+    - name: all
+      expression: images.containers + images.initContainers + images.ephemeralContainers
+    # The admission key only: whoever judges an image again does not admit it.
+    - name: admitted
+      expression: >-
+        variables.all.map(image, verifyAttestationSignatures(image, attestations.signature,
+        [attestors.admission]))
+    # Name every trusted signer in this one check: a signer left out is a refusal nobody reads.
+    - name: signed
+      expression: >-
+        variables.all.map(image, verifyAttestationSignatures(image, attestations.verdict,
+        [attestors.admission, attestors.orchestrator]))
+    # The last VSA signed on each image.
+    - name: verdicts
+      expression: >-
+        variables.all.map(image, extractPayload(image, attestations.verdict).predicate)
+  validations:
+    - expression: variables.admitted.all(count, count > 0)
+      message: an image carries no signature of the admission key, so knock did not admit it
+    - expression: variables.signed.all(count, count > 0)
+      message: an image carries no verdict signed by a trusted key
+    # A verdict rests on a regis report. `knock attach --fail-on` signs the same predicate type
+    # for a severity threshold, which is not one (ADR 0072). Its name alone is not enough:
+    # `attach` takes it from the SARIF's tool.
+    - expression: >-
+        variables.verdicts.all(v,
+        v.inputAttestations.exists(i, has(i.name) && i.name == 'https://regis.dev/predicate/report/v1')
+        && !(has(v.policy.uri) && v.policy.uri.startsWith('https://knock.dev/policies/fail-on/v1')))
+      message: the last attestation signed on an image is not a verdict
+    - expression: variables.verdicts.all(v, v.verificationResult == 'PASSED')
+      message: the last verdict signed on an image is not PASSED
+    # timeVerified is the time of the analysis, which judging again does not change.
+    - expression: >-
+        variables.verdicts.all(v, time.now() - timestamp(v.timeVerified) < duration('720h'))
+      message: an image was analyzed more than 30 days ago
+    # To require a minimum regis tier, add:
+    #   variables.verdicts.all(v, 'REGIS_TIER_GOLD' in v.verifiedLevels)

@@ -1,0 +1,62 @@
+# Places the images of the cases, as a screening would: regis judges the source, knock admits it
+# in two repositories and places it by exception in a third. A fourth is a bare copy.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: kyverno-place
+spec:
+  restartPolicy: Never
+  initContainers:
+    - name: judge
+      image: REGIS
+      command: [sh, -ec]
+      args:
+        - regis analyze "$REGISTRY/$SOURCE" --playbook /bench/playbook.yaml -D /work -o "report.{format}" >/dev/null
+      env:
+        - {name: REGISTRY, value: "registry.uske.svc.cluster.local:5000"}
+        - {name: SOURCE, value: "mirror/pause@sha256:ee6521f290b2168b6e0935a181d4cff9be1ac3f505666ef0e3c98fae8199917a"}
+        - {name: SSL_CERT_FILE, value: /etc/registry-ca/bundle.pem}
+      volumeMounts:
+        - {name: work, mountPath: /work}
+        - {name: bench, mountPath: /bench, readOnly: true}
+        - {name: registry-ca, mountPath: /etc/registry-ca, readOnly: true}
+  containers:
+    - name: place
+      image: KNOCK
+      command: [sh, -ec]
+      args:
+        - |
+          mkdir /work/policies
+          sed "s/RUN/$RUN/" /bench/mirror-policy.yaml > /work/policies/policy.yaml
+          knock reconcile /work/policies --plan-out /work/plan.json >/dev/null
+          python - <<'PY'
+          import datetime, json
+          plan = json.load(open("/work/plan.json"))
+          for operation in plan["operations"]:
+              if operation["destination"].endswith("/by-exception"):
+                  operation["exception"] = {"by": "the bench", "why": "to see a cluster refuse it",
+                                            "at": datetime.datetime.now(datetime.UTC).isoformat()}
+              else:
+                  operation["evidence"] = {"report": "/work/report.json"}
+          json.dump(plan, open("/work/approved.json", "w"))
+          PY
+          knock reconcile /work/policies --apply-plan /work/approved.json
+          knock verify "$REGISTRY/$RUN/by-exception:3.10" --require exception
+          regctl image copy "$REGISTRY/$SOURCE" "$REGISTRY/$RUN/verdict-only:3.10"
+      env:
+        - {name: RUN, value: "RUN_ID"}
+        - {name: REGISTRY, value: "registry.uske.svc.cluster.local:5000"}
+        - {name: SOURCE, value: "mirror/pause@sha256:ee6521f290b2168b6e0935a181d4cff9be1ac3f505666ef0e3c98fae8199917a"}
+        - {name: HOME, value: /work}
+      envFrom:
+        - secretRef: {name: uske-knock}
+      volumeMounts:
+        - {name: work, mountPath: /work}
+        - {name: bench, mountPath: /bench, readOnly: true}
+        - {name: registry-ca, mountPath: /etc/registry-ca, readOnly: true}
+        - {name: knock-key, mountPath: /keys, readOnly: true}
+  volumes:
+    - {name: work, emptyDir: {}}
+    - {name: bench, hostPath: {path: /repository/deploy/kind/kyverno, type: Directory}}
+    - {name: registry-ca, secret: {secretName: registry-ca}}
+    - {name: knock-key, secret: {secretName: uske-knock-key}}

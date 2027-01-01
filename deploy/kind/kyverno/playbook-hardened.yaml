@@ -1,0 +1,21 @@
+# The same playbook, hardened after the admission: it now also refuses the user pause runs as.
+apiVersion: regis.io/v1alpha1
+kind: Playbook
+metadata:
+  name: kyverno-bench
+  labels: {app.kubernetes.io/version: "2.0.0"}
+spec:
+  tiers:
+    - id: accepted
+      name: Accepted
+      accepts: true
+      condition: 'rules["no-root"].passed'
+    - id: rejected
+      name: Rejected
+      condition: '!rules["no-root"].passed'
+  rules:
+    - provider: oci
+      criterion: user-blacklist
+      slug: no-root
+      level: critical
+      options: {forbidden_user: "65535:65535"}

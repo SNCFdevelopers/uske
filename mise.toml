@@ -105,6 +105,10 @@ run = "deploy/kind/up.sh repair"
 description = "Harbor on the bench, filled from Zot after a screening, for `uske census`"
 run = "deploy/kind/up.sh harbor"
 
+[tasks."bench:kyverno"]
+description = "Kyverno on the bench, with knock's policy: which images start, which are refused"
+run = "deploy/kind/up.sh kyverno"
+
 [tasks."bench:down"]
 description = "Delete the bench cluster"
 run = "deploy/kind/up.sh down"
@@ -118,6 +122,8 @@ regis=https://raw.githubusercontent.com/SNCFdevelopers/regis/main/regis/schemas
 for f in reconcile-plan applied-operations staged-rebuilds signed-verdicts rejudgments coverage-report mirror-policy usage-oracle-answer; do
   curl -fsSL "$knock/$f.schema.json" -o "tests/contracts/knock/$f.schema.json"
 done
+# The Kyverno policy the bench applies (deploy/kind/kyverno/check.sh).
+curl -fsSL "$knock/../../examples/admission/require-fresh-knock-verdict.yaml" -o deploy/kind/kyverno/require-fresh-knock-verdict.yaml
 for f in report/report playbook/result playbook/v1alpha1/playbook; do
   curl -fsSL "$regis/$f.schema.json" -o "tests/contracts/regis/$f.schema.json"
 done

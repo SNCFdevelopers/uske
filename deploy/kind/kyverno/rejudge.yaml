@@ -1,0 +1,61 @@
+# After the admission, with the key of the re-judgments only: regis judges the source again with the
+# hardened playbook, knock signs FAILED on one admitted image, and cosign signs PASSED on an image
+# nobody admitted, which knock refuses to do.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: kyverno-rejudge
+spec:
+  restartPolicy: Never
+  initContainers:
+    - name: judge
+      image: REGIS
+      command: [sh, -ec]
+      args:
+        - regis analyze "$REGISTRY/$SOURCE" --playbook /bench/playbook-hardened.yaml -D /work -o "report.{format}" >/dev/null
+      env:
+        - {name: REGISTRY, value: "registry.uske.svc.cluster.local:5000"}
+        - {name: SOURCE, value: "mirror/pause@sha256:ee6521f290b2168b6e0935a181d4cff9be1ac3f505666ef0e3c98fae8199917a"}
+        - {name: SSL_CERT_FILE, value: /etc/registry-ca/bundle.pem}
+      volumeMounts:
+        - {name: work, mountPath: /work}
+        - {name: bench, mountPath: /bench, readOnly: true}
+        - {name: registry-ca, mountPath: /etc/registry-ca, readOnly: true}
+  containers:
+    - name: sign
+      image: KNOCK
+      command: [sh, -ec]
+      args:
+        - |
+          digest="$(regctl image digest "$REGISTRY/$RUN/refused-later:3.10")"
+          echo "{\"entries\": [{\"destination\": \"$REGISTRY/$RUN/refused-later\", \"digest\": \"$digest\",
+            \"result\": \"FAILED\", \"evidence\": {\"report\": \"/work/report.json\"}}]}" > /work/rejudgments.json
+          knock sign-verdicts --rejudgments /work/rejudgments.json --out /work/signed.json
+          vsa=https://slsa.dev/verification_summary/v1
+          cosign verify-attestation --key /keys/admission/cosign.pub --type "$vsa" --new-bundle-format \
+            --insecure-ignore-tlog "$REGISTRY/$RUN/admitted:3.10" 2>/dev/null > /work/envelope.json
+          python -c 'import base64, json; print(json.dumps(json.loads(base64.b64decode(json.loads(
+            open("/work/envelope.json").readline())["payload"]))["predicate"]))' > /work/passed.json
+          cosign attest --yes --key "$KNOCK_ATTEST_KEY_REF" --type "$vsa" --predicate /work/passed.json \
+            --new-bundle-format --use-signing-config=false --tlog-upload=false \
+            "$REGISTRY/$RUN/verdict-only@$(regctl image digest "$REGISTRY/$RUN/verdict-only:3.10")"
+          # The verdict is there: only the admission is missing.
+          knock verify "$REGISTRY/$RUN/verdict-only:3.10" --require verdict
+      env:
+        - {name: RUN, value: "RUN_ID"}
+        - {name: REGISTRY, value: "registry.uske.svc.cluster.local:5000"}
+        - {name: HOME, value: /work}
+      envFrom:
+        - secretRef: {name: uske-knock}
+        - secretRef: {name: uske-verdict-signer}  # the last one wins: the admission key is not mounted
+      volumeMounts:
+        - {name: work, mountPath: /work}
+        - {name: registry-ca, mountPath: /etc/registry-ca, readOnly: true}
+        - {name: admission-pub, mountPath: /keys/admission, readOnly: true}
+        - {name: verdict-key, mountPath: /keys/verdict, readOnly: true}
+  volumes:
+    - {name: work, emptyDir: {}}
+    - {name: bench, hostPath: {path: /repository/deploy/kind/kyverno, type: Directory}}
+    - {name: registry-ca, secret: {secretName: registry-ca}}
+    - {name: admission-pub, secret: {secretName: uske-knock-key, items: [{key: cosign.pub, path: cosign.pub}]}}
+    - {name: verdict-key, secret: {secretName: uske-verdict-key}}

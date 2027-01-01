@@ -1,0 +1,21 @@
+# What check.sh places, in a project of its own at each run (RUN): one image to admit, one to
+# admit then refuse, one to place by exception. The source is the pause image up.sh mirrors: it
+# starts anywhere, and runs as a non-root user.
+apiVersion: knock.io/v1alpha1
+kind: MirrorPolicy
+metadata:
+  name: kyverno-bench
+spec:
+  artifactType: image
+  admit: true
+  source:
+    registry: registry.uske.svc.cluster.local:5000
+    repository: mirror/pause
+  imports:
+    - name: demo
+      tags:
+        names: ["3.10"]
+      destinations:
+        - {registry: local, project: RUN, repository: admitted}
+        - {registry: local, project: RUN, repository: refused-later}
+        - {registry: local, project: RUN, repository: by-exception}

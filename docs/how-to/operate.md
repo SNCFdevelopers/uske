@@ -27,6 +27,7 @@ mise run bench:up             # kind + Argo Workflows + Zot for Harbor (deploy/k
 mise run bench:screen         # one screening, then watch its Workflows
 mise run bench:repair         # on that cluster: buildkitd and two sources to repair (tens of GB)
 mise run bench:harbor         # after a screening: a Harbor filled from Zot, for `uske census`
+mise run bench:kyverno        # Kyverno, and the images it refuses for want of proof
 mise run bench:down
 ```
 
@@ -309,7 +310,7 @@ nobody places the image by hand. This needs `knock` 0.23.0 or later; an older on
    ```
 
 The image is placed, not admitted. It carries no image signature and no passing verdict, so a cluster
-that requires one still refuses it.
+that requires one [still refuses it](refuse-without-proof.md).
 
 | Case | What happens |
 | --- | --- |
@@ -431,7 +432,8 @@ image ([threat model](https://github.com/SNCFdevelopers/knock/blob/main/docs/exp
    their volumes to `uske-policy` and to `uske-renewal-policy`
    ([the kind overlay](../../deploy/kind/kustomization.yaml) shows both).
 4. Make the readers trust the new key for verdicts only, with `KNOCK_ATTEST_VERDICT_SIGNERS`:
-   knock's guide *Sign the verdict of a re-judgment* says where. An image signature counts only
+   knock's guide *Sign the verdict of a re-judgment* says where, and
+   [this guide](refuse-without-proof.md) does it for a cluster. An image signature counts only
    from the admission's key.
 
 With `uske screen` and `uske renew`, set the same variables in the command of
