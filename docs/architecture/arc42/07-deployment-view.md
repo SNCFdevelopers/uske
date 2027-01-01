@@ -18,6 +18,8 @@ flowchart LR
     c1["CronWorkflow <code>uske</code><br>every 5 min, Forbid"]
     c2["CronWorkflow <code>dt-sync</code><br>every 15 min"]
     c3["CronWorkflow <code>grype-db</code><br>every 6 h, Forbid"]
+    c4["CronWorkflow <code>uske-renewal</code><br>every hour, Forbid"]
+    wr["Renewal Workflows<br><code>uske-renewal</code>, then<br><code>uske-renewal-policy</code>, one per policy"]
     gd["Workflow <code>grype-db</code><br>regis image"]
     wt["Parent Workflow<br><code>uske-screening</code>"]
     wc["Child Workflows<br><code>uske-policy</code>, one per policy"]
@@ -27,6 +29,7 @@ flowchart LR
     sec["Secrets<br><code>uske-repository</code>, <code>uske-harbor</code>,<br><code>uske-knock</code>, <code>uske-dt</code>, <code>uske-journal</code>"]
     c1 --> wt --> pp
     wt -->|"creates, Role <code>uske-children</code>"| wc --> pods
+    c4 --> wr --> pods
     c2 --> pods
     c3 --> gd
     pp --- work
@@ -46,6 +49,7 @@ flowchart LR
 | `CronWorkflow` `uske` | One screening every 5 minutes | `concurrencyPolicy: Forbid`: never two screenings at once |
 | `WorkflowTemplate` `uske-screening` (parent) | The commit, the epoch and the `run` of a screening; the import of the hand-written lines; one child Workflow per policy, created by a `resource` template that owns it; the summary | `parallelism: 1`, the ceiling of policies at a time, which the overlay sets with a kustomize patch; a failed child does not stop the others |
 | `WorkflowTemplate` `uske-policy` (child) | The steps of R-1 to R-4, for one policy, which write its journal directly | `parallelism: 1`, the ceiling of judgements at a time, set the same way; one lock per policy, across all the screenings of the namespace; two retries per container step; deleted a day after it ends (`ttlStrategy`), pods deleted on success (`podGC`) |
+| `WorkflowTemplate`s `uske-renewal`, `uske-renewal-policy`, and `CronWorkflow` `uske-renewal` | The renewal of R-7: one child per policy with an image to analyze again, whose steps are those of `uske-policy`, referenced | Every hour, `concurrencyPolicy: Forbid`; `renew-after` has no default and is set by the overlay; `limit`, 50 analyses a pass for the whole fleet; the policy's lock is held only to write; suspended on the bench |
 | `WorkflowTemplate` and `CronWorkflow` `grype-db` | The `grype` vulnerability database, refreshed in the `regis` image: compare Anchore's latest build with the pointer, and only if newer import it, pack it and upload it | Every 6 hours, `concurrencyPolicy: Forbid`; a run with nothing new ends in about 15 seconds; a failed run uploads nothing; suspended on the bench |
 | `CronWorkflow` for `dt-sync` | The tracker sync (IF-06) | Every 15 minutes |
 | Volume `work`, 1 Gi, `ReadWriteOnce` | The checked-out repository and the list of policies, for the parent only. The PVC `uske-results` is no longer declared in the base; an overlay that may need a rollback declares it itself (see `operate.md`, step 6 of the migration) | Created and destroyed with each screening; no child mounts it |
@@ -55,7 +59,7 @@ flowchart LR
 | Secrets | `uske-repository` (repository token), `uske-harbor` (registry credentials), `uske-knock` (the placer's credentials and signing key), `uske-dt` (Dependency-Track), `uske-journal` (the journal's S3 keys, with the ConfigMap `uske-journal` for its endpoint and region) | Read through the environment of only the containers that need them; none is a workflow parameter |
 
 **Block mapping.** The *Parent Workflow* is `uske-screening` and its two `CronWorkflow`s; the
-*Child Workflow* is `uske-policy`. The *Subcommands*, *Outcomes*, the *Gate*, the *Policies*, the
+*Child Workflow* is `uske-policy`. The renewal's two templates run the same blocks. The *Subcommands*, *Outcomes*, the *Gate*, the *Policies*, the
 *Journal* and the *Tracker sync* run in the `uske` image, one pod per step; the *Journal* writes
 to the S3 prefix from the parent's `import` and each child's `record` steps (`record`, `record-approve`,
 `record-applied`, the second gate's `record`, `record-promoted`); `approve` only reads it. *Screen* runs in no workflow: it is the

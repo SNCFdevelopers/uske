@@ -107,6 +107,78 @@ class Due(unittest.TestCase):
         self.assertEqual(standing.due(lines), [])
 
 
+class ToRenew(unittest.TestCase):
+    before = "2026-12-10T00:00:00Z"
+
+    def owed(self, *lines):
+        return [
+            (r.image.digest, r.attempted_at)
+            for r in standing.to_renew(list(lines), self.before)
+        ]
+
+    def test_the_age_is_the_analysis_s_not_the_line_s(self):
+        old, limit = "2026-12-09T23:59:59Z", self.before
+        self.assertEqual(self.owed(judged(analyzed_at=old), placement()), [(P, old)])
+        self.assertEqual(self.owed(judged(analyzed_at=limit), placement()), [])
+        # a playbook replayed later keeps the date of its findings
+        replayed = judged(report="b", ruleset=NEW, standing=True, analyzed_at=old)
+        self.assertEqual(
+            self.owed(judged(analyzed_at=old), placement(), replayed), [(P, old)]
+        )
+
+    def test_each_placed_digest_is_analyzed_once(self):
+        lines = [judged(), placement(), placement(destination="r.example/two"),
+                 placement(Q, "r.example/two")]  # fmt: skip
+        self.assertEqual(self.owed(*lines), [(P, ""), (Q, "")])
+
+    def test_a_renewed_image_no_longer_follows_its_source(self):
+        own = judged(
+            P, "c", state="rejected", source=S, standing=True,
+            analyzed_at="2026-12-19T10:00:00Z",
+        )  # fmt: skip
+        lines = [judged(analyzed_at="2026-01-01T00:00:00Z"), placement(), own]
+        self.assertEqual(self.owed(*lines), [])
+        self.assertEqual(results_of(lines), [(APP, P, "FAILED")])
+
+    def test_a_doubt_is_renewed_at_any_age(self):
+        fresh = judged(analyzed_at="2026-12-19T09:00:00Z")
+        doubt = line(state="inconclusive", ruleset=NEW, standing=True)
+        self.assertEqual(
+            self.owed(fresh, placement(), doubt), [(P, "2026-12-19T09:00:00Z")]
+        )
+
+    def test_a_failed_analysis_leaves_the_verdict_in_force_and_waits_its_turn(self):
+        old = judged(analyzed_at="2026-01-01T00:00:00Z")
+        tried = line(P, state="inconclusive", source=S, standing=True, run="1")
+        self.assertEqual(
+            self.owed(old, placement(), tried), [(P, "2026-12-19T10:00:00Z")]
+        )
+        self.assertEqual(standing.due([old, placement(), tried]), [])
+        # a playbook changed since is still replayed on the source's report
+        [image] = standing.to_replay([old, placement(), tried], NEW)
+        self.assertEqual(image.judged, S)
+
+    def test_a_decision_by_hand_or_a_removal_ends_the_renewals(self):
+        for last in (line(state="abandoned", ruleset="none"),
+                     line(removed=P, destination=APP)):  # fmt: skip
+            self.assertEqual(self.owed(judged(), placement(), last), [])
+
+    def test_only_an_attempt_without_a_report_asks_whether_the_image_is_there(self):
+        tried = line(P, state="inconclusive", source=S, standing=True, run="1")
+        lines = [judged(), placement(), tried]
+        [asked] = standing.unanalyzed(lines, "1")
+        self.assertEqual((asked.result, asked.decision["report"]), ("PASSED", "a"))
+        self.assertEqual(standing.unanalyzed(lines, "2"), [])
+        lines[-1] = {**tried, "report": "b"}
+        self.assertEqual(standing.unanalyzed(lines, "1"), [])
+        lines[-1] = tried
+        answer = {"entries": [{"destination": APP, "digest": P, "status": "unchanged"}]}
+        self.assertEqual(standing.from_signed(answer, lines, ts="t", run="1")[0], [])
+        answer["entries"][0]["status"] = "absent"
+        [gone] = standing.from_signed(answer, lines, ts="t", run="1")[0]
+        self.assertEqual((gone["removed"], gone["digest"]), (P, S))
+
+
 class FromSigned(unittest.TestCase):
     lines = (
         judged(),
@@ -145,6 +217,18 @@ class FromSigned(unittest.TestCase):
 
 
 class Journal(unittest.TestCase):
+    def test_every_analysis_of_a_placed_image_is_written_once(self):
+        first = judged(P, "b", source=S, standing=True, run="1")
+        self.assertEqual(results.keep([first], [dict(first)])[0], [])
+        for again in ({"report": "c"}, {"run": "2"}):
+            new = {**first, **again}
+            self.assertEqual(results.keep([first], [new])[0], [new])
+
+    def test_a_failed_renewal_is_not_an_attempt_to_repair_the_source(self):
+        tried = line(P, state="inconclusive", source=S)
+        self.assertEqual(results.attempts([tried], S), 1)
+        self.assertEqual(results.attempts([{**tried, "standing": True}], S), 0)
+
     def test_a_record_is_written_once_and_decides_nothing(self):
         lines = [
             judged(),

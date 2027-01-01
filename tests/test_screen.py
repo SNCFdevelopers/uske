@@ -1235,8 +1235,8 @@ class PlaybookChanged(Changing):
                 self.assertEqual(self.judged(REDISTRIBUTION), [])
 
 
-class Replayed(Changing):
-    """*A playbook change reaches the images already placed*."""
+class Placing(Changing):
+    """One image placed, which knock then plans nothing for."""
 
     name = "fixture-redistribution"
     image = "harbor.example/shared-test/app"
@@ -1256,6 +1256,10 @@ class Replayed(Changing):
 
     def verbs(self) -> list[str]:
         return [" ".join(shlex.split(c)[:2]) for c in self.calls()]
+
+
+class Replayed(Placing):
+    """*A playbook change reaches the images already placed*."""
 
     def test_a_placed_image_gets_a_line_and_a_signed_verdict(self):
         self.place()
@@ -1405,6 +1409,191 @@ class Replayed(Changing):
         self.screen("--policy", str(REDISTRIBUTION), "--playbooks",
                     str(self.playbooks), "--judge-only")  # fmt: skip
         self.assertNotIn("regis evaluate", self.verbs())
+
+
+class Renewed(Placing):
+    """*A verdict is renewed before its readers refuse it*."""
+
+    def renew(self, *argv: str, after: str = "20d") -> tuple[int, list[dict], str]:
+        """One pass: its code, the plan then each policy's summary, and its messages."""
+        self.calls_file.unlink(missing_ok=True)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(
+                ["renew", "--policies", str(FIXTURES), "--results", str(self.results),
+                 "--work", str(self.work), "--playbooks", str(self.playbooks),
+                 "--renew-after", after, *argv]
+            )  # fmt: skip
+        return (
+            code,
+            [json.loads(x) for x in out.getvalue().splitlines()],
+            err.getvalue(),
+        )
+
+    def reports_say(self, date: str) -> None:
+        """regis dates its analyses `date`, whatever the report it writes."""
+        os.environ["FAKE_ANALYZED_AT"] = date
+        self.addCleanup(os.environ.pop, "FAKE_ANALYZED_AT", None)
+
+    def place_long_ago(self) -> None:
+        self.reports_say("2026-01-01T00:00:00+00:00")
+        self.place()
+        self.reports_say(datetime.now(UTC).isoformat())
+
+    def test_an_old_image_is_analyzed_where_it_is_and_signed(self):
+        self.place_long_ago()
+        code, [plan, done], err = self.renew()
+        self.assertEqual(code, 0, err)
+        self.assertEqual(
+            (plan["due"], plan["selected"], plan["oldest"]),
+            (1, 1, "2026-01-01T00:00:00Z"),
+        )
+        self.assertEqual((done["renewed"], done["signed"]), (1, 1))
+        self.assertEqual(
+            shlex.split(self.calls()[0])[:3],
+            ["regis", "analyze", f"{self.image}@{placed(D4)}"],
+        )
+        decided, signed = self.journal(self.name)[-2:]
+        self.assertEqual(
+            (decided["digest"], decided["source"], decided["standing"]),
+            (placed(D4), D4, True),
+        )
+        self.assertGreater(decided["analyzed_at"], "2026-12-31")
+        self.assertEqual(
+            (signed["signed"], signed["report"]), (placed(D4), decided["report"])
+        )
+        # renewed: the next pass has nothing to do
+        code, [plan], _ = self.renew()
+        self.assertEqual((code, plan["due"], self.calls()), (0, 0, []))
+
+    def test_a_recent_image_is_left_alone(self):
+        self.reports_say(datetime.now(UTC).isoformat())
+        self.place()
+        self.assertEqual(self.renew()[1][0]["due"], 0)
+
+    def test_an_image_that_now_fails_is_signed_failed(self):
+        for name in ("rejected", "repairable"):
+            with self.subTest(name):
+                shutil.rmtree(self.results, ignore_errors=True)
+                os.environ.pop("FAKE_PLANS", None)
+                self.verdicts()
+                self.place_long_ago()
+                self.verdicts(**{placed(D4): name})
+                self.assertEqual(self.renew()[0], 0)
+                decided = self.journal(self.name)[-2]
+                self.assertNotEqual(decided["state"], "direct-placement")
+                self.assertNotIn("repairable", decided)
+                [entry] = json.loads(
+                    (self.work / "verdicts" / f"{self.name}.json").read_text()
+                )["entries"]
+                self.assertEqual(
+                    (entry["digest"], entry["result"]), (placed(D4), "FAILED")
+                )
+
+    def test_a_failed_analysis_signs_nothing_and_is_tried_again(self):
+        self.place_long_ago()
+        self.verdicts(**{placed(D4): "fail"})
+        with mock.patch.dict(
+            os.environ, {"FAKE_SIGNED": json.dumps({placed(D4): "unchanged"})}
+        ):
+            for _ in range(2):  # each attempt is recorded
+                before = len(self.journal(self.name))
+                code, [plan, done], err = self.renew()
+                self.assertEqual((code, plan["due"], done["signed"]), (0, 1, 0), err)
+                last = self.journal(self.name)[before:]
+                self.assertEqual(
+                    [(x["state"], x["reason"]) for x in last],
+                    [("inconclusive", "regis/exit-3")],
+                )
+        self.verdicts()
+        self.assertEqual(self.renew()[1][1]["signed"], 1)
+
+    def test_an_image_gone_is_recorded_and_never_analyzed_again(self):
+        self.place_long_ago()
+        self.verdicts(**{placed(D4): "fail"})
+        with mock.patch.dict(
+            os.environ, {"FAKE_SIGNED": json.dumps({placed(D4): "absent"})}
+        ):
+            self.assertEqual(self.renew()[0], 0)
+        self.assertEqual(self.journal(self.name)[-1]["removed"], placed(D4))
+        self.assertEqual(self.renew()[1][0]["due"], 0)
+
+    def test_a_signature_that_failed_is_due_without_another_analysis(self):
+        self.place_long_ago()
+        with mock.patch.dict(os.environ, {"FAKE_FAIL": "sign"}):
+            self.assertEqual(self.renew()[0], 1)
+        code, summary, _ = self.again()  # the next screening signs it
+        self.assertEqual((code, summary["signed"]), (0, 1))
+        self.assertNotIn("regis analyze", self.verbs())
+
+    def test_what_a_replay_could_not_conclude_on_is_analyzed_at_any_age(self):
+        self.reports_say(datetime.now(UTC).isoformat())
+        self.place()
+        shutil.rmtree(self.results / "reports")
+        self.change("redistribution")
+        self.again()  # uske/report-missing
+        code, [plan, done], _ = self.renew()
+        self.assertEqual((code, plan["due"], done["signed"]), (0, 1, 1))
+
+    def test_an_age_or_a_limit_that_means_nothing_is_refused(self):
+        for after in ("20", "0d", "99999999999d", "soon"):
+            self.assertEqual(self.renew(after=after)[0], 1)
+        with self.assertRaises(SystemExit):
+            self.renew("--limit", "0")
+
+    def test_the_steps_write_the_same_lines(self):
+        self.place_long_ago()
+        by_steps = self.tmp / "steps"
+        shutil.copytree(self.results, by_steps)
+        self.renew("--run", "r1")
+        work, since = self.tmp / "work2", datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+        policy = ("--policy", str(REDISTRIBUTION))
+        at = ("--results", str(by_steps))
+        plan = step("renew-plan", "--policies", str(FIXTURES), *at, "--playbooks",
+                    str(self.playbooks), "--renew-after", "20d")  # fmt: skip
+        [chosen] = plan["policies"]
+        [item] = step("renew-pending", *policy, *at, "--digests", chosen["digests"])
+        out = work / "report"
+        tool("regis", "analyze", item["target"], "--playbook", "p", "-D", str(out),
+             "-o", "report.{format}", "--html", "--markdown")  # fmt: skip
+        line = step("classify", "--playbook", str(self.playbooks / "redistribution.yaml"),
+                    "--ref", item["ref"], "--digest", item["digest"], "--report",
+                    str(out / "report.json"), "--keep-reports", str(work / "kept"), *policy,
+                    "--regis-exit", "0", "--standing-source", item["source"],
+                    "--run", "r1")  # fmt: skip
+        (work / "lines").mkdir()
+        (work / "lines" / "a.json").write_text(json.dumps(line))
+        step("record", *policy, *at, "--since", since, "--run", "r1", "--lines",
+             str(work / "lines"), "--reports", str(work / "kept"))  # fmt: skip
+        document = work / "verdicts.json"
+        self.assertEqual(
+            step("verdicts", *policy, *at, "--out", str(document), "--renewed", "r1")["due"], 1
+        )  # fmt: skip
+        signed = work / "signed.json"
+        tool(
+            "knock",
+            "sign-verdicts",
+            "--rejudgments",
+            str(document),
+            "--out",
+            str(signed),
+        )
+        step(
+            "record",
+            *policy,
+            *at,
+            "--since",
+            since,
+            "--run",
+            "r1",
+            "--signed",
+            str(signed),
+        )
+        path = by_steps / f"{self.name}.jsonl"
+        self.assertEqual(
+            without_ts(results.read(path)[-2:]),
+            without_ts(self.journal(self.name)[-2:]),
+        )
 
 
 class Exceptions(Fakes):

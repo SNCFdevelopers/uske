@@ -7,6 +7,7 @@ it after `argo lint`.
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import subprocess
@@ -161,6 +162,56 @@ class Manifests(unittest.TestCase):
                     for word in ("snapshot", "merge", "uske export"):
                         self.assertNotIn(word, text)
 
+    def test_a_renewal_writes_under_the_lock_of_the_policy(self) -> None:
+        """It analyzes without the lock a screening's child holds, and writes with it."""
+        child = {
+            t["name"]: t for t in self.base["uske-renewal-policy"]["spec"]["templates"]
+        }
+        self.assertEqual(
+            child["write"]["synchronization"],
+            self.base["uske-policy"]["spec"]["synchronization"],
+        )
+        self.assertNotIn("synchronization", self.base["uske-renewal-policy"]["spec"])
+        unlocked = {
+            str(param.get("value")).split()[0]
+            for name in ("main", "renew")
+            for group in child[name]["steps"]
+            for step in group
+            for param in step.get("arguments", {}).get("parameters", [])
+            if param["name"] == "args"
+        }
+        self.assertEqual(unlocked, {"renew-pending", "resolve"})
+
+    def test_the_renewal_has_what_the_templates_it_references_read(self) -> None:
+        """A referenced template finds its parameters in the Workflow that runs it."""
+        for caller in ("uske-renewal", "uske-renewal-policy"):
+            spec = self.base[caller]["spec"]
+            known = {p["name"] for p in spec["arguments"]["parameters"]}
+            refs = {
+                (step["templateRef"]["name"], step["templateRef"]["template"])
+                for t in spec["templates"]
+                for group in t.get("steps", [])
+                for step in group
+                if "templateRef" in step
+            }
+            while refs:
+                owner, name = refs.pop()
+                (found,) = [
+                    t
+                    for t in self.base[owner]["spec"]["templates"]
+                    if t["name"] == name
+                ]
+                refs |= {
+                    (owner, step["template"])
+                    for group in found.get("steps", [])
+                    for step in group
+                }
+                read = set(
+                    re.findall(r"workflow\.parameters\.([\w-]+)", json.dumps(found))
+                )
+                with self.subTest(caller=caller, template=name):
+                    self.assertLessEqual(read, known)
+
     def test_every_journal_reader_has_its_credentials(self) -> None:
         """review finding 2: keys from the Secret, the address from the ConfigMap."""
         for wt in self.base.values():
@@ -171,6 +222,7 @@ class Manifests(unittest.TestCase):
                 for t in templates.values()
                 for group in t.get("steps", [])
                 for step in group
+                if "template" in step
                 for param in step.get("arguments", {}).get("parameters", [])
                 if param["name"] == "args" and "--results" in str(param.get("value"))
             }

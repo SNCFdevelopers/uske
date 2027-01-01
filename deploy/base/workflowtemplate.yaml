@@ -567,6 +567,7 @@ spec:
           - {name: lines, value: lines}
           - {name: epoch, value: ""}  # held image: the remediation order it was built under
           - {name: transform-version, value: ""}  # held image: the transform it was built under
+          - {name: standing-source, value: ""}  # placed image analyzed again: what it was built from
         artifacts:
           - name: work
       steps:
@@ -595,6 +596,7 @@ spec:
                     --source-digest "{{inputs.parameters.source-digest}}"
                     --epoch "{{inputs.parameters.epoch}}"
                     --transform-version "{{inputs.parameters.transform-version}}"
+                    --standing-source "{{inputs.parameters.standing-source}}"
                     --run "{{workflow.parameters.run}}"
                 - {name: lines, value: "{{inputs.parameters.lines}}"}
                 - {name: key, value: "{{inputs.parameters.key}}"}

@@ -373,3 +373,39 @@ screening.
 - **WHEN** the next screening runs
 - **THEN** the image is recorded `inconclusive` and no verdict is signed, if no critical rule failed
 - **AND** a `FAILED` verdict is signed if another critical rule failed
+
+### Requirement: A verdict is renewed before its readers refuse it for its age
+
+A renewal SHALL have analyzed again, by its placed digest, every placed image whose last conclusive
+analysis is older than an age the operator sets, or whose last replay was inconclusive, in the order
+of their last attempt and up to a limit per run that the operator sets for all the policies
+together. It SHALL record one decision per analysis, on the placed digest, with the digest of its
+source, and have the placer sign the conclusive ones: `PASSED` for `direct-placement`, `FAILED`
+otherwise. An analysis that does not conclude MUST be recorded, MUST NOT sign a new verdict, and
+SHALL be tried again at a later run. An image a person decided on MUST be left alone.
+
+#### Scenario: A verdict past the age
+
+- **GIVEN** a placed image whose analysis is older than the renewal age, and still passes
+- **WHEN** a renewal runs
+- **THEN** the judge analyzes the placed digest, and a `PASSED` verdict is signed on it, with the
+  date of the new analysis
+
+#### Scenario: A renewed image that now fails
+
+- **GIVEN** a placed image past the renewal age, that the playbook now refuses
+- **WHEN** a renewal runs
+- **THEN** the journal gains its decision, marked `standing`, and a `FAILED` verdict is signed
+
+#### Scenario: The analysis does not complete
+
+- **GIVEN** a placed image past the renewal age, and a judge that fails on it
+- **WHEN** a renewal runs
+- **THEN** the image is recorded `inconclusive`, no new verdict is signed, and the next run has it
+  analyzed again
+
+#### Scenario: More images than the limit
+
+- **GIVEN** three images past the renewal age, in two policies, and a limit of two
+- **WHEN** two renewals run
+- **THEN** the first analyzes two images, and the second the third

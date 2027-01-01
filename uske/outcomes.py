@@ -347,7 +347,7 @@ REASONS = (
         "withdrawn. On an image already placed (`standing`), the playbook changed and there is "
         "no report to replay it on: the verdict in force stays.",
         "For a source, nothing: the next screening judges it again and keeps its report. For an "
-        "image already placed, a new analysis.",
+        "image already placed, nothing either: the next renewal (`uske renew`) analyzes it.",
     ),
     Reason(
         "uske/reopened",
