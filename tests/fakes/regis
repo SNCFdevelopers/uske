@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
-"""A fake `regis analyze`: writes a frozen report from tests/fixtures/fakes/reports.
+"""A fake `regis`: writes a frozen report from tests/fixtures/fakes/reports.
 
     regis analyze <repository@digest> --playbook P -D DIR -o "report.{format}" [--html] [--markdown]
+    regis evaluate <key>/kept.json --playbook P -D DIR -o "report.{format}" [--html]
+
+`evaluate` finds its digest from the directory's name, and writes the playbook's hash in the report,
+as regis writes its `ruleset_hash`: another playbook gives another report.
 
 FAKE_VERDICTS, a JSON object, maps a digest (or "*") to a report name: `direct`, `rejected`,
 `repairable`, or `fail` (no report, exit 3). Default: `direct`. Each call is logged to FAKE_CALLS.
 FAKE_ENV, when set, receives the GRYPE_* variables the call was given, as a JSON object.
 """
 
+import hashlib
 import json
 import os
 import shlex
@@ -25,17 +30,26 @@ def main(argv: list[str]) -> int:
     if os.environ.get("FAKE_ENV"):
         grype = {k: v for k, v in os.environ.items() if k.startswith("GRYPE_")}
         Path(os.environ["FAKE_ENV"]).write_text(json.dumps(grype))
-    if not argv or argv[0] != "analyze":
+    if not argv or argv[0] not in ("analyze", "evaluate"):
         return 2
     target = argv[1]
     out = Path(argv[argv.index("-D") + 1])
     verdicts = json.loads(os.environ.get("FAKE_VERDICTS") or "{}")
     digest = target.rsplit("@", 1)[-1]
+    if argv[0] == "evaluate":
+        json.loads(Path(target).read_text())
+        key = Path(target).parent.name
+        digest = next((d for d in verdicts if d.startswith(f"sha256:{key}")), key)
     name = verdicts.get(digest, verdicts.get("*", "direct"))
     if name == "fail":
         return 3
     out.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(REPORTS / f"{name}.json", out / "report.json")
+    if argv[0] == "evaluate":
+        report = json.loads((out / "report.json").read_text())
+        playbook = Path(argv[argv.index("--playbook") + 1]).read_bytes()
+        report["playbooks"][0]["ruleset_hash"] = hashlib.sha256(playbook).hexdigest()
+        (out / "report.json").write_text(json.dumps(report))
     if "--html" in argv:
         (out / "report.html").write_text(f"<p>{digest}: {name}</p>\n")
     if "--markdown" in argv:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING, Literal
 
@@ -139,6 +140,46 @@ def classify(
             # not finish, and the reader must tell the two apart
             return Outcome.INCONCLUSIVE, BETTER_TIER_MISSED + reason(unfinished)
     return outcome, reason(failed) if failed else None
+
+
+def classify_standing(
+    report: dict | None, playbook: Playbook
+) -> tuple[Outcome, str | None]:
+    """`classify`, for an image already placed, whose kept report the playbook is replayed on.
+
+    A playbook that reads a new analyzer leaves rules unfinished on an older report. Nothing is
+    decided on a doubt: the verdict in force stays. But a critical rule that did fail, on a tier
+    that refuses, refuses the image whatever else is unfinished: otherwise the accepted verdict
+    would stand against a certain failure. At admission `classify` can wait: nothing is placed.
+    A rule in error is a doubt too: it was not computed."""
+    outcome, why = classify(report, playbook)
+    result = _result(report)
+    if isinstance(result, str):
+        return outcome, why
+    critical = [r for r in result.rules if r.critical]
+    unfinished = next(
+        (r for r in critical if r.status in ("incomplete", "error")), None
+    )
+    if unfinished is None:
+        return outcome, why
+    names = criteria(playbook)
+    failed = next((r for r in critical if r.status == "failed"), None)
+    tier = TIERS.get(result.tier_id or "")
+    if failed and tier not in (None, Outcome.DIRECT_PLACEMENT):
+        return tier, names.get(failed.slug, failed.slug)
+    return Outcome.INCONCLUSIVE, names.get(unfinished.slug, unfinished.slug)
+
+
+def analyzed_at(report: dict | None) -> str | None:
+    """When regis analyzed the image, in the journal's format; None when the report does not say."""
+    request = (report or {}).get("request")
+    stamp = request.get("timestamp") if isinstance(request, dict) else None
+    try:
+        found = datetime.fromisoformat(stamp)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    found = found.replace(tzinfo=UTC) if found.tzinfo is None else found.astimezone(UTC)
+    return found.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def repairable(report: dict | None, slugs: frozenset[str]) -> bool:
@@ -303,8 +344,10 @@ REASONS = (
         (Outcome.INCONCLUSIVE,),
         "The source was judged, but the regis report of that judgment is not in the results: "
         "knock admits an image only with the report it was judged on, so the operation was "
-        "withdrawn.",
-        "Nothing to do: the next screening judges the source again and keeps its report.",
+        "withdrawn. On an image already placed (`standing`), the playbook changed and there is "
+        "no report to replay it on: the verdict in force stays.",
+        "For a source, nothing: the next screening judges it again and keeps its report. For an "
+        "image already placed, a new analysis.",
     ),
     Reason(
         "uske/reopened",

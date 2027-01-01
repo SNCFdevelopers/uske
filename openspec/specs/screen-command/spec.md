@@ -15,7 +15,9 @@ exit codes that tell a business outcome from a failure.
 each digest still due judged, record these verdicts, approve the plan minus the refusals, record
 the approval's lines, have the approved plan applied (with the transit when the plan carries
 a remediation order), record the placements, then, if there are held images: have them
-judged, record, approve, have the sound ones promoted and record the promotions. Each step
+judged, record, approve, have the sound ones promoted and record the promotions. Last, whatever the
+plan held, it SHALL replay a changed playbook on the images already placed, record the decisions,
+have the placer sign the verdicts due and record them. Each step
 MUST produce the same journal lines as the step subcommand of the same name, `ts` aside.
 Policies SHALL be handled one after the other, in the order of `uske list`.
 

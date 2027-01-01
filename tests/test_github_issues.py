@@ -143,6 +143,52 @@ class AdapterTest(unittest.TestCase):
         self.assertEqual(issue["state"], "open")
         self.assertEqual(len(self.gh.issues["acme/team-a"]), 1)
 
+    def test_a_placed_image_now_refused_is_to_replace(self):
+        for state in ("rejected", "remediation-required"):
+            with self.subTest(state):
+                self.setUp()
+                self.adapter.apply(
+                    [event("sha256:a", "2026-12-19T10:00:00Z", state, standing=True)]
+                )
+                issue = self.gh.only("acme/team-a")
+                self.assertIn("### Replace an image already placed", issue["body"])
+                # the verdict signed for that decision changes nothing
+                self.adapter.apply(
+                    [
+                        event(
+                            "sha256:a", "2026-12-19T10:00:01Z", state, signed="sha256:p"
+                        )
+                    ]
+                )
+                self.assertEqual(issue["state"], "open")
+
+    def test_a_placed_image_nobody_could_judge_again_goes_to_the_operators(self):
+        """At once: a replay writes the line once, a streak would never form."""
+        self.adapter.apply(
+            [
+                event(
+                    "sha256:a", "2026-12-19T10:00:00Z", "inconclusive",
+                    reason="uske/report-missing", standing=True,
+                )
+            ]
+        )  # fmt: skip
+        issue = self.gh.only("acme/policies")
+        self.assertIn("### Analyze a placed image again", issue["body"])
+        self.assertNotIn("acme/team-a", [r for r, i in self.gh.issues.items() if i])
+
+    def test_a_placed_image_gone_from_the_registry_leaves_the_issue(self):
+        first = event("sha256:a", "2026-12-19T10:00:00Z", standing=True)
+        gone = {"removed": "sha256:p"}
+        self.adapter.apply([first])
+        issue = self.gh.only("acme/team-a")
+        # still placed elsewhere: stays
+        self.adapter.apply(
+            [event("sha256:a", "2026-12-19T10:00:01Z", standing=True, **gone)]
+        )
+        self.assertEqual(issue["state"], "open")
+        self.adapter.apply([event("sha256:a", "2026-12-19T10:00:02Z", **gone)])
+        self.assertEqual(issue["state"], "closed")
+
     def test_a_resent_or_older_event_changes_nothing(self):
         first = event("sha256:a", "2026-12-19T10:00:00Z")
         later = event("sha256:a", "2026-12-19T11:00:00Z", "placed-by-exception")

@@ -92,6 +92,12 @@ patches:
         value:
           - {name: registry-ca, mountPath: /etc/registry-ca, readOnly: true}
           - {name: knock-key, mountPath: /keys, readOnly: true}
+      # knock-sign, the verdicts of a replayed playbook: the same mounts as knock.
+      - op: add
+        path: /spec/templates/18/container/volumeMounts  # knock-sign
+        value:
+          - {name: registry-ca, mountPath: /etc/registry-ca, readOnly: true}
+          - {name: knock-key, mountPath: /keys, readOnly: true}
   # dt-sync (change `dt-sync`): passes started by hand, the same checkout, CA and policies.
   - target: {kind: CronWorkflow, name: dt-sync}
     patch: |-

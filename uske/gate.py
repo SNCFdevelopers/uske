@@ -100,6 +100,7 @@ class StagedEntry(_Knock):
     source: str
     sourceTag: str
     sourceDigest: str
+    destination: str
     staged: str
     stagedDigest: str
     epoch: str | None = None
@@ -353,6 +354,11 @@ def from_applied(
                     **base,
                     state=source.get("state") or Outcome.DIRECT_PLACEMENT.value,
                     placed=op["writtenDigest"],
+                    destination=op["destination"],
+                    # what knock signed on it: no verdict on an exception
+                    report=None
+                    if source.get("state") == EXCEPTION
+                    else source.get("report"),
                 ).to_dict()
             )
     return out
@@ -371,6 +377,7 @@ def from_promoted(
     out: list[dict] = []
     for e in entries(promoted, policy):
         source = last.get(e["sourceDigest"]) or {}
+        held = last.get(e["stagedDigest"]) or {}
         out.append(
             ResultLine(
                 ts=ts,
@@ -380,6 +387,8 @@ def from_promoted(
                 ruleset=source.get("ruleset") or "none",
                 run=run,
                 placed=e["stagedDigest"],
+                destination=e["destination"],
+                report=held.get("report"),  # what knock signed on it
             ).to_dict()
         )
     return out

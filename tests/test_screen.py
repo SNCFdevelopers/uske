@@ -17,6 +17,7 @@ import stat
 import subprocess
 import tempfile
 import unittest
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest import mock
 
@@ -110,10 +111,10 @@ class Fakes(unittest.TestCase):
 
 def step(*argv: str) -> object:
     """One workflow step, as the `uske` template runs it."""
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         code = cli.main(list(argv))
-    assert code == 0, argv
+    assert code == 0, (argv, err.getvalue())
     text = out.getvalue().strip()
     return json.loads(text) if text else None
 
@@ -126,8 +127,49 @@ def tool(*argv: str) -> int:
 class Parity(Fakes):
     """*The same lines as the steps*."""
 
+    playbooks = PLAYBOOKS
+
     def steps(self, policy_file: Path, results: Path, work: Path, run: str) -> None:
         """The `policy` template of deploy/base/workflowtemplate.yaml, step by step."""
+        self.gates(policy_file, results, work, run)
+        self.replay(policy_file, results, work, run)
+
+    def replay(self, policy_file: Path, results: Path, work: Path, run: str) -> None:
+        """From `replay-plan` on."""
+        name = policies.load(policy_file).name
+        policy = ("--policy", str(policy_file))
+        kept = ("--results", str(results))
+        rules = ("--playbooks", str(self.playbooks))
+        # the run's start: an earlier run's lines are not late ones
+        since = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+        written = ("--run", run, "--since", since)
+        directory, verdicts = work / "replay" / name, work / "verdicts" / f"{name}.json"
+        signed = verdicts.with_suffix(".signed.json")
+        # replay-plan
+        owed = step("replay-plan", *policy, *rules, *kept, "--out", str(directory))
+        if owed["replay"] + owed["missing"]:
+            # replay, replay-record
+            playbook = step("resolve", *policy, *rules)["playbook"]
+            for report in directory.glob("*/kept.json"):
+                tool(
+                    "regis", "evaluate", str(report), "--playbook", playbook,
+                    "-D", str(report.parent), "-o", "report.{format}", "--html",
+                )  # fmt: skip
+            step(
+                "replay-record", *policy, *rules, *kept, "--replay", str(directory),
+                *written,
+            )  # fmt: skip
+        elif not owed["due"]:
+            return
+        # verdicts, sign, record
+        if step("verdicts", *policy, *kept, "--out", str(verdicts))["due"]:
+            tool(
+                "knock", "sign-verdicts",
+                "--rejudgments", str(verdicts), "--out", str(signed),
+            )  # fmt: skip
+            step("record", *policy, *kept, *written, "--signed", str(signed))
+
+    def gates(self, policy_file: Path, results: Path, work: Path, run: str) -> None:
         path = str(policy_file)
         name = policies.load(policy_file).name
         directory = work / "policies" / name
@@ -150,7 +192,7 @@ class Parity(Fakes):
         todo = step(
             "pending",
             "--playbooks",
-            str(PLAYBOOKS),
+            str(self.playbooks),
             "--policy",
             path,
             "--plan",
@@ -158,7 +200,7 @@ class Parity(Fakes):
             "--results",
             str(results),
         )
-        resolved = step("resolve", "--policy", path, "--playbooks", str(PLAYBOOKS))
+        resolved = step("resolve", "--policy", path, "--playbooks", str(self.playbooks))
 
         def evaluate(item: dict, lines: str) -> None:
             out = work / lines / name / f"{item['key']}.json"
@@ -232,7 +274,7 @@ class Parity(Fakes):
         held_items = step(
             "pending",
             "--playbooks",
-            str(PLAYBOOKS),
+            str(self.playbooks),
             "--policy",
             path,
             "--staged",
@@ -286,6 +328,30 @@ class Parity(Fakes):
                 )
         self.assertEqual(len(self.journal("fixture-standard")), 6)
 
+    def test_parity_holds_for_a_replayed_playbook(self):
+        self.verdicts(**{D1: "direct", D2: "repairable", D3: "rejected", "*": "direct"})
+        name = "fixture-standard"
+        self.playbooks = self.tmp / "playbooks"
+        shutil.copytree(PLAYBOOKS, self.playbooks)
+        by_steps, work = self.tmp / "steps", self.tmp / "steps-work"
+        screen = (
+            "--policy", str(STANDARD), "--transit", "transit",
+            "--playbooks", str(self.playbooks),
+        )  # fmt: skip
+        self.steps(STANDARD, by_steps, work, "41")
+        self.assertEqual(self.screen(*screen, "--run", "41")[0], 0)
+        os.environ["FAKE_PLANS"] = str(self.tmp / "none")  # all placed
+        with (self.playbooks / "standard.yaml").open("a") as out:
+            out.write("# changed\n")
+        self.verdicts(**{D1: "rejected", "*": "direct"})
+        self.steps(STANDARD, by_steps, work, "42")
+        self.assertEqual(self.screen(*screen, "--run", "42")[0], 0)
+        lines = self.journal(name)
+        self.assertEqual(
+            without_ts(lines), without_ts(results.read(by_steps / f"{name}.jsonl"))
+        )
+        self.assertEqual(len([x for x in lines if x.get("signed")]), 2)
+
 
 class Copy(Fakes):
     def test_a_sound_copy_is_recorded_then_placed(self):
@@ -312,6 +378,8 @@ class Copy(Fakes):
                     "approved": 1,
                     "ordered": 0,
                     "promoted": 0,
+                    "replayed": 0,
+                    "signed": 0,
                     "outcome": "ok",
                 }
             ],
@@ -1037,8 +1105,8 @@ class Transformation(Fakes):
         self.assertEqual(self.apply_calls(), [])
 
 
-class PlaybookChanged(Fakes):
-    """*A decision taken under another playbook is taken again*."""
+class Changing(Fakes):
+    """Playbooks the test may change."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -1064,6 +1132,10 @@ class PlaybookChanged(Fakes):
             for c in self.calls()
             if c.startswith("regis")
         ]
+
+
+class PlaybookChanged(Changing):
+    """*A decision taken under another playbook is taken again*."""
 
     def test_a_refused_source_is_judged_again_and_placed(self):
         self.verdicts(**{D4: "rejected"})
@@ -1161,6 +1233,178 @@ class PlaybookChanged(Fakes):
                     )
                 self.change("redistribution")
                 self.assertEqual(self.judged(REDISTRIBUTION), [])
+
+
+class Replayed(Changing):
+    """*A playbook change reaches the images already placed*."""
+
+    name = "fixture-redistribution"
+    image = "harbor.example/shared-test/app"
+
+    def place(self) -> None:
+        """D4 judged sound and placed; knock then plans nothing for it."""
+        self.judged(REDISTRIBUTION)
+        os.environ["FAKE_PLANS"] = str(self.tmp / "none")
+
+    def again(self, *argv: str) -> tuple[int, dict, str]:
+        """One more screening: its code, its summary and its messages."""
+        self.calls_file.unlink(missing_ok=True)
+        code, [summary], err = self.screen(
+            "--policy", str(REDISTRIBUTION), "--playbooks", str(self.playbooks), *argv
+        )
+        return code, summary, err
+
+    def verbs(self) -> list[str]:
+        return [" ".join(shlex.split(c)[:2]) for c in self.calls()]
+
+    def test_a_placed_image_gets_a_line_and_a_signed_verdict(self):
+        self.place()
+        new = self.change("redistribution")
+        code, summary, _ = self.again()
+        self.assertEqual(
+            (code, summary["replayed"], summary["signed"], summary["judged"]),
+            (0, 1, 1, 0),
+        )
+        self.assertNotIn("regis analyze", self.verbs())  # no image is scanned again
+        decided, signed = self.journal(self.name)[-2:]
+        self.assertEqual(
+            (decided["digest"], decided["state"], decided["ruleset"]),
+            (D4, "direct-placement", new),
+        )
+        self.assertTrue(decided["standing"])
+        self.assertEqual(
+            (signed["signed"], signed["destination"], signed["report"]),
+            (placed(D4), self.image, decided["report"]),
+        )
+
+    def test_an_image_that_no_longer_passes_is_signed_failed(self):
+        for name in ("rejected", "repairable"):
+            with self.subTest(name):
+                shutil.rmtree(self.results, ignore_errors=True)
+                os.environ.pop("FAKE_PLANS", None)
+                self.verdicts()
+                self.place()
+                self.change("redistribution")
+                self.verdicts(**{D4: name})
+                code, _, _ = self.again()
+                self.assertEqual(code, 0)
+                [entry] = json.loads(
+                    (self.work / "verdicts" / f"{self.name}.json").read_text()
+                )["entries"]
+                self.assertEqual(
+                    (entry["destination"], entry["digest"], entry["result"]),
+                    (self.image, placed(D4), "FAILED"),
+                )
+
+    def test_a_second_run_judges_and_signs_nothing(self):
+        self.place()
+        self.change("redistribution")
+        self.again()
+        before = self.journal(self.name)
+        code, summary, _ = self.again()
+        self.assertEqual(
+            (code, summary["replayed"], summary["signed"]),
+            (0, 0, 0),
+        )
+        self.assertEqual(self.verbs(), ["knock reconcile"])
+        self.assertEqual(self.journal(self.name), before)
+
+    def test_a_missing_report_is_reported_never_passing(self):
+        self.place()
+        shutil.rmtree(self.results / "reports")
+        self.change("redistribution")
+        code, summary, _ = self.again()
+        self.assertEqual((code, summary["signed"]), (0, 0))
+        last = self.journal(self.name)[-1]
+        self.assertEqual(
+            (last["state"], last["reason"], last["standing"]),
+            ("inconclusive", "uske/report-missing", True),
+        )
+        self.assertNotIn("knock sign-verdicts", self.verbs())
+
+    def test_a_failed_replay_writes_nothing_and_is_tried_again(self):
+        self.place()
+        self.change("redistribution")
+        before = self.journal(self.name)
+        self.verdicts(**{D4: "fail"})
+        code, summary, _ = self.again()
+        self.assertEqual((code, summary["outcome"]), (1, "failed"))
+        self.assertEqual(self.journal(self.name), before)
+        self.verdicts()
+        code, summary, _ = self.again()
+        self.assertEqual((code, summary["signed"]), (0, 1))
+
+    def test_a_signature_that_failed_is_due_without_another_replay(self):
+        self.place()
+        self.change("redistribution")
+        for failure in ({"FAKE_FAIL": "sign"},
+                        {"FAKE_SIGNED": json.dumps({placed(D4): "failed"})},
+                        {"FAKE_SIGNED": json.dumps({placed(D4): "refused"})}):  # fmt: skip
+            with self.subTest(failure), mock.patch.dict(os.environ, failure):
+                code, summary, _ = self.again()
+                self.assertEqual((code, summary["signed"]), (1, 0))
+        code, summary, _ = self.again()
+        self.assertEqual(
+            (code, summary["replayed"], summary["signed"]),
+            (0, 0, 1),
+        )
+        self.assertNotIn("regis evaluate", self.verbs())
+
+    def test_an_image_gone_from_the_registry_is_asked_for_once(self):
+        self.place()
+        self.change("redistribution")
+        with mock.patch.dict(
+            os.environ, {"FAKE_SIGNED": json.dumps({placed(D4): "absent"})}
+        ):
+            self.assertEqual(self.again()[0], 0)
+        self.assertEqual(self.journal(self.name)[-1]["removed"], placed(D4))
+        self.change("redistribution")
+        self.again()
+        self.assertEqual(self.verbs(), ["knock reconcile"])
+
+    def test_a_placed_image_someone_decided_on_is_left_alone(self):
+        self.place()
+        decided = {
+            k: v for k, v in self.journal(self.name)[-1].items()
+            if k not in ("placed", "destination", "report")
+        }  # fmt: skip
+        with (self.results / f"{self.name}.jsonl").open("a") as out:
+            out.write(
+                dumps(
+                    {
+                        **decided,
+                        "state": "placed-by-exception",
+                        "arbitration": {"by": "jdoe", "why": "needed"},
+                    }
+                )
+                + "\n"
+            )
+        self.change("redistribution")
+        self.again()
+        self.assertEqual(self.verbs(), ["knock reconcile"])
+
+    def test_a_repaired_image_is_replayed_on_its_own_report(self):
+        only_a_source_to_repair(self.tmp)
+        self.verdicts(**{D2: "repairable", held(D2): "direct"})
+        self.judged(STANDARD)
+        os.environ["FAKE_PLANS"] = str(self.tmp / "none")
+        self.change("standard")
+        self.verdicts(**{D2: "repairable", held(D2): "repairable"})
+        self.judged(STANDARD)
+        decided, signed = self.journal("fixture-standard")[-2:]
+        self.assertEqual(
+            (decided["digest"], decided["state"], signed["signed"]),
+            (held(D2), "remediation-required", held(D2)),
+        )
+        self.assertNotIn("repairable", decided)
+
+    def test_judge_only_replays_nothing(self):
+        self.place()
+        self.change("redistribution")
+        self.calls_file.unlink()
+        self.screen("--policy", str(REDISTRIBUTION), "--playbooks",
+                    str(self.playbooks), "--judge-only")  # fmt: skip
+        self.assertNotIn("regis evaluate", self.verbs())
 
 
 class Exceptions(Fakes):

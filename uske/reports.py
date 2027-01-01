@@ -5,20 +5,20 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path, PurePosixPath
 
-from uske import journal
+from uske import journal, results
 
 # What a line cites, in order: what a person opens first, else the JSON itself.
 _CITED = ("md", "html", "json")
 
 
 def _last_judgment(lines: list[dict], digest: str) -> dict:
-    """The last line that decides `digest` itself: neither a placement line (`placed`), which
+    """The last line that decides `digest` itself: neither a record (`placed`, `signed`), which
     judges nothing, nor a closing line (`rebuilt`), which cites the held image's report."""
     found: dict = {}
     for line in lines:
         if (
             line.get("digest") == digest
-            and not line.get("placed")
+            and not results.is_record(line)
             and not line.get("rebuilt")
         ):
             found = line
@@ -70,7 +70,9 @@ class JudgedReports:
         """The JSON the last judgment of `digest` rests on, or None when it cites none or it is
         gone: never the report of an earlier judgment."""
         cited = _last_judgment(lines, digest).get("report")
-        if not cited:
-            return None
+        return self.read(cited) if cited else None
+
+    def read(self, cited: str) -> bytes | None:
+        """The JSON of the report a line cites, or None when it is gone."""
         key = str(PurePosixPath(cited).with_suffix(".json"))
         return self.store.get_report(key) if self.store.report_exists(key) else None

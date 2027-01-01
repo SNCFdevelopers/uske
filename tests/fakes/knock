@@ -5,6 +5,10 @@
     knock reconcile <work>/policies/<name> --apply-plan FILE [--stage-to T --staged-out FILE]
                                            --applied-out FILE
     knock promote <work>/policies/<name> --staged FILE
+    knock sign-verdicts --rejudgments FILE --out FILE
+
+`sign-verdicts` answers `signed` for each entry, or what FAKE_SIGNED, a JSON object, maps its digest
+to; it exits 1 on a `refused`, 2 on a `failed`, and writes nothing when FAKE_FAIL names `sign`.
 
 The policy is the directory's name; its plan is FAKE_PLANS/<name>.json (default: the fixtures),
 an empty plan if there is none. An approved operation is imported, unless it carries a remediation
@@ -119,10 +123,26 @@ def apply(argv: list[str], policy: str) -> None:
     write(option(argv, "--applied-out"), {"kind": "AppliedOperations", "operations": applied})
 
 
+def sign(argv: list[str]) -> int:
+    source = Path(option(argv, "--rejudgments"))
+    answers = json.loads(os.environ.get("FAKE_SIGNED") or "{}")
+    out = []
+    for entry in json.loads(source.read_text())["entries"]:
+        json.loads((source.parent / entry["evidence"]["report"]).read_text())
+        status = answers.get(entry["digest"], "signed")
+        kept = {k: entry[k] for k in ("destination", "digest", "result")}
+        out.append({**kept, "status": status})
+    write(option(argv, "--out"), {"kind": "SignedVerdicts", "entries": out})
+    found = {e["status"] for e in out}
+    return 2 if "failed" in found else 1 if "refused" in found else 0
+
+
 def main(argv: list[str]) -> int:
     if os.environ.get("FAKE_CALLS"):
         with open(os.environ["FAKE_CALLS"], "a") as log:
             log.write(shlex.join(["knock", *argv]) + "\n")
+    if argv[0] == "sign-verdicts":
+        return 2 if fails("sign", "") else sign(argv)
     verb, policy = argv[0], Path(argv[1]).name
     if verb == "promote":
         staged = Path(option(argv, "--staged"))

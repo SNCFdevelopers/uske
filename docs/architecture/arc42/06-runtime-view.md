@@ -1,6 +1,6 @@
 # Runtime View
 
-> LEAN level: five scenarios in numbered prose; the two gates, R-1 and R-2, also have their
+> LEAN level: six scenarios in numbered prose; the two gates, R-1 and R-2, also have their
 > sequence diagram. Names in italics are the blocks of *Building Block View*; the `IF-nn` are the
 > interfaces of *Context and Scope*. Each step named in `code` is a step of
 > [`deploy/base/workflowtemplate.yaml`](../../../deploy/base/workflowtemplate.yaml).
@@ -143,3 +143,18 @@ The scenario that demonstrates the **Contestability** goal.
    a table: date, state, playbook, reason, screening, report.
 4. A short reference gets the full references as suggestions. A decision is there as soon as its
    `record` step has ended, before the placement it allows.
+
+## R-6 — A playbook changes, and images are already placed
+
+The scenario that keeps a decision true after admission.
+
+1. At the end of each policy, `replay-plan` asks the *Journal* for the placed images last decided
+   under another playbook. With none, and no verdict due, the scenario stops there: one pod.
+2. `replay` runs the judge's `evaluate` on each report kept: no registry, no new analysis.
+3. `replay-record` writes one decision per image, marked `standing`. A missing report gives
+   `inconclusive` (`uske/report-missing`). A replay that failed gives no line, and is tried again.
+4. `verdicts` lists the signatures due: the last conclusive judgment rests on another report than
+   the last verdict signed. The placer signs them (`knock sign-verdicts`, IF-03) `PASSED` or
+   `FAILED`, on the placed digest.
+5. `record --signed` writes each signed verdict. What the placer could not sign stays due, and the
+   policy fails once the others are recorded.

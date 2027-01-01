@@ -28,11 +28,20 @@ UNOWNED = "(unowned)"
 OPERATORS = "(operators)"  # the owner key of the operators' issue
 
 # What a reader must do, by who reads it. The keys are the issue's sections, in this order.
-FIX_POLICY, UPSTREAM, FIX_SCREENING = "fix-policy", "upstream", "fix-screening"
+FIX_POLICY, REPLACE, UPSTREAM = "fix-policy", "replace", "upstream"
+FIX_SCREENING, ANALYZE = "fix-screening", "analyze"
 SECTIONS = {
     FIX_POLICY: (
         "Fix the policy",
         "The policy keeps these images out: fix what the reason names, then reopen the image.",
+    ),
+    REPLACE: (
+        "Replace an image already placed",
+        (
+            "These images are in the registry, and the current playbook refuses them: their "
+            "verdict is now `FAILED`. Move to a version that passes. An exception takes the "
+            "image off this list, and leaves its verdict as it is."
+        ),
     ),
     UPSTREAM: (
         "Wait for a fixed image, or record an exception",
@@ -45,7 +54,16 @@ SECTIONS = {
             "something. The next screening judges them again once it is fixed."
         ),
     ),
+    ANALYZE: (
+        "Analyze a placed image again",
+        (
+            "These images are in the registry. The current playbook could not conclude on the "
+            "report uske kept, or that report is gone: their former verdict stays in force "
+            "until a new analysis."
+        ),
+    ),
 }
+OPERATORS_SECTIONS = (FIX_SCREENING, ANALYZE)
 # Reasons whose fix is in the policy file, which its owners write.
 POLICY_REASONS = (
     "uske/transformation-refused",
@@ -114,8 +132,13 @@ def action(data: dict) -> str | None:
     """Which section an event's image belongs in, or None: nobody has anything to do.
 
     `direct-placement`, `remediation-required` (uske repairs), a reopening (judged again next
-    time) and the closures written by hand take an image off every issue."""
+    time) and the closures written by hand take an image off every issue. Nobody repairs an
+    image already placed (`standing`): refused or to repair, its owners replace it."""
     state, reason = data.get("state"), data.get("reason") or ""
+    if data.get("standing"):
+        if state in ("rejected", "remediation-required"):
+            return REPLACE
+        return ANALYZE if state == "inconclusive" else None
     if reason in POLICY_REASONS:
         return FIX_POLICY
     if state == "rejected":
@@ -182,6 +205,15 @@ class Tracked:
         if self.seen.get(digest, "") >= time:
             return False  # seen already, or older: the image already moved on
         data = event["data"]
+        if data.get("signed"):
+            return False  # the decision it rests on was an event of its own
+        if data.get("removed"):  # purged everywhere: nothing left to replace
+            listed = self.images.get(digest, {}).get("action") in (REPLACE, ANALYZE)
+            if data.get("standing") or not listed:
+                return False
+            self.seen[digest] = time
+            del self.images[digest]
+            return True
         before = (self.images.get(digest), self.streak.get(digest))
         self.seen[digest] = time
         section = action(data)
@@ -189,7 +221,9 @@ class Tracked:
             self.streak[digest] = self.streak.get(digest, 0) + 1
         else:
             self.streak.pop(digest, None)
-        mine = (section == FIX_SCREENING) == self.operators and section is not None
+        mine = section is not None and (
+            (section in OPERATORS_SECTIONS) == self.operators
+        )
         if (
             mine
             and self.streak.get(digest, config.inconclusive_after)
@@ -277,7 +311,7 @@ def body(t: Tracked, config: Config) -> str:
         if hidden > 0:
             out.append(f"\nAnd {hidden} more: `uske decisions --policy-name {policy}`.")
         shown += len(mine)
-        if key != FIX_SCREENING:
+        if key not in OPERATORS_SECTIONS:
             out += _lines(*mine[0])
     if not rows:
         out += ["", "No image is left."]

@@ -26,11 +26,13 @@ SPECVERSION = "1.0"
 PREFIX = "io.github.sncfdevelopers.uske"
 DECISION = f"{PREFIX}.decision.recorded"
 PLACEMENT = f"{PREFIX}.placement.recorded"
-TYPES = (DECISION, PLACEMENT)
+VERDICT = f"{PREFIX}.verdict.signed"
+REMOVAL = f"{PREFIX}.placement.removed"
+TYPES = (DECISION, PLACEMENT, VERDICT, REMOVAL)
 # versioned by its file name: a breaking change to `data` gets a new file, never an edit
 DATASCHEMA = (
     "https://raw.githubusercontent.com/SNCFdevelopers/uske/main/"
-    "docs/reference/schemas/journal-data-v2.schema.json"
+    "docs/reference/schemas/journal-data-v3.schema.json"
 )
 CONTENT_TYPE = "application/json"
 # the attributes uske writes, in this order; `id` is the hash of all the others
@@ -74,13 +76,13 @@ class JournalData(BaseModel):
     model_config = ConfigDict(
         strict=True,
         extra="allow",  # a line written by hand may carry keys of its own
-        title="uske journal line data, version 2",
+        title="uske journal line data, version 3",
         json_schema_extra={
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "$id": DATASCHEMA,
             "description": (
                 "The `data` of a uske journal line, a CloudEvent of type "
-                f"{DECISION} or {PLACEMENT}. The digest is the event's `subject`, the "
+                f"{', '.join(TYPES)}. The digest is the event's `subject`, the "
                 "time of the write its `time`. A line written by hand may carry keys "
                 "of its own."
             ),
@@ -118,6 +120,23 @@ class JournalData(BaseModel):
     transform_version: str = _optional(
         "On a uske/transformation-refused closing line: the transform version refused.",
     )
+    analyzed_at: str = _optional(
+        "When the judge analyzed the image. A replayed playbook keeps the date of the "
+        "analysis, older than the event's `time`."
+    )
+    standing: bool = _optional(
+        "On a decision: the image was already placed when it was judged. On a removal: the "
+        "image is still placed elsewhere."
+    )
+    destination: str = _optional(
+        "On a placement, a signed verdict or a removal: the repository of the placed image."
+    )
+    signed: str = _optional(
+        "On a signed verdict: the placed digest. `report` is what the verdict rests on."
+    )
+    removed: str = _optional(
+        "On a removal: the placed digest the registry no longer holds."
+    )
     ts_origin: str = _optional("On a line written by hand: the date its author wrote.")
     arbitration: dict = _optional("On a line written by hand: who decided, and why.")
 
@@ -132,7 +151,7 @@ class JournalData(BaseModel):
 
 
 class Event(BaseModel):
-    """A journal line: a CloudEvent 1.0 of one of uske's two types."""
+    """A journal line: a CloudEvent 1.0 of one of uske's types."""
 
     model_config = ConfigDict(
         strict=True, extra="allow"
@@ -141,7 +160,7 @@ class Event(BaseModel):
     specversion: Literal["1.0"]
     id: NonEmpty
     source: NonEmpty
-    type: Literal[DECISION, PLACEMENT]  # type: ignore[valid-type]
+    type: Literal[DECISION, PLACEMENT, VERDICT, REMOVAL]  # type: ignore[valid-type]
     subject: NonEmpty
     time: Annotated[str, StringConstraints(pattern=TIME)]
     datacontenttype: Literal["application/json"] = CONTENT_TYPE
@@ -200,6 +219,14 @@ def event_id(event: dict) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def _type(line: dict) -> str:
+    """A record states a fact the placer made or met; every other line is a decision."""
+    for key, kind in (("placed", PLACEMENT), ("signed", VERDICT), ("removed", REMOVAL)):
+        if line.get(key):
+            return kind
+    return DECISION
+
+
 @dataclass(frozen=True)
 class Envelope:
     """What wraps one policy's lines: the instance, the policy and the policy's owners."""
@@ -218,8 +245,7 @@ class Envelope:
         event = {
             "specversion": SPECVERSION,
             "source": self.source,
-            # a placement line records a fact the placer made, not a verdict
-            "type": PLACEMENT if line.get("placed") else DECISION,
+            "type": _type(line),
             "subject": line["digest"],
             "time": line["ts"],
             "datacontenttype": CONTENT_TYPE,

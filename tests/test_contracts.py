@@ -13,7 +13,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from uske import census, dtsync, gate, outcomes, playbooks, policies
+from uske import census, dtsync, gate, outcomes, playbooks, policies, standing
 
 CONTRACTS = Path(__file__).parent / "contracts"
 JSON_TYPES = {"string", "boolean", "array", "object", "integer", "number", "null"}
@@ -114,6 +114,37 @@ class Knock(Contract):
         self.assertReads(
             gate.StagedRebuilds, CONTRACTS / "knock/staged-rebuilds.schema.json"
         )
+
+    def test_signed_verdicts(self):
+        self.assertReads(
+            standing.SignedVerdicts, CONTRACTS / "knock/signed-verdicts.schema.json"
+        )
+
+    def test_the_rejudgments_uske_writes(self):
+        """knock refuses a field it does not know: every one written is published."""
+        schema = CONTRACTS / "knock/rejudgments.schema.json"
+        image = standing.Placed(
+            "sha256:p", "r.example/app", "sha256:s", "sha256:s", None
+        )
+        decision = {"state": "rejected"}
+        written = standing.rejudgments([(standing.Verdict(image, decision), "e.json")])
+
+        def check(value: dict, node: dict, path: Path) -> None:
+            node, path = resolve(node, path)
+            self.assertLessEqual(set(value), set(node["properties"]))
+            self.assertLessEqual(set(node.get("required", [])), set(value))
+            for name, inner in value.items():
+                theirs, where = resolve(node["properties"][name], path)
+                if "const" in theirs:
+                    self.assertEqual(inner, theirs["const"])
+                if "enum" in theirs:
+                    self.assertIn(inner, theirs["enum"])
+                if isinstance(inner, dict):
+                    check(inner, theirs, where)
+                for item in inner if isinstance(inner, list) else []:
+                    check(item, theirs["items"], where)
+
+        check(written, load(schema), schema)
 
     def test_coverage_report(self):
         # each branch of uske's union is checked against knock's one CoverageOutcome

@@ -11,7 +11,7 @@ uv run uske --help
 
 One subcommand per workflow step, JSON on stdout: `import` (the hand-written lines; see
 [The workflow](#the-workflow)), `list`, `prepare`, `pending`, `resolve`, `classify`, `record`,
-`approve`, then `dt-plan`, `dt-publish`, `dt-retire` and `census`. The step subcommands never run
+`approve`, `replay-plan`, `replay-record`, `verdicts`, then `dt-plan`, `dt-publish`, `dt-retire` and `census`. The step subcommands never run
 `regis` or `knock`: the workflow runs each in its own image.
 
 Two more are not workflow steps. `screen` runs a whole screening in one command, outside the
@@ -66,7 +66,8 @@ that line. `--policy` refuses such a file with exit 1.
 
 `uske screen` runs the steps of one child Workflow for each policy, in the same order, with the
 same decisions: plan, judge each digest still owed a decision, record, approve, apply, judge the
-held images, promote the sound ones, record. It writes each decision to the journal before the
+held images, promote the sound ones, record, then replay a changed playbook on the images already
+placed. It writes each decision to the journal before the
 placement it allows.
 
 ```bash
@@ -126,15 +127,16 @@ hook that fails stops its policy, with nothing more placed.
 
 `USKE_STEP` names the step that just wrote: `record` (the verdicts), `record-approve` (a source
 left to repair without a transit), `record-applied` (the placements), `record-held` (the verdicts
-on the held images, at the second gate) or `record-promoted` (the promotions). The hook runs only
-after a step that wrote at least one line, so a screening rarely goes through all five: a copy
+on the held images, at the second gate), `record-promoted` (the promotions), `record-replayed` (the
+decisions of a replayed playbook) or `record-signed` (the verdicts `knock` signed for them). The hook runs only
+after a step that wrote at least one line, so a screening rarely goes through them all: a copy
 gives `record` then `record-applied`, a repair through the transit `record`, `record-held` and
 `record-promoted`.
 
-On stdout, one JSON object per policy: `policy`, `judged`, `approved`, `ordered`, `promoted` and
-`outcome` (`ok` or `failed`); with `--judge-only`, the verdict lines. Exit 0 when every policy
+On stdout, one JSON object per policy: `policy`, `judged`, `approved`, `ordered`, `promoted`,
+`replayed`, `signed` and `outcome` (`ok` or `failed`); with `--judge-only`, the verdict lines. Exit 0 when every policy
 went through, whatever its verdicts (`rejected` and `inconclusive` included); 1 when one failed
-(a missing tool, a journal write, the hook, `--apply-plan` or `promote`), after the others were
+(a missing tool, a journal write, the hook, `--apply-plan`, `promote`, a replay or `sign-verdicts`), after the others were
 screened; 2 for a usage error. A missing tool is checked before anything is written.
 
 Reports are kept at `reports/<policy>/<digest>/<name>.<ext>`, relative to `--results`, where
@@ -320,8 +322,34 @@ that requires one still refuses it.
 Merge the change, and do nothing more: the next screening judges again every image its plan holds
 that `uske` decided under the former playbook, refused ones included, and places what now passes.
 Any edit of the file counts, a comment included, so that screening calls `regis` once for each of
-these images. Decisions written by hand stay as they are, and an image already placed that `knock`
-does not plan is not judged again.
+these images. Decisions written by hand stay as they are.
+
+It also replays the playbook on the images already placed, from the reports it kept, and has
+`knock` sign the new verdicts ([how it works](../explanation/how-it-works.md#images-already-placed)).
+An image that no longer passes stays in the registry with a `FAILED` verdict. This needs
+`knock` 0.23.0 or later: with an older one, the policy fails when a verdict is due.
+
+**Before you add a rule that reads a new analyzer**, declare the analyzer in the playbook's
+`spec.analyzers`, and let the images be analyzed with it. The reports kept until then lack its
+findings: the replay cannot conclude on them, and signs nothing unless another critical rule fails.
+
+`uske` signs these verdicts with the key of the Secret `uske-knock`, the admission's. To sign them
+with a key of their own, create the Secret `uske-verdict-signer`. Its keys replace those of
+`uske-knock` on that step only:
+
+| Key | Value |
+| --- | --- |
+| `KNOCK_ATTEST_SIGNER`, `KNOCK_ATTEST_KEY_REF` | The orchestrator's signer and key |
+| `KNOCK_ATTEST_VERDICT_SIGNERS` | The admission's public key, such as `[{"key": "/keys/admission.pub"}]` |
+
+Mount both key files on the `knock-sign` template. Then make the readers trust the new key: knock's
+guide *Sign the verdict of a re-judgment* says where.
+
+| What you see | What to do |
+| --- | --- |
+| `<n> placed image(s) not replayed` | Read the `replay` step's log. The next screening tries again. |
+| `<n> verdict(s) not signed` | The `record` step names each image, with `knock`'s reason. The next screening signs again, without another replay. |
+| `standing` and `inconclusive` in the journal | The playbook could not conclude: the image needs a new analysis. |
 
 ### A record step fails: a later line wins
 

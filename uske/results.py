@@ -39,6 +39,13 @@ class ResultLine:
     )
     # on a `uske/transformation-refused` closing line: the transform version refused
     transform_version: str | None = None
+    analyzed_at: str | None = None  # when regis analyzed the image: the findings' age
+    # the image was already placed when it was judged (`uske.standing`)
+    standing: bool | None = None
+    # on a placement, `signed` or `removed` line: the repository the image is placed in
+    destination: str | None = None
+    signed: str | None = None  # the placed digest knock signed a new verdict on
+    removed: str | None = None  # the placed digest the registry no longer holds
 
     def to_dict(self) -> dict:
         return {k: v for k, v in asdict(self).items() if v is not None}
@@ -57,14 +64,26 @@ def read(path: Path) -> list[dict]:
     return [events.unwrap(json.loads(line)) for line in lines if line.strip()]
 
 
+def is_record(line: dict) -> bool:
+    """Whether the line records what was done to a placed image, and decides nothing."""
+    return bool(line.get("placed")) or _after_placement(line)
+
+
+def _after_placement(line: dict) -> bool:
+    return bool(line.get("signed") or line.get("removed"))
+
+
 def last_states(lines: list[dict]) -> dict[str, str]:
     """digest -> its last recorded state."""
-    return {line["digest"]: line["state"] for line in lines}
+    # a verdict signed late repeats an older decision's state: it must not hide the last one
+    return {
+        line["digest"]: line["state"] for line in lines if not _after_placement(line)
+    }
 
 
 def last_verdicts(lines: list[dict]) -> dict[str, dict]:
-    """digest -> its last line that is a decision, not a placement record."""
-    return {line["digest"]: line for line in lines if not line.get("placed")}
+    """digest -> its last line that is a decision, not a record."""
+    return {line["digest"]: line for line in lines if not is_record(line)}
 
 
 def by_hand(line: dict) -> bool:
@@ -113,55 +132,79 @@ def attempts(lines: list[dict], source: str) -> int:
     """Held images left without a verdict for `source` since the last line written on `source` itself."""
     count = 0
     for line in lines:
-        if line["digest"] == source:
+        if line["digest"] == source and not _after_placement(line):
             count = 0
         elif line.get("source") == source and line["state"] == Outcome.INCONCLUSIVE:
             count += 1
     return count
 
 
+class _Placements:
+    """What the journal already records about the images placed: a record is written once."""
+
+    def __init__(self) -> None:
+        self.sources: set[tuple] = set()  # (source, destination, placed digest)
+        self.signed: dict[tuple, str | None] = {}  # (destination, digest) -> its report
+
+    def adds(self, line: dict) -> bool:
+        where = line.get("destination")
+        if digest := line.get("placed"):
+            return (line["digest"], where, digest) not in self.sources
+        if digest := line.get("signed"):
+            return self.signed.get((where, digest)) != line.get("report")
+        return (where, line.get("removed")) in self.signed
+
+    def note(self, line: dict) -> None:
+        where = line.get("destination")
+        if digest := line.get("placed"):
+            self.sources.add((line["digest"], where, digest))
+            self.signed[(where, digest)] = line.get("report")
+        elif digest := line.get("signed"):
+            self.signed[(where, digest)] = line.get("report")
+        elif digest := line.get("removed"):  # placed again, it is recorded again
+            self.signed.pop((where, digest), None)
+            self.sources = {s for s in self.sources if s[1:] != (where, digest)}
+
+
 def keep(existing: list[dict], new_lines: list[dict]) -> tuple[list[dict], list[str]]:
     """The new lines to write, and `stale`. A line that repeats a digest's last state is
-    dropped (D-27), unless it records a placed digest not yet recorded for that digest, or the
-    same state under another playbook: without that line, `pending` would have the digest judged
+    dropped (D-27), unless it records something new about a placed image, or the same state
+    under another playbook: without that line, `pending` would have the digest judged
     again at every screening. The refusal of another transform version is kept too: without it,
     the placer would build that version again at every screening. A line older than that digest's newest line is dropped too: the
     journal only moves forward, so replaying a step never reopens a decision. `stale` describes
     the lines dropped for age."""
-    last: dict[
-        str, tuple[str, str]
-    ] = {}  # digest -> (newest ts, state of the last line)
-    placed: dict[
-        str, set[str]
-    ] = {}  # digest -> the placed digests already recorded for it
-    verdicts = last_verdicts(existing)
+    newest: dict[str, str] = {}  # digest -> the ts of its newest line
+    placements = _Placements()
+    states, verdicts = last_states(existing), last_verdicts(existing)
     for line in existing:
-        ts = max(line.get("ts") or "", last.get(line["digest"], ("", ""))[0])
-        last[line["digest"]] = (ts, line["state"])
-        if line.get("placed"):
-            placed.setdefault(line["digest"], set()).add(line["placed"])
+        digest = line["digest"]
+        newest[digest] = max(line.get("ts") or "", newest.get(digest, ""))
+        placements.note(line)
     kept, stale = [], []
     for line in new_lines:
-        newest, state = last.get(line["digest"], ("", None))
-        # a placement repeats its source's state on purpose: what it adds is the placed digest
-        new_placement = bool(line.get("placed")) and line["placed"] not in placed.get(
-            line["digest"], set()
-        )
+        digest = line["digest"]
         # ponytail: second resolution — a replay inside the same second as the newer line is not caught; the workflow never does that
-        if line["ts"] < newest:
-            stale.append(f"stale: {line['digest']} {line['ts']} is older than {newest}")
+        if line["ts"] < newest.get(digest, ""):
+            stale.append(f"stale: {digest} {line['ts']} is older than {newest[digest]}")
             continue
-        new_ruleset = outdated(verdicts.get(line["digest"]), line.get("ruleset", ""))
-        version = line.get("transform_version")
-        closed = verdicts.get(line["digest"], {}).get("transform_version")
-        new_transform = bool(version and closed) and version != closed
-        if line["state"] != state or new_placement or new_ruleset or new_transform:
-            kept.append(line)
-            if not line.get("placed"):
-                verdicts[line["digest"]] = line
-            last[line["digest"]] = (line["ts"], line["state"])
-            if new_placement:
-                placed.setdefault(line["digest"], set()).add(line["placed"])
+        if is_record(line):
+            new = placements.adds(line)
+        else:
+            version = line.get("transform_version")
+            closed = verdicts.get(digest, {}).get("transform_version")
+            new = (
+                line["state"] != states.get(digest)
+                or outdated(verdicts.get(digest), line.get("ruleset", ""))
+                or (bool(version and closed) and version != closed)
+            )
+        if not new:
+            continue
+        kept.append(line)
+        newest[digest] = line["ts"]
+        placements.note(line)
+        states |= last_states([line])
+        verdicts |= last_verdicts([line])
     return kept, stale
 
 
@@ -176,11 +219,9 @@ def overridden(
         for line in existing
         if (line.get("ts") or "") > since and line.get("run") != run
     }
-    # a placement line records a fact (knock already placed the image): it is never refused
+    # a record states a fact (knock already placed the image, or signed): it is never refused
     lost = [
-        line
-        for line in new_lines
-        if line["digest"] in winners and not line.get("placed")
+        line for line in new_lines if line["digest"] in winners and not is_record(line)
     ]
     kept = [line for line in new_lines if not any(line is x for x in lost)]
     refused = [

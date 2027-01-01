@@ -29,9 +29,11 @@ nothing.
 | Last event on the image | Who | Section |
 | --- | --- | --- |
 | reason `uske/transformation-refused`, `uske/remediation-undeclared` or `uske/unknown-track` | owners | Fix the policy |
+| `rejected` or `remediation-required` on an image already placed (`standing`) | owners | Replace an image already placed |
+| `inconclusive` on an image already placed | operators, at once | Analyze a placed image again |
 | any other `rejected` | owners | Wait for a fixed image, or record an exception |
 | any other `inconclusive`, `inconclusive_after` screenings in a row | operators | Fix the screening |
-| `direct-placement`, `remediation-required`, a reopening, a closure by hand | nobody | off the issue |
+| `direct-placement`, any other `remediation-required`, a reopening, a closure by hand, a placed image gone from the registry | nobody | off the issue |
 
 The owners get one issue per owner and policy. The operators get one per policy, in
 `operators_repository`. In `--listen` mode, a streak counted before the operators' issue exists

@@ -334,3 +334,42 @@ from the destination, that a tag was repaired.
   `remediated: true`
 - **WHEN** the plan is filtered with a named transit
 - **THEN** the operation is removed from the plan handed back to the placer
+
+### Requirement: A changed playbook reaches the images already placed
+
+Each screening of a policy SHALL replay the track's current playbook on every placed image last
+decided under another one, from the report kept of its last judgment, without a new analysis. It
+SHALL record one decision per image, which keeps the date of the findings, and have the placer sign
+the new verdict on the placed digest: `PASSED` for `direct-placement`, `FAILED` for any other
+conclusive state. A replay that leaves a critical rule unfinished MUST NOT change the verdict in
+force, unless another critical rule failed under a refusing tier: the verdict is then `FAILED`. An
+image a person decided on MUST be left alone. A signature that failed SHALL be due again at the next
+screening.
+
+#### Scenario: A placed image that no longer passes
+
+- **GIVEN** an image placed under a playbook, and a changed playbook that refuses it
+- **WHEN** the next screening runs
+- **THEN** the judge analyzes no image
+- **AND** the journal gains a decision under the new playbook, and a `FAILED` verdict is signed on
+  the placed digest
+
+#### Scenario: Nothing changed
+
+- **GIVEN** placed images all replayed and signed under the current playbook
+- **WHEN** a screening runs
+- **THEN** it replays nothing, signs nothing and records nothing
+
+#### Scenario: The kept report is missing
+
+- **GIVEN** a placed image whose kept report is gone, and a changed playbook
+- **WHEN** the next screening runs
+- **THEN** the image is recorded `inconclusive`, reason `uske/report-missing`, and no verdict is
+  signed on it
+
+#### Scenario: A rule reads an analyzer the report does not have
+
+- **GIVEN** a placed image, and a playbook whose new critical rule stays incomplete on its report
+- **WHEN** the next screening runs
+- **THEN** the image is recorded `inconclusive` and no verdict is signed, if no critical rule failed
+- **AND** a `FAILED` verdict is signed if another critical rule failed

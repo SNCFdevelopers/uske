@@ -11,6 +11,7 @@ import argparse
 import dataclasses
 import json
 import os
+import shutil
 import sys
 import tempfile
 from datetime import UTC, date, datetime
@@ -33,6 +34,7 @@ from uske import (
     policies,
     reports,
     results,
+    standing,
 )
 
 
@@ -75,6 +77,11 @@ def read_plan(path: str) -> dict:
 def read_applied(path: str) -> dict:
     """knock's AppliedOperations (reconcile --applied-out)."""
     return read_knock(path, gate.AppliedOperations)
+
+
+def read_signed(path: str) -> dict:
+    """knock's SignedVerdicts."""
+    return read_knock(path, standing.SignedVerdicts)
 
 
 def read_staged(path: str) -> dict:
@@ -279,10 +286,12 @@ def classify_lines(
     epoch: str,
     run: str,
     transform_version: str = "",
+    replayed: bool = False,
 ) -> list[dict]:
     """The result lines of one judged digest: one, or two when a held image closes its source.
 
     The report is read where regis wrote it; the line cites `cited`, where it was kept.
+    `replayed`: the image is already placed, and its kept report was judged again.
     """
     if bool(source_ref) != bool(source_digest):
         # half a pair would write an anonymous closing line, or silently skip the second gate
@@ -304,7 +313,11 @@ def classify_lines(
             document = json.loads(report_path.read_text()) if report_path else None
         except (OSError, json.JSONDecodeError):
             document = None  # unreadable is inconclusive, not a failure
-        outcome, reason = outcomes.classify(document, rules, regis_exit)
+        outcome, reason = (
+            outcomes.classify_standing(document, rules)
+            if replayed
+            else outcomes.classify(document, rules, regis_exit)
+        )
     repairable = (
         outcome is outcomes.Outcome.REMEDIATION_REQUIRED
         and not source_digest  # a repaired image is judged, never repaired again
@@ -322,6 +335,8 @@ def classify_lines(
         report=(cited or str(report_path)) if document is not None else None,
         run=run or None,  # Argo passes an empty string when it has none
         repairable=True if repairable else None,
+        analyzed_at=outcomes.analyzed_at(document),
+        standing=True if replayed else None,
     )
     if not source_digest:  # first gate; Argo passes an empty string
         return [line.to_dict()]
@@ -394,6 +409,7 @@ def record_lines(
     since: str = "",
     kept: str | Path | None = None,
     *,
+    signed: str | Path | None = None,
     instance: str,
 ) -> tuple[int, list[str]]:
     """Append this screening's lines to the journal: how many were written, and the stale ones.
@@ -402,8 +418,8 @@ def record_lines(
     after it wins on its digest and is refused. `kept` is the directory where `classify` kept
     the reports: they go first, so a line never cites a report the results lack.
     """
-    if not (lines or applied or promoted):
-        raise Failure("record needs --lines, --applied or --promoted")
+    if not (lines or applied or promoted or signed):
+        raise Failure("record needs --lines, --applied, --promoted or --signed")
     if run and not since:
         raise Failure(
             "record --run needs --since: the run's start, set once by the parent"
@@ -442,6 +458,12 @@ def record_lines(
                 run=run or None,
             )
         )
+    if signed:
+        found.extend(
+            standing.from_signed(
+                read_signed(str(signed)), existing, ts=_now(), run=run or None
+            )[0]
+        )
     for line in found:  # written by other steps of the run: read like any journal line
         try:
             decisions.FlatLine.model_validate(line)
@@ -470,15 +492,17 @@ def record_lines(
     return written, stale
 
 
+def _since(since: str) -> str:
+    """The epoch the parent sets, in the journal's format; empty when there is none."""
+    if not since:
+        return ""
+    try:
+        return datetime.strptime(since, "%Y%m%dT%H%M%SZ").strftime("%Y-%m-%dT%H:%M:%SZ")
+    except ValueError as exc:
+        raise Failure(f"--since must be %Y%m%dT%H%M%SZ, got {since!r}") from exc
+
+
 def cmd_record(args) -> None:
-    since = args.since
-    if since:
-        try:
-            since = datetime.strptime(since, "%Y%m%dT%H%M%SZ").strftime(
-                "%Y-%m-%dT%H:%M:%SZ"
-            )
-        except ValueError as exc:
-            raise Failure(f"--since must be %Y%m%dT%H%M%SZ, got {since!r}") from exc
     written, stale = record_lines(
         _policy(args.policy),
         args.results,
@@ -486,13 +510,186 @@ def cmd_record(args) -> None:
         args.applied,
         args.promoted,
         args.run_id,
-        since,
+        _since(args.since),
         args.reports,
+        signed=args.signed,
         instance=instance_of(args),
     )
     for message in stale:
         print(message, file=sys.stderr)
     _json({"written": written, **({"stale": len(stale)} if stale else {})})
+    if args.signed:
+        check_signed(args.signed)
+
+
+def check_signed(path: str | Path) -> None:
+    """Fail on what knock could not sign, once what it signed is recorded: it stays due."""
+    problems = standing.from_signed(read_signed(str(path)), [], ts=_now(), run=None)[1]
+    for problem in problems:
+        print(f"error: {problem}", file=sys.stderr)
+    if problems:
+        raise Failure(f"{len(problems)} verdict(s) not signed, due again next time")
+
+
+def plan_replay(
+    policy: policies.Policy,
+    results_dir: str | Path,
+    playbook: Path | None,
+    out: Path,
+) -> dict:
+    """What the images already placed are owed, and the reports to replay the playbook on.
+
+    Writes `<out>/index.json`, and `<out>/<key>/kept.json` for each report: the input of
+    `regis evaluate`, which writes `report.json` beside it. An unknown track replays nothing.
+    """
+    store = journal.open_store(results_dir)
+    lines = store.read(policy.name)
+    owed = []
+    if playbook is not None:
+        owed = standing.to_replay(lines, current_ruleset(playbook))
+    shutil.rmtree(out, ignore_errors=True)  # never an earlier replay's files
+    out.mkdir(parents=True)
+    kept, decided, images = (
+        reports.JudgedReports(store, policy.name),
+        results.last_verdicts(lines),
+        [],
+    )
+    for image in owed:
+        cited = standing.last_report(lines, image.judged)
+        body = kept.read(cited) if cited else None
+        key = image.judged.split(":")[-1][:16]
+        ref = decided[image.judged].get("ref") or image.destination or ""
+        images.append(
+            {
+                "digest": image.judged,
+                "ref": ref,
+                "key": key,
+                "held": image.judged != image.source,
+                "missing": body is None,
+            }
+        )
+        if body is not None:
+            (out / key).mkdir()
+            (out / key / "kept.json").write_bytes(body)
+    (out / "index.json").write_text(json.dumps({"images": images}, ensure_ascii=False))
+    missing = sum(i["missing"] for i in images)
+    return {
+        "replay": len(images) - missing,
+        "missing": missing,
+        "due": len(standing.due(lines)),
+    }
+
+
+def replayed_lines(
+    policy: policies.Policy,
+    results_dir: str | Path,
+    playbook: Path,
+    replay: Path,
+    run: str,
+) -> tuple[list[dict], list[str]]:
+    """(a decision line per replayed image, its report kept first; the images regis left no
+    report on).
+
+    A kept report that is gone is recorded inconclusive (`uske/report-missing`), never accepted.
+    A replay that failed is a technical failure: no line, so the next screening tries again.
+    """
+    store = journal.open_store(results_dir)
+    kept = reports.JudgedReports(store, policy.name)
+    lines, failed = [], []
+    for image in read_json(str(replay / "index.json"))["images"]:
+        digest = image["digest"]
+        report = replay / image["key"] / "report.json"
+        if image["missing"]:
+            line = results.ResultLine(
+                ts=_now(),
+                ref=image["ref"],
+                digest=digest,
+                state=outcomes.Outcome.INCONCLUSIVE.value,
+                ruleset=current_ruleset(playbook),
+                reason=gate.REPORT_MISSING,
+                run=run or None,
+                standing=True,
+            ).to_dict()
+        elif not report.is_file():
+            failed.append(digest)
+            continue
+        else:
+            cited = kept.keep(digest, report)
+            [line] = classify_lines(
+                playbook, image["ref"], digest, report, cited, 0, "", "", "", run,
+                replayed=True,
+            )  # fmt: skip
+            if image["held"]:  # built by knock: judged again, never repaired again
+                line.pop("repairable", None)
+        lines.append(line)
+    return lines, failed
+
+
+def due_verdicts(policy: policies.Policy, results_dir: str | Path, out: Path) -> dict:
+    """Write the verdicts knock has yet to sign as its Rejudgments document, each with its
+    report under `evidence/` beside it. One whose report is gone is named, and left out."""
+    store = journal.open_store(results_dir)
+    kept = reports.JudgedReports(store, policy.name)
+    found, missing = [], 0
+    for verdict in standing.due(store.read(policy.name)):
+        cited = verdict.decision["report"]
+        body = kept.read(cited)
+        if body is None:
+            missing += 1
+            print(
+                f"warning: {policy.name}: {verdict.image.digest}: {cited} is gone, "
+                "its verdict cannot be signed",
+                file=sys.stderr,
+            )
+            continue
+        relative = Path("evidence") / policy.name / f"{Path(cited).stem}.json"
+        target = out.parent / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(body)
+        found.append((verdict, relative.as_posix()))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(standing.rejudgments(found), indent=2))
+    return {"due": len(found), "missing": missing}
+
+
+def cmd_replay_plan(args) -> None:
+    check_playbooks(args.playbooks)
+    policy = _policy(args.policy)
+    playbook = playbooks.resolve(policy.track, args.playbooks)
+    _json(plan_replay(policy, args.results, playbook, Path(args.out)))
+
+
+def cmd_replay_record(args) -> None:
+    policy = _policy(args.policy)
+    playbook = playbooks.resolve(policy.track, args.playbooks)
+    if playbook is None:
+        raise Failure(f"{policy.name}: track {policy.track!r} names no playbook")
+    replay = Path(args.replay)
+    lines, failed = replayed_lines(policy, args.results, playbook, replay, args.run_id)
+    (replay / "lines.json").write_text(json.dumps(lines, ensure_ascii=False))
+    written, stale = record_lines(
+        policy,
+        args.results,
+        replay / "lines.json",
+        None,
+        None,
+        args.run_id,
+        _since(args.since),
+        instance=instance_of(args),
+    )
+    for message in stale:
+        print(message, file=sys.stderr)
+    for digest in failed:
+        print(f"error: {digest}: the replay left no report", file=sys.stderr)
+    _json({"written": written, "failed": len(failed)})
+    if failed:  # the others are recorded: their verdicts are signed all the same
+        raise Failure(
+            f"{len(failed)} placed image(s) not replayed, due again next time"
+        )
+
+
+def cmd_verdicts(args) -> None:
+    _json(due_verdicts(_policy(args.policy), args.results, Path(args.out)))
 
 
 def attach_evidence(
@@ -1160,6 +1357,13 @@ def parser() -> argparse.ArgumentParser:
         help="the StagedRebuilds `knock promote` placed, once it succeeded: a placement line "
         "per source, naming the promoted digest",
     )
+    s.add_argument(
+        "--signed",
+        default="",
+        help="knock's SignedVerdicts (sign-verdicts --out): a line per verdict signed on a "
+        "placed image, or per image the registry no longer holds; exits 1 once they are "
+        "recorded when knock refused or failed one",
+    )
     s.add_argument("--run", dest="run_id", default="", help="the screening that writes")
     s.add_argument(
         "--since",
@@ -1173,6 +1377,42 @@ def parser() -> argparse.ArgumentParser:
         "the results before the lines, unless already there",
     )
     s.set_defaults(run=cmd_record)
+
+    s = sub.add_parser(
+        "replay-plan",
+        help="the placed images decided under another playbook, and their kept reports",
+    )
+    s.add_argument("--policy", required=True)
+    s.add_argument("--playbooks", required=True)
+    s.add_argument("--results", required=True)
+    s.add_argument(
+        "--out",
+        required=True,
+        help="directory, emptied first: index.json, and <key>/kept.json for `regis evaluate`, "
+        "which writes <key>/report.json",
+    )
+    s.set_defaults(run=cmd_replay_plan)
+
+    s = sub.add_parser(
+        "replay-record", help="one line per placed image the playbook was replayed on"
+    )
+    s.add_argument("--policy", required=True)
+    s.add_argument("--playbooks", required=True)
+    s.add_argument("--results", required=True)
+    s.add_argument("--replay", required=True, help="the directory of `replay-plan`")
+    s.add_argument("--instance", help="as for `record`")
+    s.add_argument("--run", dest="run_id", default="", help="as for `record`")
+    s.add_argument("--since", default="", help="as for `record`")
+    s.set_defaults(run=cmd_replay_record)
+
+    s = sub.add_parser(
+        "verdicts",
+        help="the verdicts due on placed images, for `knock sign-verdicts --rejudgments`",
+    )
+    s.add_argument("--policy", required=True)
+    s.add_argument("--results", required=True)
+    s.add_argument("--out", required=True)
+    s.set_defaults(run=cmd_verdicts)
 
     s = sub.add_parser(
         "approve", help="the plan minus refused operations, for knock --apply-plan"
