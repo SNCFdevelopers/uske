@@ -12,7 +12,7 @@ resources:
 images:
   - {name: uske, newName: uske, newTag: dev}
   - {name: regis, newName: ghcr.io/sncfdevelopers/regis, digest: "sha256:a1e9969dfbb14fff3590d0a1c6757b6322c44a92e7fd32f9e2eeebfa43e2df01"}  # 0.48.0-full
-  - {name: knock, newName: ghcr.io/sncfdevelopers/knock, digest: "sha256:4704637040731bdd9be509414ea4b2de1cd25990ff39911b3514c437e60835ea"}  # 0.23.0
+  - {name: knock, newName: ghcr.io/sncfdevelopers/knock, digest: "sha256:55353036d31315ea0c65425b4dcd43751969014f8bba68141f90d778376e4a76"}  # 0.24.0
 patches:
   # Rounds are started by hand here.
   - target: {kind: CronWorkflow, name: uske}
