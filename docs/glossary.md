@@ -38,6 +38,8 @@ the French term the people who decide use. This is the glossary of
 | direct placement | | The outcome of an image accepted as is: the placer copies it. French: Placement direct. |
 | remediation required | transformation required | The outcome of an image that could enter only after a rebuild (`remediation-required` in the journal). It says what the image needs, not what was done: `uske` acts on it with a remediation only when every failed critical rule is repairable for the track; otherwise the image is not placed. French: Réparation requise. |
 | census | | The count of what is in the registry, which measures the bypass. French: Recensement. |
+| derogation | | A track with lighter requirements, chosen in the policy before the judging. The image is judged against that track's playbook, so one that passes is admitted like any other. French: Dérogation. |
+| exception | derogation by hand | The placement of one image by a person despite its verdict, recorded under the `placed-by-exception` state with its arbitration. The image is *placed*, not *admitted*. French: Exception. |
 | arbitration | | The person and the rationale behind a decision taken by hand: placement by exception, abandonment, reopening. French: Arbitrage. |
 | `D-nn` | | A decision of the workspace's reference dossier, not of this repository. Cited in the code (`D-23`, `D-30`). |
 | `IF-nn` | | An interface of *Context and Scope*. An `IF-nn` cited in the code comes from the reference dossier, and is not the same. |
