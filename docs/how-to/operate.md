@@ -87,7 +87,7 @@ export USKE_INSTANCE=https://uske.example.org
 
 `uske` never runs `grype`, and `uske screen` never downloads its database: the caller supplies it.
 Without a database, `regis` still exits 0, but the critical CVE rules stay incomplete and a
-full-regime decision is `inconclusive` (see
+full-track decision is `inconclusive` (see
 [Refreshing the vulnerability database](#refreshing-the-vulnerability-database)). Mount a `grype`
 cache in the `regis` container (`~/.cache/grype/db` is grype's default cache, filled by any local `grype db update`) and set four variables:
 
@@ -122,7 +122,7 @@ gives `record` then `record-applied`, a repair through the transit `record`, `re
 
 On stdout, one JSON object per policy: `policy`, `judged`, `approved`, `ordered`, `promoted` and
 `outcome` (`ok` or `failed`); with `--judge-only`, the verdict lines. Exit 0 when every policy
-went through, whatever its verdicts (`quarantine` and `inconclusive` included); 1 when one failed
+went through, whatever its verdicts (`rejected` and `inconclusive` included); 1 when one failed
 (a missing tool, a journal write, the hook, `--apply-plan` or `promote`), after the others were
 screened; 2 for a usage error. A missing tool is checked before anything is written.
 
@@ -232,7 +232,7 @@ installation is best. Run one replica: the adapter applies one request at a time
 
 ### Close or reopen an image by hand
 
-A closure (`placed-by-exception`, `abandoned`, an arbitrated `quarantine`) or a reopening
+A closure (`placed-by-exception`, `abandoned`, an arbitrated `rejected`) or a reopening
 (`uske/reopened`) enters the journal through the policies repository, never by a direct write to
 the bucket:
 
@@ -247,8 +247,8 @@ the bucket:
 3. Open a merge request, and merge it once it is approved.
 4. Wait for the next screening. Its `import` step copies each new line into the journal, dated
    when it imports it (`ts`), with your date kept in `ts_origin` and the screening's name in
-   `run`. A line already imported is not imported again. An unreadable file fails the screening
-   before any child.
+   `run`. A line already imported is not imported again. An unreadable file, or a state since
+   renamed (`quarantine`, now `rejected`), fails the screening before any child.
 
 A line merged while a screening runs is not seen by that screening: it judges from the commit it
 checked out. The next screening imports the line; in the meantime, the running one may still place
@@ -294,9 +294,9 @@ minutes. Each `regis-analyze` step unpacks the archive (about 13 seconds) and ru
 
 `grype` refuses a database built more than 48 hours ago (`GRYPE_DB_MAX_ALLOWED_BUILT_AGE=48h`),
 and an absent or unreadable one. `regis` still exits 0, with an error in `results.cve`, and the
-critical CVE rules stay incomplete. What follows depends on the regime:
+critical CVE rules stay incomplete. What follows depends on the track:
 
-| Regime | Effect |
+| Track | Effect |
 |--------|--------|
 | Full (the CVE rules are `critical`) | The decision is `inconclusive`, with the reason of the first critical CVE rule (its criterion, such as `cve/cve-matching` in `standard`): nothing is placed |
 | Light (D-05, CVEs informative) | The decision does not change |
@@ -304,7 +304,7 @@ critical CVE rules stay incomplete. What follows depends on the regime:
 - **After you upgrade the `regis` image**, refresh by hand: a new `grype` can change the database
   schema, and the archive in the repository was built by the old one. In a cluster, run
   `argo -n <ns> submit --from cronwf/grype-db`.
-- **When the full regime goes `inconclusive` on its CVE rules across the board**, look at the
+- **When the full track goes `inconclusive` on its CVE rules across the board**, look at the
   `grype-db` runs first (`argo -n <ns> list`), and at when the database was built. Anchore not
   publishing for more than 48 hours has the same effect, by design. No alert exists yet.
 - **The artifact repository's bucket must exist before the first refresh.** An optional input in

@@ -22,7 +22,7 @@ LINE = {
     "ts": "2026-12-19T10:00:00Z",
     "ref": "docker.io/library/redis:7",
     "digest": D1,
-    "state": "quarantine",
+    "state": "rejected",
     "ruleset": "r",
     "reason": "cve/critical",
     "run": "R",
@@ -64,8 +64,8 @@ class Wrap(unittest.TestCase):
         self.assertEqual(event["source"], f"{INSTANCE}/policies/p")
         self.assertEqual((event["subject"], event["time"]), (D1, LINE["ts"]))
         self.assertEqual(event["datacontenttype"], "application/json")
-        self.assertTrue(event["dataschema"].endswith("journal-data-v1.schema.json"))
-        self.assertEqual(event["data"]["state"], "quarantine")
+        self.assertTrue(event["dataschema"].endswith("journal-data-v2.schema.json"))
+        self.assertEqual(event["data"]["state"], "rejected")
         self.assertEqual(event["data"]["owners"], list(OWNERS))
         self.assertNotIn("ts", event["data"])
         self.assertNotIn("digest", event["data"])
@@ -75,7 +75,7 @@ class Wrap(unittest.TestCase):
         self.assertEqual(
             event["type"], "io.github.sncfdevelopers.uske.placement.recorded"
         )
-        self.assertEqual(event["data"]["state"], "quarantine")  # the type never says it
+        self.assertEqual(event["data"]["state"], "rejected")  # the type never says it
 
     def test_the_id_is_deterministic(self):
         first, again = envelope().wrap(LINE), envelope().wrap(dict(LINE))
@@ -236,7 +236,7 @@ class Import(unittest.TestCase):
 class Schema(unittest.TestCase):
     def test_the_published_schema_is_the_model_s(self):
         root = Path(__file__).parents[1]
-        path = root / "docs/reference/schemas/journal-data-v1.schema.json"
+        path = root / "docs/reference/schemas/journal-data-v2.schema.json"
         self.assertTrue(events.DATASCHEMA.endswith(str(path.relative_to(root))))
         self.assertEqual(
             json.loads(path.read_text()),

@@ -5,16 +5,16 @@
 Every line `uske` writes to a journal SHALL be one CloudEvent 1.0 in structured JSON mode, on one
 line. It SHALL carry `specversion` `1.0`, `id`, `source`, `type`, `subject` (the image digest),
 `time` (when `uske` wrote the line, `%Y-%m-%dT%H:%M:%SZ`), `datacontenttype`
-`application/json`, `dataschema` (the URL of `journal-data-v1.schema.json`) and `data`. `data`
+`application/json`, `dataschema` (the URL of `journal-data-v2.schema.json`) and `data`. `data`
 SHALL hold every other key of the line, and MUST NOT repeat `ts` or `digest`. Reading a journal
 line that is not such an event MUST fail as an unreadable line, naming its file and line number.
 
 #### Scenario: A recorded verdict
 
 - **GIVEN** a policy `p` whose import owners are `group:default/team-a`
-- **WHEN** `uske record --instance https://uske.example` writes a `quarantine` line on digest D
+- **WHEN** `uske record --instance https://uske.example` writes a `rejected` line on digest D
 - **THEN** the journal holds one event whose `subject` is D, whose `source` is
-  `https://uske.example/policies/p`, and whose `data` holds `state: quarantine` and
+  `https://uske.example/policies/p`, and whose `data` holds `state: rejected` and
   `owners: ["group:default/team-a"]`
 
 #### Scenario: A flat line in the journal

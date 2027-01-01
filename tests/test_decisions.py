@@ -30,7 +30,7 @@ H = "sha256:" + "b" * 64  # the held image rebuilt from it
 
 
 def line(ensure_ascii: bool = True, **fields) -> str:
-    base = {"ts": "2026-10-01T00:00:00Z", "digest": D1, "state": "quarantine"}
+    base = {"ts": "2026-10-01T00:00:00Z", "digest": D1, "state": "rejected"}
     return json.dumps({**base, **fields}, ensure_ascii=ensure_ascii)
 
 
@@ -121,16 +121,14 @@ class Select(Journal):
     def test_by_reference(self):
         found = self.lines(image=R728)
         self.assertEqual(
-            [l["state"] for l in found], ["quarantine", "placed-by-exception"]
+            [l["state"] for l in found], ["rejected", "placed-by-exception"]
         )
 
     def test_by_digest_with_or_without_repository(self):
         for image in (D726, f"docker.io/library/redis@{D726}"):
             with self.subTest(image):
                 found = self.lines(image=image)
-                self.assertEqual(
-                    [l["state"] for l in found], ["quarantine", "abandoned"]
-                )
+                self.assertEqual([l["state"] for l in found], ["rejected", "abandoned"])
 
     def test_a_short_reference_matches_nothing(self):
         self.assertEqual(self.lines(image="redis:7.2.8"), [])
@@ -236,12 +234,12 @@ class Markdown(Journal):
             [
                 at(
                     "2026-10-16T12:01:00Z",
-                    "quarantine",
+                    "rejected",
                     run="https://ci.example/runs/41",
                 ),
                 at(
                     "2026-10-16T12:02:00Z",
-                    "quarantine",
+                    "rejected",
                     run="https://ci.example/runs/41",
                 ),
                 at(
@@ -253,7 +251,7 @@ class Markdown(Journal):
             ]
         )
         self.assertIn(
-            "    section run 41\n        quarantine : — : —\n"
+            "    section run 41\n        rejected : — : —\n"
             "    section run 41\n        direct-placement : —\n"
             "    section 2026-10-16 12#58;30\n        rejected-by-hand : —\n",
             md,
@@ -263,7 +261,7 @@ class Markdown(Journal):
         self.assertEqual(
             [(colours[f"cScale{i}"], colours[f"cScaleLabel{i}"]) for i in range(3)],
             [
-                decisions.COLOURS["quarantine"],
+                decisions.COLOURS["rejected"],
                 decisions.COLOURS["direct-placement"],
                 decisions.OTHER_COLOUR,
             ],
@@ -276,7 +274,7 @@ class Markdown(Journal):
                 "policy": "p",
                 "ts": f"2026-10-16T12:{m:02d}:00Z",
                 "digest": D1,
-                "state": "quarantine",
+                "state": "rejected",
             }
             for m in range(13)
         ]
@@ -290,7 +288,7 @@ class Markdown(Journal):
             "policy": "p",
             "ts": "2026-10-01T00:00:00Z",
             "digest": D1,
-            "state": "quarantine",
+            "state": "rejected",
         }
         md = decisions.render_md([{**on_volume, "report": "/results/reports/p/x.html"}])
         self.assertIn("| `/results/reports/p/x.html` (volume uske-results) |", md)
@@ -319,7 +317,7 @@ class Markdown(Journal):
                 "policy": "p",
                 "ts": "2026-10-01T00:00:00Z",
                 "digest": D1,
-                "state": "quarantine",
+                "state": "rejected",
             },
         ]
         expected = (GOLDEN / "decisions-escape.md").read_text().rstrip("\n")
@@ -361,7 +359,7 @@ class Strict(Journal):
     def test_a_newline_in_a_value_stays_on_one_line_in_text(self):
         self.write("n.jsonl", line(ref="x\ny", reason="a\nb", report="c\rd"))
         text = decisions.render_text(decisions.load(self.dir, "n")[0])
-        self.assertIn("quarantine  a b\n", text)
+        self.assertIn("rejected  a b\n", text)
         self.assertIn("== n · x y · ", text)
         self.assertIn("    report: c d", text)
         self.assertEqual(len(text.split("\n")), 3)
@@ -392,7 +390,7 @@ class Command(Journal):
         found = json.loads(out)
         self.assertEqual(code, 0)
         self.assertEqual(
-            [l["state"] for l in found], ["quarantine", "placed-by-exception"]
+            [l["state"] for l in found], ["rejected", "placed-by-exception"]
         )
         self.assertEqual({l["policy"] for l in found}, {"a-4711-redis-7"})
         self.assertIn("a-4711-redis-7.jsonl: 5 lines", err)

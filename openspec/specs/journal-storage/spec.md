@@ -74,13 +74,13 @@ for it included, are never a conflict with each other. A placement line (which c
 `placed`) records a fact, the placer having already placed the image: it MUST be written even when
 another line wins on its digest, so that the journal stays true to the registry.
 
-#### Scenario: A quarantine written during the judging
+#### Scenario: A rejection written during the judging
 
-- **GIVEN** a child of `run` R started at 05:00, then a `quarantine` line on digest D
+- **GIVEN** a child of `run` R started at 05:00, then a `rejected` line on digest D
   written without a `run` at 05:10
 - **WHEN** the child records at 05:20 a sound verdict on D and one on digest E
 - **THEN** the line on E is written, the one on D is not, the error output names D and the
-  quarantine, and the command exits with code 1 before any placement
+  rejected, and the command exits with code 1 before any placement
 
 #### Scenario: Two steps of the same run
 
@@ -90,7 +90,7 @@ another line wins on its digest, so that the journal stays true to the registry.
 
 #### Scenario: A placement recorded after a line that wins
 
-- **GIVEN** a child of `run` R started at 05:00, a `quarantine` line on D written without a `run`
+- **GIVEN** a child of `run` R started at 05:00, a `rejected` line on D written without a `run`
   at 05:10, and the placer having already placed D
 - **WHEN** the `record-applied` step writes D's placement line at 05:20
 - **THEN** the placement line is written, and no line is refused for it
@@ -122,16 +122,24 @@ of the `<policy>.journal.jsonl` file placed next to it in the repository, and po
 of that policy, as a single segment. Each imported line SHALL receive as its `ts`
 the time of the import, the `run` passed to `uske import`, and keep its original timestamp in `ts_origin`. A line whose digest,
 state, reason and `ts_origin` are already in the journal MUST NOT be imported again.
+A line whose state has been renamed since, such as `quarantine`, SHALL be refused with the new name,
+and nothing is imported.
 `uske import` MUST NOT read or write anything but these files and the journal; it does not know
 git, and reads the repository as it is checked out.
 
 #### Scenario: A closure approved during a screening
 
 - **GIVEN** an abandonment line on D, with a `ts` of 09:00, merged into the repository at 09:30, and a
-  `quarantine` line on D written by a screening at 09:10
+  `rejected` line on D written by a screening at 09:10
 - **WHEN** the next screening imports at 10:00
 - **THEN** the abandonment line is in the journal with `ts` 10:00 and `ts_origin` 09:00, and it is
   D's last state
+
+#### Scenario: A line that uses a renamed state
+
+- **GIVEN** a `<policy>.journal.jsonl` line whose state is `quarantine`
+- **WHEN** `uske import` reads it
+- **THEN** the command exits with code 1, names the file, the line and `rejected`, and writes nothing
 
 #### Scenario: Importing twice
 

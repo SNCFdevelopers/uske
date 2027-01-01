@@ -29,8 +29,8 @@ spec:
         rules["cve-critical-os-unfixed"].passed &&
         rules["cve-critical-embedded"].passed
 
-    - id: quarantine
-      name: Quarantine
+    - id: rejected
+      name: Rejected
       condition: >-
         !rules["no-secret"].passed ||
         !rules["cve-critical-os-unfixed"].passed ||

@@ -44,18 +44,18 @@ SHALL run after each policy, failed or not, and its failure SHALL NOT fail the c
 `uske adapt github` SHALL keep one issue per (owner, policy), labelled `uske`, in the repository
 its configuration maps the owner to, or the default repository. An event with no owner SHALL go
 to the default repository under the owner `(unowned)`. The issue SHALL list each image whose
-last event is a `quarantine`, or carries `uske/transformation-refused`,
+last event is a `rejected`, or carries `uske/transformation-refused`,
 `uske/remediation-undeclared` or `uske/unknown-track`, with its reference, digest, state,
 reason, time and report. Those three reasons SHALL appear under "Fix the policy", the other
-quarantines under "Wait for a fixed image, or record an exception", each with the lines to
+rejections under "Wait for a fixed image, or record an exception", each with the lines to
 merge to reopen an image or record an exception. The issue SHALL be opened at its first listed image, updated when the list changes, closed (`completed`)
 when the list is empty, and reopened when an image enters it again. No issue SHALL be opened
 for an owner and policy with no listed image.
 
-#### Scenario: A quarantine, then an exception
+#### Scenario: A rejection, then an exception
 
 - **GIVEN** owner `group:default/team-a` mapped to `acme/team-a`
-- **WHEN** the adapter receives a `quarantine` event on digest D of policy `redis-7`, then a
+- **WHEN** the adapter receives a `rejected` event on digest D of policy `redis-7`, then a
   later `placed-by-exception` event on D
 - **THEN** an issue is opened in `acme/team-a` listing D, then closed
 

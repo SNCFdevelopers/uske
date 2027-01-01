@@ -1,5 +1,5 @@
 # Demonstration policy for the kind environment (change politiques-de-demonstration).
-# A platform brick under the official regime.
+# A platform brick under the official track.
 apiVersion: knock.io/v1alpha1
 kind: MirrorPolicy
 metadata:

@@ -31,7 +31,7 @@ spec:
     - name: sync
       failFast: false  # every image is tried; one failure fails the run, the next run retries it
       steps:
-        - - name: checkout  # for the policies: owners and regime
+        - - name: checkout  # for the policies: owners and track
             templateRef: {name: uske-screening, template: checkout}
         - - name: inventory
             template: knock-audit

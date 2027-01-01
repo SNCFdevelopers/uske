@@ -30,8 +30,8 @@ spec:
         rules["no-secret"].passed &&
         rules["no-licence-toxique"].passed
 
-    - id: quarantine
-      name: Quarantine
+    - id: rejected
+      name: Rejected
       condition: >-
         !rules["no-secret"].passed ||
         !rules["no-licence-toxique"].passed
@@ -51,7 +51,7 @@ spec:
       tags: [version, allege, redhibitoire]
       options:
         # Current SPDX identifiers. The GPL family is no longer here: it
-        # quarantined every base whose packages Syft reads: Alpine (busybox
+        # rejected every base whose packages Syft reads: Alpine (busybox
         # in GPL-2.0-only), Debian, Ubuntu, distroless. What remains are the licences that
         # target the service provided, not distribution.
         #
@@ -65,7 +65,7 @@ spec:
 
     # ===== INFORMATIONAL: shown, never blocking (D-05) =====
     # That is the whole difference with the full playbook, where the pair
-    # cve-critical / cve-fixable decides quarantine.
+    # cve-critical / cve-fixable decides a rejection.
     - provider: cve
       criterion: cve-count
       slug: cve-critical

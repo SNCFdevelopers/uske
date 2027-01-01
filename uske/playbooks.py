@@ -1,6 +1,6 @@
-"""The regime picks the rule set (D-21), by file name: `<playbooks>/<regime>.yaml`.
+"""The track picks the rule set (D-21), by file name: `<playbooks>/<track>.yaml`.
 
-uske knows no regime: a repository adds one by adding its file. What uske reads in a playbook is
+uske knows no track: a repository adds one by adding its file. What uske reads in a playbook is
 the `id` of its tiers and the rules tagged `curable`; the schema stays `regis`'s to check.
 """
 
@@ -17,7 +17,7 @@ from uske.gate import first_error
 from uske.outcomes import RENAMED_TIERS, TIERS
 
 # a label value becomes a file name: never a path (`../x`)
-REGIME = re.compile(r"[a-z0-9][a-z0-9-]*")
+TRACK = re.compile(r"[a-z0-9][a-z0-9-]*")
 TIER_IDS = frozenset(TIERS)
 CURABLE = "curable"
 
@@ -85,8 +85,8 @@ def load(path: Path) -> Playbook:
 
 
 def resolve(track: str | None, playbooks_dir: str | Path) -> Path | None:
-    """The playbook for `track`, or None: a regime without its file is never evaluated."""
-    if not track or not REGIME.fullmatch(track):
+    """The playbook for `track`, or None: a track without its file is never evaluated."""
+    if not track or not TRACK.fullmatch(track):
         return None
     root = Path(playbooks_dir).resolve()
     path = (root / f"{track}.yaml").resolve()

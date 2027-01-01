@@ -26,7 +26,7 @@ CONFIG = Config(
 )
 
 
-def event(digest, ts, state="quarantine", owners=(TEAM_A,), policy="redis-7", **data):
+def event(digest, ts, state="rejected", owners=(TEAM_A,), policy="redis-7", **data):
     line = {
         "ts": ts,
         "ref": f"docker.io/library/redis@{digest}",
@@ -99,7 +99,7 @@ class AdapterTest(unittest.TestCase):
         )
         self.assertEqual(issue["labels"], ["uske"])
         self.assertIn(
-            "| `docker.io/library/redis@sha256:a` | `sha256:a` | quarantine |",
+            "| `docker.io/library/redis@sha256:a` | `sha256:a` | rejected |",
             issue["body"],
         )
         self.assertIn(
@@ -167,7 +167,7 @@ class AdapterTest(unittest.TestCase):
         self.assertEqual(changes[0]["action"], "updated")
         self.assertIn("2 images", self.gh.only("acme/team-a")["title"])
 
-    def test_no_issue_for_images_never_in_quarantine(self):
+    def test_no_issue_for_images_never_rejected(self):
         self.assertEqual(
             self.adapter.apply(
                 [event("sha256:a", "2026-12-19T10:00:00Z", "direct-placement")]
@@ -431,7 +431,7 @@ class CommandTest(unittest.TestCase):
             "ts": "2026-12-19T10:00:00Z",
             "ref": "r",
             "digest": "sha256:a",
-            "state": "quarantine",
+            "state": "rejected",
             "ruleset": "x",
         }
         DirStore(results).append(
@@ -531,7 +531,7 @@ class ReceiverTest(unittest.TestCase):
                 "ts": "2026-12-19T10:00:00Z",
                 "ref": "r",
                 "digest": "sha256:a",
-                "state": "quarantine",
+                "state": "rejected",
                 "ruleset": "x",
             }
             store.append(

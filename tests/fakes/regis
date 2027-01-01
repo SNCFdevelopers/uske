@@ -3,7 +3,7 @@
 
     regis analyze <repository@digest> --playbook P -D DIR -o "report.{format}" [--html] [--markdown]
 
-FAKE_VERDICTS, a JSON object, maps a digest (or "*") to a report name: `direct`, `quarantine`,
+FAKE_VERDICTS, a JSON object, maps a digest (or "*") to a report name: `direct`, `rejected`,
 `repairable`, or `fail` (no report, exit 3). Default: `direct`. Each call is logged to FAKE_CALLS.
 FAKE_ENV, when set, receives the GRYPE_* variables the call was given, as a JSON object.
 """

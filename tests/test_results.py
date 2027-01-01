@@ -21,7 +21,7 @@ def line(digest, ts, state="sound", run=None, **kw):
 
 class KeepTest(unittest.TestCase):
     def test_a_new_state_is_kept(self):
-        existing = [line("D", "2026-11-14T05:00:00Z", "quarantine")]
+        existing = [line("D", "2026-11-14T05:00:00Z", "rejected")]
         new = [
             line("D", "2026-11-14T05:10:00Z", "sound"),
             line("E", "2026-11-14T05:10:00Z"),
@@ -36,7 +36,7 @@ class KeepTest(unittest.TestCase):
         self.assertEqual((kept, stale), ([], []))
 
     def test_an_older_line_is_stale_and_not_kept(self):
-        existing = [line("D", "2026-11-14T05:00:00Z", "quarantine")]
+        existing = [line("D", "2026-11-14T05:00:00Z", "rejected")]
         kept, stale = results.keep(
             existing, [line("D", "2026-11-14T04:00:00Z", "sound")]
         )
@@ -66,7 +66,7 @@ class KeepTest(unittest.TestCase):
 
 class OverriddenTest(unittest.TestCase):
     def test_a_line_from_another_run_since_the_start_wins(self):
-        existing = [line("D", "2026-11-14T05:10:00Z", "quarantine")]
+        existing = [line("D", "2026-11-14T05:10:00Z", "rejected")]
         new = [
             line("D", "2026-11-14T05:20:00Z", run="R"),
             line("E", "2026-11-14T05:20:00Z", run="R"),
@@ -76,10 +76,10 @@ class OverriddenTest(unittest.TestCase):
         )
         self.assertEqual([x["digest"] for x in kept], ["E"])
         self.assertIn("D", refused[0])
-        self.assertIn("quarantine", refused[0])
+        self.assertIn("rejected", refused[0])
 
     def test_a_line_from_another_named_run_wins(self):
-        existing = [line("D", "2026-11-14T05:10:00Z", "quarantine", run="Q")]
+        existing = [line("D", "2026-11-14T05:10:00Z", "rejected", run="Q")]
         new = [line("D", "2026-11-14T05:20:00Z", run="R")]
         kept, refused = results.overridden(
             existing, new, run="R", since="2026-11-14T05:00:00Z"
@@ -97,7 +97,7 @@ class OverriddenTest(unittest.TestCase):
         self.assertEqual(refused, [])
 
     def test_a_placement_line_is_never_refused(self):
-        existing = [line("D", "2026-11-14T05:10:00Z", "quarantine")]
+        existing = [line("D", "2026-11-14T05:10:00Z", "rejected")]
         new = [
             line("D", "2026-11-14T05:20:00Z", run="R", placed="sha256:p"),
             line("E", "2026-11-14T05:20:00Z", run="R"),
@@ -109,7 +109,7 @@ class OverriddenTest(unittest.TestCase):
         self.assertEqual(refused, [])
 
     def test_a_line_before_the_start_is_not_a_conflict(self):
-        existing = [line("D", "2026-11-14T04:59:59Z", "quarantine")]
+        existing = [line("D", "2026-11-14T04:59:59Z", "rejected")]
         new = [line("D", "2026-11-14T05:20:00Z", run="R")]
         kept, refused = results.overridden(
             existing, new, run="R", since="2026-11-14T05:00:00Z"
@@ -129,7 +129,7 @@ class JudgedReport(unittest.TestCase):
             {"digest": "sha256:a", "state": "direct-placement", "placed": "sha256:p"},
             {
                 "digest": "sha256:a",
-                "state": "quarantine",
+                "state": "rejected",
                 "report": "r/held.md",
                 "rebuilt": "sha256:h",
             },

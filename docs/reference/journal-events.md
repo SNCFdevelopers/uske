@@ -8,8 +8,8 @@ An adapter that carries decisions to another tool receives these same lines.
 {"specversion": "1.0", "id": "<sha-256>", "source": "https://github.com/acme/policies/policies/redis-7",
  "type": "io.github.sncfdevelopers.uske.decision.recorded", "subject": "sha256:…",
  "time": "2026-12-19T10:00:00Z", "datacontenttype": "application/json",
- "dataschema": "https://raw.githubusercontent.com/SNCFdevelopers/uske/main/docs/reference/schemas/journal-data-v1.schema.json",
- "data": {"ref": "docker.io/library/redis:7", "state": "quarantine", "ruleset": "…",
+ "dataschema": "https://raw.githubusercontent.com/SNCFdevelopers/uske/main/docs/reference/schemas/journal-data-v2.schema.json",
+ "data": {"ref": "docker.io/library/redis:7", "state": "rejected", "ruleset": "…",
           "reason": "cve/critical", "report": "reports/…", "run": "…", "owners": ["group:default/team-a"]}}
 ```
 
@@ -22,7 +22,7 @@ The example is wrapped for reading; the journal holds it on one line.
 | `subject` | The image digest. `source` and `subject` together name one image under one policy. |
 | `time` | When `uske` wrote the line. A line written by hand keeps its author's date in `data.ts_origin`. |
 | `id` | SHA-256, in hexadecimal, of the event's JSON without `id`, keys sorted, no whitespace. A resent line keeps its id. |
-| `data` | The line's keys ([reasons](reasons.md)), and `owners`: the policy's owners, Backstage entity refs. Schema: [`journal-data-v1.schema.json`](schemas/journal-data-v1.schema.json). |
+| `data` | The line's keys ([reasons](reasons.md)), and `owners`: the policy's owners, Backstage entity refs. Schema: [`journal-data-v2.schema.json`](schemas/journal-data-v2.schema.json). [Version 1](schemas/journal-data-v1.schema.json) named the `rejected` state `quarantine`. |
 
 ## Naming the instance
 

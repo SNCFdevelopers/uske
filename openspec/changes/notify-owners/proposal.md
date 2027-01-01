@@ -10,7 +10,7 @@ Quality goal: **Contestability**.
 
 ## Why
 
-A quarantine is recorded, and nobody hears about it. The owning team finds out weeks later,
+A rejection is recorded, and nobody hears about it. The owning team finds out weeks later,
 when its deployment is stuck. Each journal line is now a CloudEvent naming its owners (#135, journal lines as CloudEvents),
 so uske can hand decisions to adapters without knowing their targets.
 

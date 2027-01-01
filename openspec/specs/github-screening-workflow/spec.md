@@ -241,10 +241,10 @@ attached to the run, named after the policy's `metadata.name`, even when the job
 
 ### Requirement: A business outcome does not make the job fail
 
-The job SHALL succeed when `uske screen` exits with 0, quarantine and `inconclusive` included, and
+The job SHALL succeed when `uske screen` exits with 0, rejected and `inconclusive` included, and
 SHALL fail when it exits otherwise.
 
-#### Scenario: A quarantine
+#### Scenario: A rejection
 
 - **GIVEN** a policy whose only digest is refused
 - **WHEN** the workflow screens it

@@ -93,7 +93,7 @@ for promotion MUST NOT name a held image whose last state is not
 
 #### Scenario: The rebuild was not enough
 
-- **GIVEN** a held image whose verdict is `remediation-required` or `quarantine`
+- **GIVEN** a held image whose verdict is `remediation-required` or `rejected`
 - **WHEN** the list of held images is filtered
 - **THEN** its entry is removed from the file handed back to the placer
 - **AND** the destination is unchanged
@@ -133,19 +133,19 @@ report it names MUST outlive the screening.
 
 When a held image receives a decided verdict other than `direct-placement`, the screening SHALL
 append to the journal, after the held image's line, a line on the source digest:
-`state: quarantine`, `reason: uske/rebuild-refused`, the source's reference, the ruleset
+`state: rejected`, `reason: uske/rebuild-refused`, the source's reference, the ruleset
 that judged the held image, its report, and a `rebuilt` key that carries its digest. A source
 closed this way MUST NOT be handed back to the placer nor judged again at later screenings, whatever
 lines are replayed: the journal MUST NOT accept a line whose date precedes the last
 line of the same digest. This closure says that the rebuild was refused; it is not a
-quarantine pronounced by the judge on the source. An inconclusive verdict closes nothing: the source
+rejection pronounced by the judge on the source. An inconclusive verdict closes nothing: the source
 stays approvable.
 
 #### Scenario: The refusal is written twice
 
-- **GIVEN** a held image whose verdict is `remediation-required` or `quarantine`
+- **GIVEN** a held image whose verdict is `remediation-required` or `rejected`
 - **WHEN** that verdict is recorded
-- **THEN** the journal gains the held image's line, then a `quarantine` line with reason
+- **THEN** the journal gains the held image's line, then a `rejected` line with reason
   `uske/rebuild-refused` on the source digest
 
 #### Scenario: The next screening does not try again
@@ -284,7 +284,7 @@ from the destination, that a tag was repaired.
 
 #### Scenario: A repaired tag whose new source is refused
 
-- **GIVEN** a source in `quarantine`, and a plan whose operation on that source carries
+- **GIVEN** a source in state `rejected`, and a plan whose operation on that source carries
   `remediated: true`
 - **WHEN** the plan is filtered with a named transit
 - **THEN** the operation is removed from the plan handed back to the placer

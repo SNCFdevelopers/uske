@@ -6,7 +6,7 @@ branch of the calling repository, and no server runs there.
 
 ## Goals / Non-Goals
 
-**Goals:** a quarantine reaches its owners' repository within one screening; a resent event
+**Goals:** a rejection reaches its owners' repository within one screening; a resent event
 changes nothing; a failed sink loses nothing.
 
 **Non-Goals:** GitLab and ServiceNow adapters; a broker; reading owners from Backstage.
@@ -25,7 +25,7 @@ changes nothing; a failed sink loses nothing.
   issue lists. An event older than the stored time is ignored. Rejected: a database next to
   the adapter.
 - **The reason routes an image, not the state alone.** A reason fixed in the policy file
-  goes to its owners, who write it. Another `quarantine` goes to them too. An `inconclusive`
+  goes to its owners, who write it. Another `rejected` goes to them too. An `inconclusive`
   goes to the operators' issue once it lasts `inconclusive_after` screenings (2). Tristan
   confirmed on 2026-12-19 that owners write their policies and that operators are a team of
   their own. Rejected: a configurable list of states, which mixes the two audiences.
