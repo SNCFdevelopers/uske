@@ -225,7 +225,7 @@ def _lines(digest: str, img: dict) -> list[str]:
     reopen = base | {"state": "inconclusive", "reason": "uske/reopened"}
     exception = base | {
         "state": "placed-by-exception",
-        "arbitration": {"by": "<who decided>", "why": "<why>"},
+        "arbitration": {"by": "<who decided>", "reason": "<why>"},
     }
     return [
         "",

@@ -17,6 +17,7 @@ from tests.envelope import INSTANCE
 from uske import cli, events, github_issues, receive
 from uske.github_issues import AdapterError, Config, GitHubIssues, Tracked
 from uske.journal import DirStore
+from uske.outcomes import missing_arbitration
 
 TEAM_A, TEAM_B = "group:default/team-a", "group:default/team-b"
 CONFIG = Config(
@@ -107,6 +108,11 @@ class AdapterTest(unittest.TestCase):
             issue["body"],
         )
         self.assertIn('"reason": "uske/reopened"', issue["body"])
+        [exception] = [
+            json.loads(x) for x in issue["body"].splitlines() if x.startswith("{")
+            and "placed-by-exception" in x
+        ]  # fmt: skip
+        self.assertEqual(missing_arbitration(exception), [])
         self.assertIn(TEAM_B, self.gh.only("acme/policies")["title"])
 
     def test_updates_then_closes_then_reopens(self):
