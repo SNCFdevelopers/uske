@@ -46,25 +46,18 @@ spec:
             templateRef: {name: uske-screening, template: checkout}
         - - name: plan
             template: plan
+        # No `continueOn`: Argo would then read the whole `withParam` group as Succeeded, and no
+        # later step could tell that a child failed. Every child is created all the same.
         - - name: policy  # one child fails: the others go on, then the pass fails
             template: policy
             withParam: "{{=toJson(jsonpath(steps.plan.outputs.result, '$.policies'))}}"
-            continueOn:
-              failed: true
-              error: true
             arguments:
               parameters:
                 - {name: name, value: "{{item.name}}"}
                 - {name: path, value: "{{item.path}}"}
                 - {name: digests, value: "{{item.digests}}"}
                 - {name: commit, value: "{{steps.checkout.outputs.parameters.commit}}"}
-        - - name: failed
-            templateRef: {name: uske-policy, template: fail}
-            when: "{{steps.policy.status}} == Failed || {{steps.policy.status}} == Error"
-            arguments:
-              parameters:
-                - {name: message, value: a policy could not be renewed}
-          - name: unreadable
+          - name: unreadable  # beside them: a step after a failed one never runs
             templateRef: {name: uske-policy, template: fail}
             when: "{{=len(jsonpath(steps.plan.outputs.result, '$.unreadable')) > 0}}"
             arguments:
