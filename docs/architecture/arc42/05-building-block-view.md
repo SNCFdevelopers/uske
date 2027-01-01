@@ -51,7 +51,7 @@ leave the Workflows.
 | **Policies** | Read the policies; find a track's playbook by its file name, and refuse a playbooks directory `uske` could not classify | `uske/policies.py`, `uske/playbooks.py` | — | IF-02 | read-only |
 | **Journal** | Write one line per decision, append-only and forward-only, to a directory or to immutable segments under an S3 prefix; refuse a line that another run wrote over since this one started; read the journal back for a person | `uske/results.py`, `uske/journal.py`, `uske/decisions.py` | Outcomes | IF-07, IF-08 | yes |
 | **Judged reports** | Name a report after its JSON, keep it with what a person opens, give the citation its line carries, and find the JSON `knock` signs: the one the digest's last judgment cites | `uske/reports.py` | Journal (its storage) | IF-03, IF-08 | yes |
-| **Census** | Count the bypass: what is in the registry, minus what went through the gate, then ask for the usage of the suspects only | `uske/census.py` | — | IF-05, IF-09 | yes |
+| **Census** | Count the bypass: the unstamped images of the registry, and, apart, the stamped ones no journal records as placed; then ask for the usage of the suspects only | `uske/census.py` | — (the journals' lines, already read) | IF-05, IF-09 | yes |
 | **Tracker sync** | Send the signed inventories to the vulnerability tracker, after verifying their signature; remove what has left the registry | `uske/dtsync.py` | Policies | IF-06 | yes |
 
 **One circular dependency, deferred.** *Screen* reuses the decision functions of the
@@ -64,7 +64,7 @@ reason: placed with the *Gate*, it created a cycle — the *Gate* reads the *Jou
 
 **The Journal belongs to `uske`, and it is the only block that keeps state** from one screening to
 the next; in the cluster, each child writes its own policy's journal. Everything else is recomputed: *Outcomes* and the *Gate* from a report and a plan, the
-Census and the Tracker sync from the registry itself.
+Tracker sync from the registry itself, the Census from the registry and the journals.
 
 **What the table says about `DEBT-01`.** The *Input/output* column traces the boundary that the
 hexagon requires: only *Outcomes*, the *Gate* and the track table are already on the right side of

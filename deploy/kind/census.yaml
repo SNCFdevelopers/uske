@@ -1,7 +1,7 @@
 # One census, started by hand, against the Harbor `up.sh harbor` fills (issue #116). The robot's
 # credentials come from the secret `uske-census`. No oracle on the bench: the report gives the
-# stored bypass, and leaves the in-service question open. knock's transit holds rebuilds waiting,
-# unstamped, to be promoted: it is no fleet.
+# stored bypass, and leaves the in-service question open. knock's transit holds rebuilds waiting
+# to be promoted: it is no fleet. The journals tell a stamped image uske placed from one it did not.
 apiVersion: argoproj.io/v1alpha1
 kind: Workflow
 metadata:
@@ -16,6 +16,15 @@ spec:
         imagePullPolicy: Never
         # Argo cannot read the entrypoint of an image that exists only on the node.
         command: [python, -m, uske]
-        args: [census, --skip-project, transit]
+        args: [census, --skip-project, transit, --results, "s3://uske/results"]
         envFrom:
           - secretRef: {name: uske-census}  # HARBOR_URL, HARBOR_USER, HARBOR_PASSWORD
+        env:  # the journals' bucket, as in deploy/base
+          - name: AWS_ACCESS_KEY_ID
+            valueFrom: {secretKeyRef: {name: uske-journal, key: accesskey}}
+          - name: AWS_SECRET_ACCESS_KEY
+            valueFrom: {secretKeyRef: {name: uske-journal, key: secretkey}}
+          - name: AWS_ENDPOINT_URL
+            valueFrom: {configMapKeyRef: {name: uske-journal, key: AWS_ENDPOINT_URL}}
+          - name: AWS_DEFAULT_REGION
+            valueFrom: {configMapKeyRef: {name: uske-journal, key: AWS_DEFAULT_REGION}}

@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import ClassVar
 from unittest import mock
 
-from uske import census, cli
+from uske import census, cli, events
 from uske.census import CensusError
 
 D1 = "sha256:" + "1" * 64
@@ -181,6 +181,89 @@ class Suspects(unittest.TestCase):
         self.assertEqual([a["digest"] for a in kept], [D2])
 
 
+def stamped(digest, *, policy="redis", source=D3, created="2026-09-10T08:00:05+00:00"):
+    image = artifact(digest, "hub/redis")
+    image["annotations"] = {
+        census.STAMP_KEY: policy,
+        census.IMPORT_KEY: "main",
+        census.VARIANT_KEY: "default",
+        census.SOURCE_KEY: source,
+        **({census.CREATED_KEY: created} if created else {}),
+    }
+    return image
+
+
+def line(digest, state="direct-placement", ts="2026-09-01T00:00:00Z", **keys):
+    return {"ts": ts, "digest": digest, "state": state, **keys}
+
+
+class Unrecorded(unittest.TestCase):
+    """The stamped images against the journal of the policy their stamp names."""
+
+    def split(self, fleet, lines):
+        missing, undetermined = census.unrecorded(fleet, lambda policy: lines)
+        return [a["digest"] for a in missing], [
+            (a["digest"], why) for a, why in undetermined
+        ]
+
+    def test_a_stamped_image_the_journal_does_not_know_is_apart_from_the_unstamped(
+        self,
+    ):
+        # D3, its source, was even judged: a verdict is not a placement
+        fleet = [stamped(D1), artifact(D2, "helios/app")]
+        self.assertEqual(self.split(fleet, [line(D3, "rejected")]), ([D1], []))
+        self.assertEqual([a["digest"] for a in census.suspects(fleet)], [D2])
+
+    def test_a_placement_line_clears_the_digest_it_records(self):
+        self.assertEqual(
+            self.split([stamped(D1)], [line(D3), line(D3, placed=D1)]), ([], [])
+        )
+
+    def test_an_exception_clears_the_image_and_what_is_made_from_its_source(self):
+        for digest in (D1, D3):
+            with self.subTest(digest=digest):
+                lines = [line(digest, census.EXCEPTION)]
+                self.assertEqual(self.split([stamped(D1)], lines), ([], []))
+
+    def test_an_image_older_than_the_journal_is_undetermined(self):
+        lines = [line(D3, ts="2026-09-10T08:00:06Z")]
+        missing, undetermined = self.split([stamped(D1)], lines)
+        self.assertEqual(missing, [])
+        self.assertIn("before the journal of redis began", undetermined[0][1])
+
+    def test_an_older_image_the_journal_records_is_settled(self):
+        """A rebuild held in transit is stamped before it is promoted."""
+        lines = [line(D3, placed=D1, ts="2026-09-10T08:00:06Z")]
+        self.assertEqual(self.split([stamped(D1)], lines), ([], []))
+
+    def test_an_unreadable_date_is_undetermined(self):
+        for created in (None, "yesterday", "2026-09-10T08:00:05"):
+            with self.subTest(created=created):
+                missing, undetermined = self.split(
+                    [stamped(D1, created=created)], [line(D3)]
+                )
+                self.assertEqual((missing, len(undetermined)), ([], 1))
+
+    def test_an_empty_journal_is_undetermined(self):
+        missing, undetermined = self.split([stamped(D1)], [])
+        self.assertEqual((missing, len(undetermined)), ([], 1))
+
+    def test_an_unreadable_journal_only_silences_its_own_policy(self):
+        def read(policy):
+            if policy == "nginx":
+                raise CensusError("nginx.jsonl:1: Expecting value")
+            return [line(D3)]
+
+        missing, undetermined = census.unrecorded(
+            [stamped(D1), stamped(D2, policy="nginx")], read
+        )
+        self.assertEqual([a["digest"] for a in missing], [D1])
+        self.assertEqual(
+            [(a["digest"], why) for a, why in undetermined],
+            [(D2, "nginx.jsonl:1: Expecting value")],
+        )
+
+
 class InService(unittest.TestCase):
     def test_splits_seen_from_unseen(self):
         answers = {
@@ -208,6 +291,22 @@ class InService(unittest.TestCase):
         self.assertEqual(captured["since"], "2026-09-05T12:00:00+00:00")
         self.assertEqual(captured["digest"], D1)
         self.assertEqual(captured["image_ref"], "helios/app:v1")
+
+    def test_the_oracle_receives_the_identity_the_stamp_carries(self):
+        queries = []
+
+        def ask(query):
+            queries.append(query["identity"])
+            return {"last_seen": None}
+
+        census.in_service([stamped(D1), artifact(D2, "helios/app")], ask, now=NOW)
+        self.assertEqual(
+            queries,
+            [
+                {"policy": "redis", "import": "main", "variant": "default"},
+                {"policy": None, "import": None, "variant": None},
+            ],
+        )
 
     def test_an_untagged_artifact_still_gets_a_readable_ref(self):
         captured = {}
@@ -278,6 +377,30 @@ class Report(unittest.TestCase):
         )
         self.assertTrue(any("not one artifact" in c for c in out["caveats"]))
 
+    def test_the_unrecorded_images_are_a_count_of_their_own(self):
+        fleet = [stamped(D1), stamped(D2), artifact(D3, "helios/app")]
+        out = census.report(
+            fleet,
+            census.suspects(fleet),
+            ([], fleet[2:], []),
+            compared=(fleet[:2], [(fleet[0], "why"), (fleet[1], "why")]),
+            unrecorded_split=(fleet[:1], [], fleet[1:2]),
+        )
+        self.assertEqual((out["bypass_stored"], out["bypass_in_service"]), (1, 0))
+        self.assertEqual(
+            out["unrecorded"],
+            {
+                "stored": 2,
+                "in_service": 1,
+                "not_in_service": 0,
+                "unknown": 1,
+                "bound": {"low": 1, "high": 2},
+            },
+        )
+        self.assertEqual(out["undetermined"], 2)
+        self.assertEqual(sum(c.endswith(": why") for c in out["caveats"]), 1)
+        self.assertTrue(any("1 of 2 unrecorded" in c for c in out["caveats"]))
+
 
 class CommandOracle(unittest.TestCase):
     """The command contract, exactly as KNOCK_USAGE_ORACLE_CMD speaks it."""
@@ -346,6 +469,61 @@ class Cli(unittest.TestCase):
         _, result = self.run_census("--known-repositories", path)
         self.assertEqual(result["suspect"], 0)
         self.assertFalse(any("upper bound" in c for c in result["caveats"]))
+
+    def test_without_a_journal_the_unrecorded_question_stays_open(self):
+        _, result = self.run_census()
+        self.assertIsNone(result["unrecorded"])
+        self.assertIsNone(result["undetermined"])
+        self.assertTrue(any("--results" in c for c in result["caveats"]))
+
+    def test_the_stamped_images_are_compared_with_the_journals(self):
+        """One placed, one not, one without a journal, one whose journal is unreadable."""
+        d4 = "sha256:" + "4" * 64
+
+        def image(digest, policy):
+            return {
+                **raw(digest),
+                "annotations": stamped(digest, policy=policy)["annotations"],
+            }
+
+        tree = {
+            "hub": {
+                "redis": [image(D1, "redis"), image(D2, "redis")],
+                "nginx": [image(D3, "nginx"), image(d4, "broken")],
+            }
+        }
+        oracle = (
+            'python3 -c "import sys,json;json.load(sys.stdin);'
+            "print(json.dumps({'last_seen':'2026-09-19T08:00:00Z'}))\""
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            wrap = events.Envelope("urn:uske:test", "redis", ()).wrap
+            Path(directory, "redis.jsonl").write_text(
+                json.dumps(wrap(line("sha256:" + "5" * 64, placed=D1))) + "\n"
+            )
+            Path(directory, "broken.jsonl").write_text("{\n")
+            out = os.path.join(directory, "suspects.json")
+            code, result = self.run_census(
+                "--results",
+                directory,
+                "--oracle-cmd",
+                oracle,
+                "--suspects-out",
+                out,
+                tree=tree,
+            )
+            written = json.loads(Path(out).read_text())
+        self.assertEqual(code, 0)
+        self.assertEqual(result["bypass_stored"], 0)
+        self.assertEqual(result["unrecorded"]["stored"], 1)
+        self.assertEqual(result["unrecorded"]["in_service"], 1)
+        self.assertEqual(result["undetermined"], 2)
+        self.assertEqual(
+            [(a["digest"], a["bypass"]) for a in written], [(D2, "unrecorded")]
+        )
+        caveats = " ".join(result["caveats"])
+        self.assertIn("no journal for policy 'nginx'", caveats)
+        self.assertIn("broken.jsonl:1", caveats)
 
     def test_missing_credentials_fail_before_touching_the_registry(self):
         with (

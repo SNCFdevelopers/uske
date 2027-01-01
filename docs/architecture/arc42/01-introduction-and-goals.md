@@ -28,7 +28,8 @@ subcommands read what they leave, decide what goes on, and write it down.
 - Have the placer hold what it builds in a transit, have it judged by its own digest, and return
   to the placer for promotion only what comes out as direct placement.
 - Append one line per outcome to a journal. Lines are appended, never rewritten.
-- Run a census of the registry: what is in it, minus what was admitted, gives the bypass.
+- Run a census of the registry: what is in it, minus what the journals record as placed, gives the
+  bypass.
 - Send the inventories signed by the placer to the vulnerability tracker, and remove from it what
   has left the registry.
 

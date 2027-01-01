@@ -40,6 +40,17 @@ every project private and creates a census robot in the secret `uske-census`. Th
 on all projects with only the `repository` and `artifact` list rights sees every project; scoped
 to some projects, it sees those and the public ones, and the census counts no further.
 
+With `--results`, the census also reads the journals, and reports the images `knock` stamped
+apart from the unstamped ones:
+
+| Key | What it counts | What to do |
+| --- | --- | --- |
+| `bypass_stored`, `bypass_in_service` | Images without `knock`'s stamp | Find the team that pushed them, and write a policy |
+| `unrecorded` | Stamped images whose policy's journal records neither a placement nor an exception: a direct `knock reconcile` | Find who ran `knock`, and let a screening judge the image |
+| `undetermined` | Stamped images the journal cannot settle: placed before it began, or it is absent or unreadable | Read the reason in `caveats` |
+
+`--suspects-out` names the images of the first two rows; its `bypass` key says which kind.
+
 The `regis` and `knock` packages on ghcr.io are public: `up.sh` pulls them without a token.
 
 [`deploy/base`](../../deploy/base) is the workflow; an overlay pins the images and names the repository to

@@ -8,7 +8,7 @@ What uske knows, how rebuilds and repairs flow, where decisions live, and where 
 each in its own image, by its command line, and `uske` reads the files they write. Only
 `uske screen`, which runs a whole screening outside the cluster, runs them itself, by their command
 lines too, and reads nothing else from them than their files and exit codes. It knows **Harbor** by its
-API (`census`: enumerate the registry, subtract what was admitted, count the bypass) and
+API (`census`: enumerate the registry, subtract what the journals record as placed, count the bypass) and
 **Dependency-Track** (`dt-*`: send the SBOMs `knock` signed, retire what left the registry).
 
 A policy's track names its playbook: `admission-track: derogation` is judged with
