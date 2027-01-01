@@ -15,7 +15,7 @@ from pydantic import AfterValidator, Field, ValidationError, model_validator
 
 from uske import events, journal
 from uske.gate import first_error
-from uske.outcomes import Outcome
+from uske.outcomes import RENAMED_TIERS, Outcome
 
 TS = "%Y-%m-%dT%H:%M:%SZ"
 # the keys uske writes (results.ResultLine); any other key is rendered as found
@@ -92,6 +92,11 @@ def _parse(name: str, number: int, text: str, event: bool = False) -> dict:
         FlatLine.model_validate(line)
     except ValidationError as exc:
         raise JournalError(f"{where}: {first_error(exc)}") from exc
+    # by hand only: the journal keeps its old lines, a policy repository's file can be fixed
+    if not event and line["state"] in RENAMED_TIERS:
+        raise JournalError(
+            f"{where}: state {line['state']!r} is now named {RENAMED_TIERS[line['state']]!r}"
+        )
     return line
 
 

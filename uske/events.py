@@ -30,7 +30,7 @@ TYPES = (DECISION, PLACEMENT)
 # versioned by its file name: a breaking change to `data` gets a new file, never an edit
 DATASCHEMA = (
     "https://raw.githubusercontent.com/SNCFdevelopers/uske/main/"
-    "docs/reference/schemas/journal-data-v1.schema.json"
+    "docs/reference/schemas/journal-data-v2.schema.json"
 )
 CONTENT_TYPE = "application/json"
 # the attributes uske writes, in this order; `id` is the hash of all the others
@@ -74,7 +74,7 @@ class JournalData(BaseModel):
     model_config = ConfigDict(
         strict=True,
         extra="allow",  # a line written by hand may carry keys of its own
-        title="uske journal line data, version 1",
+        title="uske journal line data, version 2",
         json_schema_extra={
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "$id": DATASCHEMA,

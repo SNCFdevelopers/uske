@@ -247,8 +247,8 @@ the bucket:
 3. Open a merge request, and merge it once it is approved.
 4. Wait for the next screening. Its `import` step copies each new line into the journal, dated
    when it imports it (`ts`), with your date kept in `ts_origin` and the screening's name in
-   `run`. A line already imported is not imported again. An unreadable file fails the screening
-   before any child.
+   `run`. A line already imported is not imported again. An unreadable file, or a state since
+   renamed (`quarantine`, now `rejected`), fails the screening before any child.
 
 A line merged while a screening runs is not seen by that screening: it judges from the commit it
 checked out. The next screening imports the line; in the meantime, the running one may still place
