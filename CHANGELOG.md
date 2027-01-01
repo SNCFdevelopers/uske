@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.1](https://github.com/SNCFdevelopers/uske/compare/v0.16.0...v0.16.1) (2027-01-01)
+
+
+### Documentation
+
+* point the GitHub screening guide at [@v0](https://github.com/v0).16 ([#199](https://github.com/SNCFdevelopers/uske/issues/199)) ([e5c2042](https://github.com/SNCFdevelopers/uske/commit/e5c20423f05c9939cede24606df9c108790c2997))
+
 ## [0.16.0](https://github.com/SNCFdevelopers/uske/compare/v0.15.1...v0.16.0) (2027-01-01)
 
 
