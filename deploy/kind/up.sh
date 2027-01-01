@@ -296,7 +296,7 @@ if ! kubectl -n "$NS" get secret registry-tls >/dev/null 2>&1; then
   cat "$tls/ca.crt" >> "$tls/bundle.pem"
   kubectl -n "$NS" create secret tls registry-tls --cert="$tls/tls.crt" --key="$tls/tls.key"
   kubectl -n "$NS" create secret generic registry-ca --from-file=bundle.pem="$tls/bundle.pem"
-  docker run --rm -e COSIGN_PASSWORD= -v "$tls:/keys" -w /keys --entrypoint cosign "$KNOCK" \
+  docker run --rm -u "$(id -u):$(id -g)" -e COSIGN_PASSWORD= -v "$tls:/keys" -w /keys --entrypoint cosign "$KNOCK" \
     generate-key-pair >/dev/null
   kubectl -n "$NS" create secret generic uske-knock-key \
     --from-file=cosign.key="$tls/cosign.key" --from-file=cosign.pub="$tls/cosign.pub"
