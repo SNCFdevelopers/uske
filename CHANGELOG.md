@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.15.0](https://github.com/SNCFdevelopers/uske/compare/v0.14.0...v0.15.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **gate:** replay a changed playbook on the images already placed ([#184](https://github.com/SNCFdevelopers/uske/issues/184))
+* **gate:** judge an image again when its playbook or track changes ([#182](https://github.com/SNCFdevelopers/uske/issues/182))
+
+### Features
+
+* count the images knock placed without uske ([#180](https://github.com/SNCFdevelopers/uske/issues/180)) ([5b0ac99](https://github.com/SNCFdevelopers/uske/commit/5b0ac997063eb937075dc8482aa484b9e077dc12))
+* **gate:** hand knock an exception recorded in the journal ([#185](https://github.com/SNCFdevelopers/uske/issues/185)) ([c8732bf](https://github.com/SNCFdevelopers/uske/commit/c8732bf5899226b889b6a23b3ca94b1ec88f6bbc))
+* **gate:** judge an image again when its playbook or track changes ([#182](https://github.com/SNCFdevelopers/uske/issues/182)) ([c61587b](https://github.com/SNCFdevelopers/uske/commit/c61587b4cd2df21440426d8b96196672474ae76f))
+* **gate:** renew a verdict before readers refuse it for its age ([#187](https://github.com/SNCFdevelopers/uske/issues/187)) ([969a4fa](https://github.com/SNCFdevelopers/uske/commit/969a4fabe47223ac566fe47d4a77ddb16d6cf177))
+* **gate:** replay a changed playbook on the images already placed ([#184](https://github.com/SNCFdevelopers/uske/issues/184)) ([6eba3ca](https://github.com/SNCFdevelopers/uske/commit/6eba3ca3c75c1689c66f6ffdad221e319f1ccd5d))
+* **journal:** refuse an exception without a person or a rationale ([#181](https://github.com/SNCFdevelopers/uske/issues/181)) ([32d001c](https://github.com/SNCFdevelopers/uske/commit/32d001c5c64ede6fc9b4606708d2f040b1ade7bf))
+* move to knock 0.23.0 ([#186](https://github.com/SNCFdevelopers/uske/issues/186)) ([f181100](https://github.com/SNCFdevelopers/uske/commit/f1811001cddfc378f890d96771194b188fc52757))
+
+
+### Bug Fixes
+
+* **bench:** tell knock's image signature from an attestation ([#172](https://github.com/SNCFdevelopers/uske/issues/172)) ([aa64497](https://github.com/SNCFdevelopers/uske/commit/aa64497288fb1eb2d445c942fd01ec5efc75df06))
+* **gate:** record every refused transform version ([#183](https://github.com/SNCFdevelopers/uske/issues/183)) ([839ac65](https://github.com/SNCFdevelopers/uske/commit/839ac653f6e7d3839f8e2fdefbe758dd49766e7e))
+* **gate:** write the journal lines of one step by time ([#186](https://github.com/SNCFdevelopers/uske/issues/186)) ([f181100](https://github.com/SNCFdevelopers/uske/commit/f1811001cddfc378f890d96771194b188fc52757))
+
 ## [0.14.0](https://github.com/SNCFdevelopers/uske/compare/v0.13.0...v0.14.0) (2027-01-01)
 
 
