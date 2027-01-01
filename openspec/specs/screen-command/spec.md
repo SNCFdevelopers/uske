@@ -169,31 +169,27 @@ approved, ordered, promoted, and its outcome, `ok` or `failed`.
 
 ### Requirement: The report outlives the command
 
-For each judged digest, `uske screen` SHALL copy the HTML and Markdown reports that the judge
+For each judged digest, `uske screen` SHALL copy the JSON, HTML and Markdown reports that the judge
 wrote under `--results`, at `reports/<policy>/<digest>/<name>.<ext>`, before writing the line
-that cites them.
+that cites them. `<name>` is set by `journal-storage` (*A report is named after its judgment*).
 
-`<name>` SHALL be the screening's epoch, or, if a report of that name already exists for that
-digest, the first free name among `<epoch>-2`, `<epoch>-3`, and so on. A file that
-already exists under `reports/` MUST NOT be rewritten. The Markdown and the HTML of the same judging
-SHALL carry the same `<name>`.
-
-The line SHALL cite the Markdown if it exists, the HTML otherwise, by a path relative to `--results`.
+The line SHALL cite the Markdown if it exists, else the HTML, else the JSON, by a path relative to
+`--results`.
 
 #### Scenario: A report cited by a relative path
 
-- **GIVEN** a judge that writes `report.html` and `report.md`, and `--epoch 20261017T050000Z`
+- **GIVEN** a judge that writes `report.json`, `report.html` and `report.md`
 - **WHEN** `uske screen` records the verdict of digest `sha256:abc…` of policy `p`
-- **THEN** `reports/p/sha256:abc…/20261017T050000Z.md` exists under `--results`, and the line carries
-  that path as `report`
+- **THEN** `reports/p/sha256:abc…/<sha256 of report.json>.md` exists under `--results`, and the line
+  carries that path as `report`
 
 #### Scenario: A digest judged again under the same epoch
 
-- **GIVEN** an `inconclusive` line that cites `reports/p/sha256:abc…/20261017T050000Z.md`
-- **WHEN** `uske screen` judges `sha256:abc…` again with the same `--epoch` and the same `--run`
+- **GIVEN** an `inconclusive` line on `sha256:abc…` that cites a report
+- **WHEN** `uske screen` judges `sha256:abc…` again with the same `--epoch` and the same `--run`,
+  and the judge writes another report
 - **THEN** the file cited by the first line keeps its content
-- **AND** the new line cites `reports/p/sha256:abc…/20261017T050000Z-2.md`, the report of its
-  own judging
+- **AND** the new line cites the report of its own judging
 
 ### Requirement: A policy name never names a path
 

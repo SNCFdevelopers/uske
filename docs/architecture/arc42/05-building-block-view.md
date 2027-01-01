@@ -2,7 +2,7 @@
 
 > LEAN level: level 1 only, as a diagram and a table. A block is a group of `uske/` modules, or
 > the `deploy/base` workflow; none goes down to file level more than needed — the package has
-> twelve flat modules, and most blocks have only one.
+> flat modules, and most blocks have only one.
 
 ## Whitebox Overall System
 
@@ -20,15 +20,17 @@ flowchart TD
   P["Gate<br><code>gate.py</code>"]:::pure
   I["Outcomes<br><code>outcomes.py</code>"]:::pure
   Pol["Policies<br><code>policies.py</code>, <code>playbooks.py</code>"]
+  Rep["Judged reports<br><code>reports.py</code>"]
   J["Journal<br><code>results.py</code>, <code>journal.py</code>, <code>decisions.py</code>"]
   R["Census<br><code>census.py</code>"]
   Sy["Tracker sync<br><code>dtsync.py</code>"]
   WP -->|"one per policy"| WC
   WP -->|"command line"| S
   WC -->|"command line"| S
-  S --> P & I & Pol & J & R & Sy
+  S --> P & I & Pol & J & R & Sy & Rep
   S -.->|"deferred import"| Sc
-  Sc --> S & P & Pol & J
+  Sc --> S & P & Pol & J & Rep
+  Rep --> J
   P --> I & Pol & J
   J --> I
   Sy --> Pol
@@ -48,6 +50,7 @@ leave the Workflows.
 | **Gate** | Return the plan minus the withheld operations, refused or inconclusive; count the attempts of a rebuild and close a refused source | `uske/gate.py` | Outcomes, Policies, Journal (the latest states, already read) | IF-03, through the plan that the subcommands pass to it | **no** |
 | **Policies** | Read the policies; find a track's playbook by its file name, and refuse a playbooks directory `uske` could not classify | `uske/policies.py`, `uske/playbooks.py` | — | IF-02 | read-only |
 | **Journal** | Write one line per decision, append-only and forward-only, to a directory or to immutable segments under an S3 prefix; refuse a line that another run wrote over since this one started; read the journal back for a person | `uske/results.py`, `uske/journal.py`, `uske/decisions.py` | Outcomes | IF-07, IF-08 | yes |
+| **Judged reports** | Name a report after its JSON, keep it with what a person opens, give the citation its line carries, and find the JSON `knock` signs: the one the digest's last judgment cites | `uske/reports.py` | Journal (its storage) | IF-03, IF-08 | yes |
 | **Census** | Count the bypass: what is in the registry, minus what went through the gate, then ask for the usage of the suspects only | `uske/census.py` | — | IF-05, IF-09 | yes |
 | **Tracker sync** | Send the signed inventories to the vulnerability tracker, after verifying their signature; remove what has left the registry | `uske/dtsync.py` | Policies | IF-06 | yes |
 

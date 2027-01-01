@@ -31,8 +31,9 @@ remediation orders (`remediate:` and `--applied-out`); an older one refuses the 
 Each approved operation, and each held image `uske` approves, hands `knock` the regis report its
 digest was judged on (`evidence.report`, a JSON copied from the results under `evidence/` beside
 the approved file). `knock` signs that report on what it admits, with the verdict (a SLSA VSA), and
-admits nothing without it. `uske` keeps the JSON of every report it cites, under the same name. A
-source whose report is gone is withheld and recorded `inconclusive` (`uske/report-missing`): the
+admits nothing without it. `uske` keeps the JSON of every report it cites, under the same name: the
+sha256 of that JSON. The report handed over is the one the digest's last judgment cites, never an
+earlier one. A source whose report is gone, or whose last line cites none, is withheld and recorded `inconclusive` (`uske/report-missing`): the
 next screening judges it again.
 
 An image goes through the transit, held and judged before it is placed, for one of two reasons:

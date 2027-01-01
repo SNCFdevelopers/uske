@@ -13,7 +13,6 @@ digest and is withheld.
 from __future__ import annotations
 
 import copy
-from pathlib import PurePosixPath
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -130,29 +129,6 @@ def prepare(policy: Policy) -> dict:
     doc = copy.deepcopy(policy.document)
     doc.setdefault("spec", {})["admit"] = True
     return doc
-
-
-def judged_report(lines: list[dict], digest: str) -> str | None:
-    """The report `digest` was last judged on, as its line cites it.
-
-    A closing line (`rebuilt`) cites the held image's report, and a placement line (`placed`)
-    judges nothing: neither is the digest's own judgment.
-    """
-    found = None
-    for line in lines:
-        if (
-            line.get("digest") == digest
-            and line.get("report")
-            and not line.get("rebuilt")
-            and not line.get("placed")
-        ):
-            found = line["report"]
-    return found
-
-
-def report_json(report: str) -> str:
-    """The JSON a cited report was rendered from: kept beside it, under the same name."""
-    return str(PurePosixPath(report).with_suffix(".json"))
 
 
 def operations(plan: dict, policy: Policy) -> list[dict]:

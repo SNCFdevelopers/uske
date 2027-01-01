@@ -126,12 +126,11 @@ went through, whatever its verdicts (`rejected` and `inconclusive` included); 1 
 (a missing tool, a journal write, the hook, `--apply-plan` or `promote`), after the others were
 screened; 2 for a usage error. A missing tool is checked before anything is written.
 
-Reports are copied to `reports/<policy>/<digest>/<epoch>.<ext>`, relative to `--results`. When
-the digest already has a report under that epoch, as when a second attempt of the same run judges
-an `inconclusive` digest again, the copy takes the first free name, `<epoch>-2`, `<epoch>-3` and so
-on: a cited report is never rewritten. The run stays on the line, in `run`. The journal line cites
-the Markdown one (the HTML without it) by that relative path, so the journal can travel in a git
-repository.
+Reports are kept at `reports/<policy>/<digest>/<name>.<ext>`, relative to `--results`, where
+`<name>` is the sha256 of the JSON `regis` wrote: each judgment has its own name, and a kept report
+is never rewritten. The date and the run are on the journal line, in `ts` and `run`. The line cites
+the Markdown one (the HTML without it, else the JSON) by that relative path, so the journal can
+travel in a git repository. To check a JSON report, compare `sha256sum` with its name.
 
 ## The workflow
 
@@ -180,9 +179,9 @@ The overlay must provide:
 A policy's journal is a series of immutable segments,
 `<prefix>/<policy>/<UTC timestamp>-<run>-<random>.jsonl`, read in key order. Each write adds one
 segment; nothing is rewritten or deleted. The reports a line cites go under
-`<prefix>/reports/<policy>/<digest>/`, before the line. They carry the name of the `run`; when a
-policy is relaunched under the same `run` and judges a digest again, the second report takes
-`<run>-2`, and the new line cites that one.
+`<prefix>/reports/<policy>/<digest>/`, before the line. They are named as
+[in a local screening](#screen-locally): a policy relaunched under the same `run` never
+meets an earlier report.
 
 One writer per journal: the child's lock, `policy-<name>`, and the `CronWorkflow`'s
 `concurrencyPolicy: Forbid`. The lock is a namespace resource: run **one namespace per journal

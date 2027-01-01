@@ -17,6 +17,7 @@ the French term the people who decide use. This is the glossary of
 | playbook | | The rules that the judge applies, and the tiers they lead to. French: Jeu de règles, *playbook*. |
 | digest | | The identifier of an image by its content. A verdict applies to a digest, not to a tag. French: Empreinte, *digest*. |
 | verdict | | What the judge says of an image, by digest, against one playbook: the tier reached and the result of each rule. `uske` reduces it to an outcome. French: Verdict. |
+| judged report | | The report the judge wrote for one judgment of a digest, kept beside the journal under the sha256 of its JSON. A journal line cites it, and the placer signs it on what it admits. French: Rapport jugé. |
 | outcome | | What `uske` makes of a verdict for an image: direct placement, remediation required, rejected or inconclusive. French: Issue. |
 | state | | The `state` key of a journal line. A state written by `uske` is an outcome (`direct-placement`, `remediation-required`, `rejected`, `inconclusive`); a person may also write a line by hand with a state of their own, `placed-by-exception` or `abandoned`, which records an arbitration. A reopening is also written by hand, but under the `inconclusive` state (reason `uske/reopened`). A placement line repeats its source's state and adds the `placed` key. French: État, `state`. |
 | tier | | The name that the playbook gives to its verdict; `uske` reduces it to an outcome. French: Tier. |
