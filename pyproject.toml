@@ -8,8 +8,16 @@ license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.12"
 dependencies = [
     "boto3>=1.35.36",
+    "opentelemetry-api>=1.40",
     "pydantic>=2.14.4",
     "pyyaml>=6.0.2",
+]
+
+# What sends the telemetry (docs/reference/telemetry.md). Without it, the API above does nothing.
+[project.optional-dependencies]
+otel = [
+    "opentelemetry-exporter-otlp-proto-http>=1.40",
+    "opentelemetry-sdk>=1.40",
 ]
 
 [project.scripts]
@@ -21,10 +29,14 @@ build-backend = "hatchling.build"
 
 [dependency-groups]
 dev = [
+    "uske[otel]",
     "pytest>=9.1.1",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.1",
 ]
+
+[tool.uv.sources]
+uske = { workspace = true }
 
 [tool.ruff]
 # `*.md`: ruff >= 0.16 formats Python blocks in Markdown files. Those of archived OpenSpec

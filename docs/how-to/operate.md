@@ -251,6 +251,26 @@ containers:
 Give `GITHUB_TOKEN` `issues: write` on the mapped repositories, never more: a GitHub App
 installation is best. Run one replica: the adapter applies one request at a time.
 
+### Know that a policy is no longer screened
+
+A stopped `uske` looks like a healthy one. To be alerted, give the workflow the address of your
+OpenTelemetry collector, then build the alert
+[Policy not screened](../reference/telemetry.md#policy-not-screened) in your backend:
+
+```bash
+kubectl -n uske create configmap uske-telemetry \
+  --from-literal=OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
+```
+
+When the alert fires, in this order:
+
+1. `argo -n <ns> cron get uske`: resume the `CronWorkflow` if it is suspended.
+2. `argo -n <ns> list`: read the `summary` step of the last `uske-screening`, which names the failed
+   policies, then the child of that policy.
+3. If that child succeeded, the signal was lost on its way: check the address in `uske-telemetry`,
+   then the collector's log. The step that sends the signal says why it failed, but its log goes
+   with its pod.
+
 ### Close or reopen an image by hand
 
 A closure (`placed-by-exception`, `abandoned`, an arbitrated `rejected`) or a reopening

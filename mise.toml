@@ -30,6 +30,9 @@ kubectl = "1.38.0"
 kind = "0.33.0"
 helm = "3.22.2"
 jq = "1.8.1"
+# `mise run lint` runs the tests of the bench's alert rules with promtool, at the version
+# deploy/kind/telemetry.yaml runs.
+"aqua:prometheus/prometheus" = "3.17.0"
 
 # Task runner (ADR-0031, tasks.runner: mise). The CI calls these tasks: `mise tasks` lists them.
 # setup, test, lint, build and check are the five names every repository answers.
@@ -43,7 +46,7 @@ npm ci
 """
 
 [tasks.lint]
-description = "ruff, then the manifests rendered by kustomize, validated by argo and read by their test"
+description = "ruff, the manifests rendered by kustomize, validated by argo and read by their test, then the alert rules"
 run = """
 uv run ruff check .
 uv run ruff format --check .
@@ -52,6 +55,7 @@ trap 'rm -rf "$d"' EXIT
 kubectl kustomize deploy/kind > "$d/uske.yaml"
 argo lint --offline "$d/uske.yaml"
 uv run python -m pytest --no-cov -q tests/test_manifests.py
+promtool test rules deploy/kind/telemetry/alerts.test.yml
 """
 
 [tasks.test]

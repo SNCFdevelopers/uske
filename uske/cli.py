@@ -36,6 +36,7 @@ from uske import (
     reports,
     results,
     standing,
+    telemetry,
 )
 
 
@@ -1022,30 +1023,46 @@ def cmd_screen(args) -> None:
     since = _now()
     instance = "" if args.judge_only else instance_of(args)  # judging writes no line
     failed = []
-    for policy in found:
-        summary = screen.screen_policy(
-            policy,
-            work,
-            args.results,
-            Path(args.playbooks),
-            args.transit,
-            epoch,
-            args.run_id,
-            tools,
-            os.environ.get("USKE_AFTER_RECORD") or None,
-            args.judge_only,
-            since,
-            instance,
-        )
-        if args.judge_only:
-            for line in summary["lines"]:
-                _json(line)
-        else:
-            _json(summary)
-        if summary["outcome"] != "ok":
-            failed.append(policy.name)
+    with telemetry.session(instance) as meter:
+        for policy in found:
+            summary = screen.screen_policy(
+                policy,
+                work,
+                args.results,
+                Path(args.playbooks),
+                args.transit,
+                epoch,
+                args.run_id,
+                tools,
+                os.environ.get("USKE_AFTER_RECORD") or None,
+                args.judge_only,
+                since,
+                instance,
+            )
+            if args.judge_only:
+                for line in summary["lines"]:
+                    _json(line)
+            else:
+                _json(summary)
+            if summary["outcome"] != "ok":
+                failed.append(policy.name)
+            elif not args.judge_only:  # a check of a pull request is not a pass
+                telemetry.screened(meter, policy.name)
     if failed:
         raise Failure(f"screening failed for: {', '.join(failed)}")
+
+
+def cmd_screened(args) -> None:
+    """The workflow's mark of a successful pass. The policy is judged and placed: never fails."""
+    if not telemetry.enabled(os.environ):
+        return
+    try:
+        instance = instance_of(args)
+    except Failure as exc:
+        print(f"telemetry: off: {exc}", file=sys.stderr)
+        return
+    with telemetry.session(instance) as meter:
+        telemetry.screened(meter, args.policy_name)
 
 
 SCREEN_EPILOG = """\
@@ -1068,6 +1085,9 @@ environment:
   USKE_INSTANCE      the URI naming this installation, unless --instance: the CloudEvents
                      source of every journal line. Not read by --judge-only.
                        USKE_INSTANCE=https://github.com/acme/policies
+  OTEL_EXPORTER_OTLP_ENDPOINT
+                     an OpenTelemetry collector, told when each policy went through. Needs the
+                     extra `otel`. Unset, nothing is sent (docs/reference/telemetry.md).
 
 Paths are handed to the tools as uske sees them: a container mounts them at the same path.
 An unreadable policy file under --policies is reported `skipped:` and leaves the exit code as is.
@@ -1608,6 +1628,15 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--results", required=True)
     s.add_argument("--digests", required=True, help="as `renew-plan` gives them")
     s.set_defaults(run=cmd_renew_pending)
+
+    s = sub.add_parser(
+        "screened",
+        help="tell the OpenTelemetry collector that a policy's pass succeeded; without an "
+        "endpoint, do nothing. Never fails",
+    )
+    s.add_argument("--policy-name", required=True)
+    s.add_argument("--instance", help="as for `record`")
+    s.set_defaults(run=cmd_screened)
 
     s = sub.add_parser(
         "renew",
