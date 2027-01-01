@@ -16,6 +16,37 @@
       "title": "Evidence",
       "type": "object"
     },
+    "PlacementException": {
+      "additionalProperties": false,
+      "description": "The decision of a person to place an image despite its verdict.",
+      "properties": {
+        "by": {
+          "description": "The person who decided.",
+          "minLength": 1,
+          "title": "By",
+          "type": "string"
+        },
+        "why": {
+          "description": "The rationale of the decision.",
+          "minLength": 1,
+          "title": "Why",
+          "type": "string"
+        },
+        "at": {
+          "description": "When the person decided: an RFC 3339 date and time, with its time zone.",
+          "format": "date-time",
+          "title": "At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "by",
+        "why",
+        "at"
+      ],
+      "title": "PlacementException",
+      "type": "object"
+    },
     "PlannedOperation": {
       "additionalProperties": false,
       "properties": {
@@ -79,6 +110,18 @@
           ],
           "default": null,
           "description": "Written by the orchestrator on an approved operation: what it was judged on. Not part of the key. Required when the policy admits: without it, or when the report judged another digest, the operation is withheld."
+        },
+        "exception": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlacementException"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Written by the orchestrator: a person places this image despite its verdict. Not part of the key. knock places and stamps the image without admitting it, even when the policy admits, and signs the exception on the placed digest. Exclusive with `evidence` and `remediate`. An image that staging would hold is withheld (`exception-staged`): the exception names the source digest, not the built one."
         },
         "remediated": {
           "default": false,
