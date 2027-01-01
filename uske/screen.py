@@ -127,6 +127,7 @@ class _Paths:
         self.staged_lines = work / "staged-lines" / name
         self.staged = work / "staged" / f"{name}.json"
         self.staged_approved = work / "staged" / f"{name}.approved.json"
+        self.staged_approve_lines = work / "staged-approve-lines" / f"{name}.json"
         self.applied = work / "applied" / f"{name}.json"
         self.replay = work / "replay" / name
         self.rejudgments = work / "verdicts" / f"{name}.json"
@@ -144,6 +145,7 @@ class _Paths:
             self.approve_lines,
             self.staged,
             self.staged_approved,
+            self.staged_approve_lines,
             self.applied,
             self.rejudgments,
             self.signed,
@@ -274,12 +276,13 @@ class _Screening:
                 "recorded inconclusive (uske/no-transit): pass --transit to have them repaired",
                 file=sys.stderr,
             )
-        if count["discarded"].get("report-missing"):
-            print(
-                f"warning: {name}: {count['discarded']['report-missing']} source(s) without a "
-                "judged report to hand knock, recorded inconclusive (uske/report-missing)",
-                file=sys.stderr,
-            )
+        for cause in ("report-missing", "report-altered"):
+            if count["discarded"].get(cause):
+                print(
+                    f"warning: {name}: {count['discarded'][cause]} source(s) without a "
+                    f"judged report to hand knock, recorded inconclusive (uske/{cause})",
+                    file=sys.stderr,
+                )
         # record-approve
         self.record("record-approve", lines=p.approve_lines)
         placed = not count["approved"] or self.place(count, playbook)
@@ -420,9 +423,17 @@ class _Screening:
         self.record("record-held", lines=p.staged_lines)
         # approve
         approved, count = approve_staged(
-            self.policy, self.results, p.staged, p.staged_approved.parent
+            self.policy,
+            self.results,
+            p.staged,
+            p.staged_approved.parent,
+            self.run,
+            p.staged_approve_lines,
         )
         p.staged_approved.write_text(json.dumps(approved, indent=2))
+        # record-withheld
+        if count["withheld"]:
+            self.record("record-withheld", lines=p.staged_approve_lines)
         if not count["approved"]:
             return
         # promote

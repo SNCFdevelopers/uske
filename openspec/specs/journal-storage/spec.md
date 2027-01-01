@@ -34,7 +34,8 @@ the same lines in the same order for the same writes.
 
 `<name>` SHALL be the sha256, in hexadecimal, of the JSON report the judge wrote, in the cluster
 as outside it. The JSON and its readable forms SHALL carry the same name. A file that already
-exists under `reports/` MUST NOT be rewritten. The reports SHALL be written before the line that
+exists under `reports/` MUST NOT be rewritten, except a JSON whose sha256 is not its name: keeping
+the same judgment again SHALL replace it. The reports SHALL be written before the line that
 cites them.
 
 The report handed to the placer SHALL be the JSON of the report that the last judgment of the
@@ -57,6 +58,29 @@ an earlier judgment is never handed over.
   digest that cites none
 - **WHEN** the plan is approved
 - **THEN** the operation is withheld, reason `uske/report-missing`
+
+### Requirement: A report is checked against its name when it is read back
+
+The sha256 of a JSON report SHALL be compared with its name each time it is read from the storage. A
+report that does not match MUST NOT be handed to the placer, neither as the evidence of an admission
+nor for a re-judgment, and MUST NOT be replayed. Its operation SHALL be withheld, reason
+`uske/report-altered`, and the image recorded `inconclusive`, so that it is judged again. When the
+altered report is a held image's, its source SHALL be recorded too, with `rebuilt`.
+
+#### Scenario: A kept report was altered
+
+- **GIVEN** a `direct-placement` line, and a cited JSON whose content was changed since
+- **WHEN** the plan is approved
+- **THEN** the operation is withheld, and the source recorded `inconclusive`, reason
+  `uske/report-altered`
+- **AND** the next screening judges it again, and its report can be read, even when it is the same
+
+#### Scenario: A held image's report was altered
+
+- **GIVEN** a held image judged `direct-placement`, and its JSON changed since
+- **WHEN** the held images are approved
+- **THEN** it is not promoted, and the image and its source are recorded `inconclusive`, reason
+  `uske/report-altered`
 
 ### Requirement: A write adds a segment and rewrites none
 

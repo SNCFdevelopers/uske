@@ -388,6 +388,15 @@ nothing is signed, the screening says what to configure, and the verdict stays d
 - **THEN** the image is recorded `inconclusive`, reason `uske/report-missing`, and no verdict is
   signed on it
 
+#### Scenario: The kept report was altered
+
+- **GIVEN** a placed image to replay, or whose verdict is still to sign, and a kept report whose
+  sha256 is not its name
+- **WHEN** the next screening runs
+- **THEN** the image is recorded `inconclusive` once, reason `uske/report-altered`, and no verdict is
+  signed on it
+- **AND** the next renewal analyzes it, whatever the age of its findings
+
 #### Scenario: A rule reads an analyzer the report does not have
 
 - **GIVEN** a placed image, and a playbook whose new critical rule stays incomplete on its report

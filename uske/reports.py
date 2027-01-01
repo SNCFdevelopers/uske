@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path, PurePosixPath
 
-from uske import journal, results
+from uske import gate, journal, results
 
 # What a line cites, in order: what a person opens first, else the JSON itself.
 _CITED = ("md", "html", "json")
@@ -25,6 +25,19 @@ def _last_judgment(lines: list[dict], digest: str) -> dict:
     return found
 
 
+class NoReport(Exception):
+    """No report to rely on: the journal reason that says why."""
+
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
+
+
+def _genuine(key: str, body: bytes) -> bool:
+    """Whether a kept JSON is the one its name was given for."""
+    return hashlib.sha256(body).hexdigest() == PurePosixPath(key).stem
+
+
 class JudgedReports:
     """One policy's reports in a store, at `reports/<policy>/<digest>/<sha256 of the JSON>.<ext>`.
 
@@ -32,6 +45,9 @@ class JudgedReports:
     writes nothing, and another one never meets it. The name needs no access to the journal: a
     step without its credentials keeps reports in a local directory, and the step that records
     the lines transfers them, before the lines that cite them.
+
+    The name is also the proof: the JSON is checked against it each time it is read back, and one
+    that does not match is never returned.
     """
 
     def __init__(self, store: journal.DirStore | journal.S3Store, policy: str):
@@ -41,6 +57,13 @@ class JudgedReports:
     def _put(self, key: str, body: bytes) -> None:
         if not self.store.report_exists(key):
             self.store.put_report(key, body)
+        elif (
+            key.endswith(".json")
+            and _genuine(key, body)
+            and not _genuine(key, self.store.get_report(key))
+        ):
+            # altered since: left there, the same judgment made again could never be read
+            self.store.put_report(key, body, replace=True)
 
     def keep(self, digest: str, report: Path) -> str | None:
         """Keep the regis JSON `report` and its readable forms, beside it under the same name.
@@ -66,13 +89,20 @@ class JudgedReports:
             if PurePosixPath(key).is_relative_to(self.root):
                 self._put(key, source.get_report(key))
 
-    def evidence(self, lines: list[dict], digest: str) -> bytes | None:
-        """The JSON the last judgment of `digest` rests on, or None when it cites none or it is
-        gone: never the report of an earlier judgment."""
-        cited = _last_judgment(lines, digest).get("report")
-        return self.read(cited) if cited else None
+    def evidence(self, lines: list[dict], digest: str) -> bytes:
+        """The JSON the last judgment of `digest` rests on, never the report of an earlier one.
+        NoReport when it cites none, or as `read` says."""
+        return self.read(_last_judgment(lines, digest).get("report"))
 
-    def read(self, cited: str) -> bytes | None:
-        """The JSON of the report a line cites, or None when it is gone."""
+    def read(self, cited: str | None) -> bytes:
+        """The JSON of the report a line cites. NoReport when it cites none, when the report is
+        gone, or when its content is not the one it was named after."""
+        if not cited:
+            raise NoReport(gate.REPORT_MISSING)
         key = str(PurePosixPath(cited).with_suffix(".json"))
-        return self.store.get_report(key) if self.store.report_exists(key) else None
+        if not self.store.report_exists(key):
+            raise NoReport(gate.REPORT_MISSING)
+        body = self.store.get_report(key)
+        if not _genuine(key, body):
+            raise NoReport(gate.REPORT_ALTERED)
+        return body

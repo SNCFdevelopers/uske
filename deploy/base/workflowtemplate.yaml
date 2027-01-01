@@ -660,8 +660,22 @@ spec:
                     approve --policy {{workflow.parameters.path}} --results {{workflow.parameters.results}}
                     --staged /work/staged/{{workflow.parameters.name}}.json
                     --out /work/staged/{{workflow.parameters.name}}.approved.json
+                    --lines-out /work/staged-approve-lines/{{workflow.parameters.name}}.json
+                    --run "{{workflow.parameters.run}}"
               artifacts:
                 - {name: work, from: "{{steps.record.outputs.artifacts.work}}"}
+        - - name: record-withheld  # sound, but its report is gone or altered: judged again
+            template: record
+            when: "{{=jsonpath(steps.approve.outputs.result, '$.withheld') > 0}}"
+            arguments:
+              parameters:
+                - name: args
+                  value: >-
+                    record --policy {{workflow.parameters.path}} --results {{workflow.parameters.results}}
+                    --since {{workflow.parameters.epoch}} --run "{{workflow.parameters.run}}"
+                    --lines /work/staged-approve-lines/{{workflow.parameters.name}}.json
+              artifacts:
+                - {name: work, from: "{{steps.approve.outputs.artifacts.work}}"}
         - - name: promote  # the prepared policy, with admit: promote signs what it places
             template: knock
             when: "{{=jsonpath(steps.approve.outputs.result, '$.approved') > 0}}"

@@ -157,7 +157,8 @@ class Renewal:
     )
 
 
-def _in_doubt(line: dict | None) -> bool:
+def in_doubt(line: dict | None) -> bool:
+    """Whether the last thing said of a placed image is that nobody could judge it again."""
     return (
         line is not None
         and bool(line.get("standing"))
@@ -176,9 +177,9 @@ def to_renew(lines: list[dict], before: str) -> list[Renewal]:
         judgment = _conclusive(lines, image.judged) or {}
         analyzed_at = judgment.get("analyzed_at") or ""
         own, held = decided.get(image.digest), decided.get(image.judged)
-        if not (analyzed_at < before or _in_doubt(own) or _in_doubt(held)):
+        if not (analyzed_at < before or in_doubt(own) or in_doubt(held)):
             continue
-        tried = own["ts"] if own is not None and _in_doubt(own) else ""
+        tried = own["ts"] if own is not None and in_doubt(own) else ""
         owed.setdefault(
             image.digest,
             Renewal(
@@ -204,7 +205,7 @@ def unanalyzed(lines: list[dict], run: str) -> list[Verdict]:
             judgment is not None
             and image.destination is not None
             and own is not None
-            and _in_doubt(own)
+            and in_doubt(own)
             and own.get("run") == run
             and judgment["report"] == image.signed  # otherwise it is due
         ):

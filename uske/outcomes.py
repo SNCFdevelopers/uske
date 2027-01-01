@@ -349,6 +349,18 @@ REASONS = (
         "image already placed, nothing either: the next renewal (`uske renew`) analyzes it.",
     ),
     Reason(
+        "uske/report-altered",
+        (Outcome.INCONCLUSIVE,),
+        "The regis report kept for the judgment is not the one that was written: its sha256 is "
+        "not its name. Somebody wrote to the results, or the file is damaged. It is never handed "
+        "to knock: the operation was withdrawn. With `rebuilt`, the altered report is that of "
+        "the image built from the source. On an image already placed (`standing`), the verdict "
+        "in force stays.",
+        "Find who can write to the results, and read the altered report before it is replaced: "
+        "the bucket keeps its versions, a directory does not. The image needs nothing: the next "
+        "screening judges it again, or the next renewal (`uske renew`) if it is already placed.",
+    ),
+    Reason(
         "uske/reopened",
         (Outcome.INCONCLUSIVE,),
         "Line written by hand: someone reopened the source (SDR-0016), as "

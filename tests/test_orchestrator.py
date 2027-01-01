@@ -7,6 +7,7 @@ here in its ReconcilePlan shape, and "placing" is reading the approved plan.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import re
@@ -113,6 +114,11 @@ class Workdir(unittest.TestCase):
         path.write_text(json.dumps(value))
         return str(path)
 
+    def report_file(self, value) -> str:
+        """A report at the name uske would keep it under: the sha256 of its content."""
+        name = hashlib.sha256(json.dumps(value).encode()).hexdigest()
+        return self.write(f"{name}.json", value)
+
     def classify(
         self,
         playbook: Path,
@@ -123,7 +129,7 @@ class Workdir(unittest.TestCase):
         *extra: str,
     ) -> dict:
         path = (
-            self.write(f"report-{digest[-4:]}.json", value)
+            self.report_file(value)
             if value is not None
             else str(self.tmp / "absent.json")
         )
@@ -937,7 +943,7 @@ class Rebuild(Workdir):
 
     def test_no_staged_file_means_nothing_held(self):
         self.assertEqual(self.pending_held(None), [])
-        self.assertEqual(self.approve_held(None), ({"approved": 0}, []))
+        self.assertEqual(self.approve_held(None), ({"approved": 0, "withheld": 0}, []))
         (self.tmp / "broken.json").write_text("{")
         self.assertEqual(
             run(
@@ -1007,7 +1013,7 @@ class Rebuild(Workdir):
         """knock refuses to admit without the report (report-missing): uske withholds the
         operation itself, and records the source inconclusive so the next screening judges it."""
         self.judge_source(D1, report("Direct placement"))
-        (self.tmp / f"report-{D1[-4:]}.json").unlink()
+        Path(self.report_file(report("Direct placement"))).unlink()
         out = self.tmp / "approve-lines.json"
         result, tags = self.approve(
             plan(self.NAME, [("1.0", D1)]), "--lines-out", str(out)
@@ -1017,6 +1023,21 @@ class Rebuild(Workdir):
         self.assertEqual(
             (line["digest"], line["state"], line["reason"]),
             (D1, "inconclusive", "uske/report-missing"),
+        )
+
+    def test_an_altered_report_withholds_every_operation_under_its_own_reason(self):
+        self.judge_source(D1, report("Direct placement"))
+        Path(self.report_file(report("Direct placement"))).write_text("{}")
+        out = self.tmp / "approve-lines.json"
+        result, tags = self.approve(
+            plan(self.NAME, [("1.0", D1), ("latest", D1)]), "--lines-out", str(out)
+        )
+        self.assertEqual((result["discarded"], tags), ({"report-altered": 2}, []))
+        self.assertFalse((self.tmp / "evidence").exists())
+        [line] = json.loads(out.read_text())
+        self.assertEqual(
+            (line["digest"], line["state"], line["reason"]),
+            (D1, "inconclusive", "uske/report-altered"),
         )
 
     def test_the_order_carries_the_screening_epoch(self):
@@ -1113,7 +1134,7 @@ class Rebuild(Workdir):
                 self.assertEqual(self.approve(value)[1], ["1.0"])
 
     def judge_held(self, source: str, held: str, value) -> list[dict]:
-        path = self.write(f"held-{held[-4:]}.json", value)
+        path = self.report_file(value)
         code, lines = run(
             "classify",
             "--playbook",
@@ -1186,7 +1207,7 @@ class Rebuild(Workdir):
         self.record("held.json", lines)
         value = staged(self.NAME, [("1.0", D1, S1), ("1.1", D2, S2)])
         result, kept = self.approve_held(value)
-        self.assertEqual(result, {"approved": 1})
+        self.assertEqual(result, {"approved": 1, "withheld": 0})
         evidence = f"evidence/{self.NAME}/{S1.split(':')[-1]}.json"
         # handed back as knock wrote it, with the report the held digest was judged on
         self.assertEqual(
@@ -1218,7 +1239,7 @@ class Rebuild(Workdir):
         )  # replaying the second gate adds nothing
         self.assertEqual(
             self.approve_held(staged(self.NAME, [("1.0", D1, S1)])),
-            ({"approved": 0}, []),
+            ({"approved": 0, "withheld": 0}, []),
         )  # a refused rebuild is never promoted
         rebuilt = plan(self.NAME, [("1.0", D1)], transformed=True)
         self.assertEqual(
@@ -1263,7 +1284,7 @@ class Rebuild(Workdir):
             self.record(f"held-{held[-4:]}.json", lines)
             self.assertEqual(
                 self.approve_held(staged(self.NAME, [("1.0", D1, held)])),
-                ({"approved": 0}, []),
+                ({"approved": 0, "withheld": 0}, []),
             )  # no verdict, no promotion
             self.assertEqual(self.approve(rebuilt, "--transit", "transit")[1], ["1.0"])
         self.record(
@@ -1385,7 +1406,7 @@ class Rebuild(Workdir):
         self.record("held.json", lines)
         self.assertEqual(
             self.approve_held(staged(self.NAME, [("1.0", D1, S1)])),
-            ({"approved": 0}, []),
+            ({"approved": 0, "withheld": 0}, []),
         )
 
     def test_a_decided_held_image_is_not_judged_again(self):
@@ -1398,7 +1419,7 @@ class Rebuild(Workdir):
         self.judge_source(D1, self.REPAIR)
         self.record("held.json", self.judge_held(D1, S1, report("Direct placement")))
         value = staged("another-policy", [("1.0", D1, S1)])
-        self.assertEqual(self.approve_held(value), ({"approved": 0}, []))
+        self.assertEqual(self.approve_held(value), ({"approved": 0, "withheld": 0}, []))
 
     def test_a_sound_source_is_never_held_so_never_exhausted(self):
         self.judge_source(D1, report("Direct placement"))

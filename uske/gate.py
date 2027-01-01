@@ -30,6 +30,7 @@ REMEDIATION_UNDECLARED = "uske/remediation-undeclared"
 TRANSFORMATION_REFUSED = "uske/transformation-refused"
 NO_TRANSIT = "uske/no-transit"
 REPORT_MISSING = "uske/report-missing"
+REPORT_ALTERED = "uske/report-altered"
 
 
 class KnockInputError(ValueError):

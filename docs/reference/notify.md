@@ -31,6 +31,7 @@ nothing.
 | reason `uske/transformation-refused`, `uske/remediation-undeclared` or `uske/unknown-track` | owners | Fix the policy |
 | `rejected` or `remediation-required` on an image already placed (`standing`) | owners | Replace an image already placed |
 | `inconclusive` on an image already placed | operators, at once | Analyze a placed image again |
+| reason `uske/report-altered` on a source | operators, at once | Find who altered a kept report |
 | any other `rejected` | owners | Wait for a fixed image, or record an exception |
 | any other `inconclusive`, `inconclusive_after` screenings in a row | operators | Fix the screening |
 | `direct-placement`, any other `remediation-required`, a reopening, a closure by hand, a placed image gone from the registry | nobody | off the issue |

@@ -29,7 +29,7 @@ OPERATORS = "(operators)"  # the owner key of the operators' issue
 
 # What a reader must do, by who reads it. The keys are the issue's sections, in this order.
 FIX_POLICY, REPLACE, UPSTREAM = "fix-policy", "replace", "upstream"
-FIX_SCREENING, ANALYZE = "fix-screening", "analyze"
+FIX_SCREENING, ANALYZE, ALTERED = "fix-screening", "analyze", "altered"
 SECTIONS = {
     FIX_POLICY: (
         "Fix the policy",
@@ -58,12 +58,20 @@ SECTIONS = {
         "Analyze a placed image again",
         (
             "These images are in the registry. The current playbook could not conclude on the "
-            "report uske kept, that report is gone, or a new analysis failed: their former "
-            "verdict stays in force. `uske renew` analyzes them again."
+            "report uske kept, that report is gone or altered, or a new analysis failed: their "
+            "former verdict stays in force. `uske renew` analyzes them again."
+        ),
+    ),
+    ALTERED: (
+        "Find who altered a kept report",
+        (
+            "The report kept for these images is not the one that was written. Nothing was "
+            "placed on it. Check who can write to the results. The next screening judges the "
+            "images again, and takes them off this list."
         ),
     ),
 }
-OPERATORS_SECTIONS = (FIX_SCREENING, ANALYZE)
+OPERATORS_SECTIONS = (FIX_SCREENING, ANALYZE, ALTERED)
 # Reasons whose fix is in the policy file, which its owners write.
 POLICY_REASONS = (
     "uske/transformation-refused",
@@ -143,6 +151,9 @@ def action(data: dict) -> str | None:
         return FIX_POLICY
     if state == "rejected":
         return UPSTREAM
+    # a held image may never come back under that digest: its source's line speaks for it
+    if reason == "uske/report-altered" and not data.get("source"):
+        return ALTERED
     if state == "inconclusive" and reason != "uske/reopened":
         return FIX_SCREENING
     return None
