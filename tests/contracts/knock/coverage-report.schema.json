@@ -70,7 +70,14 @@
         },
         "uncovered": {
           "default": 0,
+          "description": "Images without the stamp, those of `admitted_in_place` included.",
           "title": "Uncovered",
+          "type": "integer"
+        },
+        "admitted_in_place": {
+          "default": 0,
+          "description": "Uncovered images that knock admitted in place. 0 unless `--in-place`. `--fail-on-uncovered` does not count them as gaps.",
+          "title": "Admitted In Place",
           "type": "integer"
         },
         "signed": {
@@ -199,6 +206,19 @@
           "default": null,
           "description": "The stamped `{prefix}.policy`, when covered and the label prefix is set.",
           "title": "Policy"
+        },
+        "admitted_in_place": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "knock admitted the image where it was, without placing it (`knock admit`): its signature and the statement that says so both verify. Null unless `--in-place` and not covered.",
+          "title": "Admitted In Place"
         },
         "error": {
           "anyOf": [

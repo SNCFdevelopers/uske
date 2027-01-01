@@ -1,5 +1,6 @@
 # Places the images of the cases, as a screening would: regis judges the source, knock admits it
-# in two repositories and places it by exception in a third. A fourth is a bare copy.
+# in two repositories and places it by exception in a third. A fourth is a bare copy, and a fifth
+# an admitted image copied with its signatures, as whoever can push to the registry could.
 apiVersion: v1
 kind: Pod
 metadata:
@@ -43,6 +44,7 @@ spec:
           knock reconcile /work/policies --apply-plan /work/approved.json
           knock verify "$REGISTRY/$RUN/by-exception:3.10" --require exception
           regctl image copy "$REGISTRY/$SOURCE" "$REGISTRY/$RUN/verdict-only:3.10"
+          regctl image copy --referrers "$REGISTRY/$RUN/admitted:3.10" "$REGISTRY/$RUN/renamed:3.10"
       env:
         - {name: RUN, value: "RUN_ID"}
         - {name: REGISTRY, value: "registry.uske.svc.cluster.local:5000"}

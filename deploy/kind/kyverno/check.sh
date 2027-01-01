@@ -100,9 +100,11 @@ ADMITTED="$REGISTRY/$RUN/admitted:3.10"
 REFUSED_LATER="$REGISTRY/$RUN/refused-later:3.10"
 BY_EXCEPTION="$REGISTRY/$RUN/by-exception:3.10"
 VERDICT_ONLY="$REGISTRY/$RUN/verdict-only:3.10"
+RENAMED="$REGISTRY/$RUN/renamed:3.10"
 # What each refusal must say.
 NOT_ADMITTED="an image carries no signature of the admission key"
 NOT_PASSED="the last verdict signed on an image is not PASSED"
+OTHER_NAME="the last verdict signed on an image names another repository"
 TOO_OLD="an image was analyzed more than 30 days ago"
 
 run place
@@ -121,6 +123,7 @@ refused gate "an unsigned image" "$NOT_ADMITTED" "$(one "$UNSIGNED")"
 refused gate "an image placed by exception" "$NOT_ADMITTED" "$(one "$BY_EXCEPTION")"
 refused gate "a PASSED, no admission signature" "$NOT_ADMITTED" "$(one "$VERDICT_ONLY")"
 refused gate "an image whose last verdict is FAILED" "$NOT_PASSED" "$(one "$REFUSED_LATER")"
+refused gate "an admitted image copied under another name" "$OTHER_NAME" "$(one "$RENAMED")"
 
 accepted gate "an admitted image in an init container" "$(with_init "$ADMITTED" "$OTHER")"
 refused gate "an unsigned image in an init container" "$NOT_ADMITTED" "$(with_init "$UNSIGNED" "$ADMITTED")"
