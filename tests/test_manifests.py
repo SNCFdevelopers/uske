@@ -142,8 +142,10 @@ class Manifests(unittest.TestCase):
             if param["name"] == "args"
         ]
         records = [a for a in args if a.startswith("record ")]
-        self.assertEqual(len(records), 5)
-        for arg in records:
+        self.assertEqual(len(records), 6)
+        replays = [a for a in args if a.startswith("replay-record ")]
+        self.assertEqual(len(replays), 1)
+        for arg in records + replays:
             with self.subTest(args=arg):
                 self.assertIn("--since {{workflow.parameters.epoch}}", arg)
                 self.assertIn('--run "{{workflow.parameters.run}}"', arg)
@@ -347,6 +349,22 @@ class Manifests(unittest.TestCase):
             rules,
         )
 
+    def test_a_replay_costs_one_pod_when_nothing_is_owed(self) -> None:
+        """Every step after `replay-plan` has a condition, and no replay analyzes an image."""
+        templates = {
+            t["name"]: t for t in self.base["uske-policy"]["spec"]["templates"]
+        }
+        steps = [s for group in templates["policy"]["steps"] for s in group]
+        names = [s["name"] for s in steps]
+        start = names.index("replay-plan")
+        self.assertGreater(start, names.index("second-gate"))
+        self.assertNotIn("when", steps[start])
+        for step in steps[start + 1 :]:
+            with self.subTest(step=step["name"]):
+                self.assertIn("when", step)
+        self.assertIn("regis evaluate", shell(templates["regis-evaluate"]))
+        self.assertNotIn("regis analyze", shell(templates["regis-evaluate"]))
+
     def test_both_ceilings_are_one(self) -> None:
         """*La base et le banc*: policies at a time and judgements at a time, both 1."""
         for overlay in (self.base, self.kind):
@@ -363,6 +381,7 @@ class Manifests(unittest.TestCase):
             ("regis-analyze", {"grype", "registry-ca"}),
             ("knock", {"registry-ca", "knock-key"}),
             ("knock-once", {"registry-ca", "knock-key"}),
+            ("knock-sign", {"registry-ca", "knock-key"}),
             ("checkout", {"work", "repository"}),
         ):
             with self.subTest(template=name):

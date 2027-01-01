@@ -9,6 +9,8 @@ must be one the publisher writes, with a type it can hold.
 | `knock/reconcile-plan.schema.json` | knock `docs/reference/schemas/` | `gate.ReconcilePlan` |
 | `knock/applied-operations.schema.json` | knock `docs/reference/schemas/` | `gate.AppliedOperations` |
 | `knock/staged-rebuilds.schema.json` | knock `docs/reference/schemas/` | `gate.StagedRebuilds` |
+| `knock/signed-verdicts.schema.json` | knock `docs/reference/schemas/` | `standing.SignedVerdicts` |
+| `knock/rejudgments.schema.json` | knock `docs/reference/schemas/` | none: `standing.rejudgments` writes it |
 | `knock/coverage-report.schema.json` | knock `docs/reference/schemas/` | `dtsync.CoverageReport` |
 | `knock/mirror-policy.schema.json` | knock `docs/reference/schemas/` | `policies.MirrorPolicy` |
 | `knock/usage-oracle-answer.schema.json` | knock `docs/reference/schemas/` | `census.OracleAnswer` |

@@ -1,0 +1,84 @@
+{
+  "$defs": {
+    "SignedVerdict": {
+      "additionalProperties": false,
+      "description": "What knock did with one entry.",
+      "properties": {
+        "destination": {
+          "title": "Destination",
+          "type": "string"
+        },
+        "digest": {
+          "title": "Digest",
+          "type": "string"
+        },
+        "result": {
+          "enum": [
+            "PASSED",
+            "FAILED"
+          ],
+          "title": "Result",
+          "type": "string"
+        },
+        "status": {
+          "description": "`signed`; `unchanged`: the last verdict already says this on this report, nothing was signed; `absent`: the registry no longer holds the digest; `refused`: the report cannot back a verdict on this image; `failed`: an operational failure, to be retried.",
+          "enum": [
+            "signed",
+            "unchanged",
+            "absent",
+            "refused",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "message": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why an entry was refused or failed.",
+          "title": "Message"
+        }
+      },
+      "required": [
+        "destination",
+        "digest",
+        "result",
+        "status"
+      ],
+      "title": "SignedVerdict",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "What `knock sign-verdicts --out` writes, one entry per entry read, in the same order.",
+  "properties": {
+    "apiVersion": {
+      "const": "knock.io/v1alpha1",
+      "default": "knock.io/v1alpha1",
+      "title": "Apiversion",
+      "type": "string"
+    },
+    "kind": {
+      "const": "SignedVerdicts",
+      "default": "SignedVerdicts",
+      "title": "Kind",
+      "type": "string"
+    },
+    "entries": {
+      "items": {
+        "$ref": "#/$defs/SignedVerdict"
+      },
+      "title": "Entries",
+      "type": "array"
+    }
+  },
+  "title": "SignedVerdicts (what sign-verdicts did with each verdict)",
+  "type": "object"
+}

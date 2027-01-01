@@ -112,8 +112,37 @@ Closing lines follow the same rule. After `uske/remediation-refused`,
 `uske/remediation-undeclared` or `uske/transformation-refused`, a changed playbook has the source
 judged from the start: repaired or transformed again if it still calls for it, and closed again if
 the new image is refused. A decision a person took (`placed-by-exception`, `abandoned`, an
-arbitrated `rejected`) is never reopened this way. An image `knock` no longer plans, because it is
-already placed, is not judged again either.
+arbitrated `rejected`) is never reopened this way.
+
+## Images already placed
+
+`knock` plans nothing for an image already placed, so `uske` finds it in the journal. At the end of
+each policy's screening, it takes the placed images last decided under another playbook. It replays
+the current one on the report it kept (`regis evaluate`): no image is analyzed again, and the
+decision keeps the date of its findings (`analyzed_at`).
+
+`knock sign-verdicts` then signs the new verdict on the placed digest: `PASSED` for
+`direct-placement`, `FAILED` for any other conclusive state. The image stays where it is, and
+`knock verify --require verdict` refuses it on a `FAILED`. A copy, or a rebuild that only adds to
+its source, follows its source's judgment; an image held in the transit has its own.
+
+| The replay | The verdict on the image |
+| --- | --- |
+| passes | `PASSED`, under the new playbook |
+| fails a critical rule, whatever else is unfinished | `FAILED` |
+| leaves a critical rule unfinished, and fails none | the former one stays; the operators are told |
+| has no report to read (`uske/report-missing`) | the former one stays; the operators are told |
+
+The third case comes from a rule that reads an analyzer the kept report does not have. At
+admission, one unfinished critical rule is enough to wait, since nothing is placed yet. On a placed
+image, waiting would leave a `PASSED` standing against a certain failure.
+
+A verdict is due when the last conclusive judgment rests on another report than the last one signed.
+That is read from the journal, so a signature that failed is due again at the next screening. A
+second screening with no change judges nothing and signs nothing. An image a person decided on is
+left alone. One that `knock` no longer finds is recorded as removed, and never asked for again.
+
+## Reopen a source
 
 To reopen a source under the same playbook, someone writes one line, dated when they write it:
 

@@ -1,0 +1,84 @@
+{
+  "$defs": {
+    "Evidence": {
+      "additionalProperties": false,
+      "description": "What the orchestrator judged an operation on, handed to knock to attest (#376).",
+      "properties": {
+        "report": {
+          "description": "Path of the regis report (JSON) the verdict was reached on, relative to this document. knock checks that it judged the approved digest, and signs it on the placed digest as https://regis.dev/predicate/report/v1.",
+          "title": "Report",
+          "type": "string"
+        }
+      },
+      "required": [
+        "report"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "Rejudgment": {
+      "additionalProperties": false,
+      "description": "One placed image, judged again.",
+      "properties": {
+        "destination": {
+          "description": "Repository the image is placed in, e.g. `harbor.corp/hub/redis`. No tag.",
+          "pattern": "^[^@\\s]+/[^@:\\s]+$",
+          "title": "Destination",
+          "type": "string"
+        },
+        "digest": {
+          "description": "Digest of the placed image, which the verdict is signed on.",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Digest",
+          "type": "string"
+        },
+        "result": {
+          "description": "What the orchestrator decided on the report. knock judges nothing.",
+          "enum": [
+            "PASSED",
+            "FAILED"
+          ],
+          "title": "Result",
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/$defs/Evidence",
+          "description": "The regis report that holds the new judgment. It must be about the placed digest, or about the source whose verdict the image inherits."
+        }
+      },
+      "required": [
+        "destination",
+        "digest",
+        "result",
+        "evidence"
+      ],
+      "title": "Rejudgment",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "What `knock sign-verdicts --rejudgments` reads.",
+  "properties": {
+    "apiVersion": {
+      "const": "knock.io/v1alpha1",
+      "default": "knock.io/v1alpha1",
+      "title": "Apiversion",
+      "type": "string"
+    },
+    "kind": {
+      "const": "Rejudgments",
+      "default": "Rejudgments",
+      "title": "Kind",
+      "type": "string"
+    },
+    "entries": {
+      "items": {
+        "$ref": "#/$defs/Rejudgment"
+      },
+      "title": "Entries",
+      "type": "array"
+    }
+  },
+  "title": "Rejudgments (the verdicts knock sign-verdicts signs)",
+  "type": "object"
+}

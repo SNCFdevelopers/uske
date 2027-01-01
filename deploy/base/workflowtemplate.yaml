@@ -465,7 +465,83 @@ spec:
                 - {name: playbook, value: "{{=jsonpath(steps.resolve.outputs.result, '$.playbook')}}"}
               artifacts:
                 - {name: work, from: "{{steps.record-applied.outputs.artifacts.work}}"}
-        - - name: place-failed  # the failure stays visible once everything held has been handled
+        # The images already placed: knock plans nothing for them, so a changed playbook is
+        # replayed on the reports kept, without a new analysis, and knock signs the verdicts.
+        # With nothing owed, the first step is the only pod.
+        - - name: replay-plan
+            template: uske
+            arguments:
+              parameters:
+                - name: args
+                  value: >-
+                    replay-plan --policy {{workflow.parameters.path}}
+                    --playbooks /work/repo/{{workflow.parameters.playbooks}}
+                    --results {{workflow.parameters.results}}
+                    --out /work/replay/{{workflow.parameters.name}}
+              artifacts:
+                - {name: work, from: "{{steps.plan.outputs.artifacts.work}}"}
+        - - name: replay
+            template: regis-evaluate
+            when: >-
+              {{=jsonpath(steps['replay-plan'].outputs.result, '$.replay') +
+              jsonpath(steps['replay-plan'].outputs.result, '$.missing') > 0}}
+            arguments:
+              parameters:
+                - {name: playbook, value: "{{=jsonpath(steps.resolve.outputs.result, '$.playbook')}}"}
+              artifacts:
+                - {name: work, from: "{{steps.replay-plan.outputs.artifacts.work}}"}
+        - - name: replay-record
+            template: record
+            when: >-
+              {{=jsonpath(steps['replay-plan'].outputs.result, '$.replay') +
+              jsonpath(steps['replay-plan'].outputs.result, '$.missing') > 0}}
+            continueOn:  # an image that could not be replayed withholds no verdict of the others
+              failed: true
+              error: true
+            arguments:
+              parameters:
+                - name: args
+                  value: >-
+                    replay-record --policy {{workflow.parameters.path}}
+                    --playbooks /work/repo/{{workflow.parameters.playbooks}}
+                    --results {{workflow.parameters.results}}
+                    --replay /work/replay/{{workflow.parameters.name}}
+                    --since {{workflow.parameters.epoch}} --run "{{workflow.parameters.run}}"
+              artifacts:
+                - {name: work, from: "{{steps.replay.outputs.artifacts.work}}"}
+        - - name: verdicts  # read from the journal: a signature that failed last time is due again
+            template: uske
+            when: >-
+              {{=jsonpath(steps['replay-plan'].outputs.result, '$.replay') +
+              jsonpath(steps['replay-plan'].outputs.result, '$.missing') +
+              jsonpath(steps['replay-plan'].outputs.result, '$.due') > 0}}
+            arguments:
+              parameters:
+                - name: args
+                  value: >-
+                    verdicts --policy {{workflow.parameters.path}}
+                    --results {{workflow.parameters.results}}
+                    --out /work/verdicts/{{workflow.parameters.name}}.json
+              artifacts:
+                - {name: work, from: "{{steps.replay-plan.outputs.artifacts.work}}"}
+        - - name: signed
+            template: signed
+            when: >-
+              {{=jsonpath(steps['replay-plan'].outputs.result, '$.replay') +
+              jsonpath(steps['replay-plan'].outputs.result, '$.missing') +
+              jsonpath(steps['replay-plan'].outputs.result, '$.due') > 0}}
+            arguments:
+              parameters:
+                - {name: due, value: "{{=jsonpath(steps.verdicts.outputs.result, '$.due')}}"}
+              artifacts:
+                - {name: work, from: "{{steps.verdicts.outputs.artifacts.work}}"}
+        - - name: replay-failed
+            template: fail
+            when: "{{steps.replay-record.status}} == Failed || {{steps.replay-record.status}} == Error"
+            arguments:
+              parameters:
+                - {name: message, value: a placed image could not be replayed under the current playbook}
+          - name: place-failed  # the failure stays visible once everything held has been handled
             template: fail
             when: >-
               {{steps.place.status}} == Failed || {{steps.place.status}} == Error ||
@@ -928,3 +1004,79 @@ spec:
             valueFrom: {configMapKeyRef: {name: uske-notify, key: USKE_NOTIFY_SINKS, optional: true}}
           - name: USKE_NOTIFY_TOKEN  # sent as a bearer token to every sink
             valueFrom: {secretKeyRef: {name: uske-notify, key: token, optional: true}}
+
+    # The playbook replayed on each report kept: no registry, no vulnerability database. One pod
+    # for the policy: an evaluation takes about a second. One that fails leaves no report, and
+    # replay-record names its image.
+    - name: regis-evaluate
+      retryStrategy: *child-retry
+      inputs:
+        parameters: [{name: playbook}]
+        artifacts:
+          - *work-in
+      container:
+        image: regis
+        command: [sh, -c]
+        args:
+          - |
+            for kept in /work/replay/{{workflow.parameters.name}}/*/kept.json; do
+              [ -f "$kept" ] || continue
+              regis evaluate "$kept" --playbook "{{inputs.parameters.playbook}}" \
+                -D "$(dirname "$kept")" -o "report.{format}" --html || echo "not replayed: $kept" >&2
+            done
+      outputs:
+        artifacts:
+          - *work-out
+
+    # knock signs the verdicts due, and the journal records each: a second verdict on an image
+    # knock placed, never a placement.
+    - name: signed
+      inputs:
+        parameters: [{name: due}]  # how many `uske verdicts` wrote; the others lost their report
+        artifacts:
+          - name: work
+      steps:
+        - - name: sign
+            template: knock-sign
+            when: "{{inputs.parameters.due}} > 0"
+            arguments:
+              artifacts:
+                - {name: work, from: "{{inputs.artifacts.work}}"}
+        - - name: record
+            template: record
+            when: "{{inputs.parameters.due}} > 0"
+            arguments:
+              parameters:
+                - name: args
+                  value: >-
+                    record --policy {{workflow.parameters.path}} --results {{workflow.parameters.results}}
+                    --since {{workflow.parameters.epoch}} --run "{{workflow.parameters.run}}"
+                    --signed /work/verdicts/{{workflow.parameters.name}}.signed.json
+              artifacts:
+                - {name: work, from: "{{steps.sign.outputs.artifacts.work}}"}
+
+    # knock exits 1 or 2 when one entry was refused or failed: what it signed is in its answer all
+    # the same, and `record` fails on the others once that is recorded.
+    - name: knock-sign
+      retryStrategy: *child-retry
+      inputs:
+        artifacts:
+          - *work-in
+      container:
+        image: knock
+        command: [sh, -c]
+        args:
+          - >-
+            cd /work/verdicts && rm -f {{workflow.parameters.name}}.signed.json;
+            knock sign-verdicts --rejudgments {{workflow.parameters.name}}.json
+            --out {{workflow.parameters.name}}.signed.json
+            || test -s {{workflow.parameters.name}}.signed.json
+        envFrom:
+          - secretRef: {name: uske-knock}
+          # The orchestrator's own key, when the verdicts of a re-judgment are not signed with the
+          # admission's: KNOCK_ATTEST_* of that key, and KNOCK_ATTEST_VERDICT_SIGNERS naming the
+          # admission's public key.
+          - secretRef: {name: uske-verdict-signer, optional: true}
+      outputs:
+        artifacts:
+          - *work-out

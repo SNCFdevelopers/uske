@@ -27,11 +27,15 @@ from uske.cli import (
     Refused,
     approve_plan,
     approve_staged,
+    check_signed,
     classify_lines,
     current_ruleset,
+    due_verdicts,
+    plan_replay,
     read_plan,
     read_staged,
     record_lines,
+    replayed_lines,
     target,
 )
 
@@ -104,6 +108,9 @@ class _Paths:
         self.staged = work / "staged" / f"{name}.json"
         self.staged_approved = work / "staged" / f"{name}.approved.json"
         self.applied = work / "applied" / f"{name}.json"
+        self.replay = work / "replay" / name
+        self.rejudgments = work / "verdicts" / f"{name}.json"
+        self.signed = work / "verdicts" / f"{name}.signed.json"
         for path in vars(self).values():
             inside(path, work)
 
@@ -118,10 +125,12 @@ class _Paths:
             self.staged,
             self.staged_approved,
             self.applied,
+            self.rejudgments,
+            self.signed,
         ):
             path.unlink(missing_ok=True)
         # knock's --plan-out, --staged-out and --applied-out do not create their directory
-        for directory in ("plans", "staged", "applied"):
+        for directory in ("plans", "staged", "applied", "verdicts"):
             (self.work / directory).mkdir(parents=True, exist_ok=True)
 
     def report(self, key: str) -> Path:
@@ -164,6 +173,8 @@ class _Screening:
             "approved": 0,
             "ordered": 0,
             "promoted": 0,
+            "replayed": 0,
+            "signed": 0,
             "outcome": "ok",
         }
         self.verdicts: list[dict] = []
@@ -250,8 +261,16 @@ class _Screening:
             )
         # record-approve
         self.record("record-approve", lines=p.approve_lines)
-        if not count["approved"]:
-            return
+        placed = not count["approved"] or self.place(count, playbook)
+        # replay: the images already placed, whatever this plan placed
+        self.replay(playbook)
+        # place-failed: once everything held has been handled
+        if not placed:
+            raise Failure(f"knock reconcile --apply-plan failed for {name}")
+
+    def place(self, count: dict, playbook: Path | None) -> bool:
+        """Apply the approved plan, second gate included; whether knock applied all of it."""
+        p = self.paths
         # place, place-staged: the transit only when an operation is held for a verdict
         held = count["ordered"] + count["staged"]
         stage = (
@@ -276,9 +295,60 @@ class _Screening:
         # second-gate
         if held:
             self.second_gate(playbook)
-        # place-failed: once everything held has been handled
-        if not placed:
-            raise Failure(f"knock reconcile --apply-plan failed for {name}")
+        return placed
+
+    def replay(self, playbook: Path | None) -> None:
+        """Judge the placed images again when the playbook changed, on the reports kept, and
+        have knock sign the verdicts due."""
+        p = self.paths
+        # replay-plan
+        owed = plan_replay(self.policy, self.results, playbook, p.replay)
+        failed: list[str] = []
+        if playbook is not None and owed["replay"] + owed["missing"]:
+            # replay
+            for kept in sorted(p.replay.glob("*/kept.json")):
+                launch(
+                    [
+                        *self.tools.regis,
+                        "evaluate",
+                        str(kept),
+                        "--playbook",
+                        str(playbook),
+                        "-D",
+                        str(kept.parent),
+                        "-o",
+                        "report.{format}",
+                        "--html",
+                    ]
+                )
+            # replay-record
+            lines, failed = replayed_lines(
+                self.policy, self.results, playbook, p.replay, self.run
+            )
+            written = p.replay / "lines.json"
+            written.write_text(json.dumps(lines, ensure_ascii=False))
+            self.record("record-replayed", lines=written)
+            self.summary["replayed"] = len(lines)
+        # verdicts
+        count = due_verdicts(self.policy, self.results, p.rejudgments)
+        if count["due"]:
+            # sign, record-signed
+            launch(
+                [
+                    *self.tools.knock,
+                    "sign-verdicts",
+                    "--rejudgments",
+                    str(p.rejudgments),
+                    "--out",
+                    str(p.signed),
+                ]
+            )
+            if not p.signed.is_file():
+                raise Failure(f"knock sign-verdicts failed for {self.policy.name}")
+            self.summary["signed"] = self.record("record-signed", signed=p.signed)
+            check_signed(p.signed)
+        if failed:
+            raise Failure(f"no report from the replay of {', '.join(failed)}")
 
     def second_gate(self, playbook: Path | None) -> None:
         p = self.paths
@@ -388,7 +458,8 @@ class _Screening:
         lines: Path | None = None,
         applied: Path | None = None,
         promoted: Path | None = None,
-    ) -> None:
+        signed: Path | None = None,
+    ) -> int:
         refused: Refused | None = None
         try:
             written, stale = record_lines(
@@ -399,6 +470,7 @@ class _Screening:
                 promoted,
                 self.run,
                 self.since,
+                signed=signed,
                 instance=self.instance,
             )
         except Refused as exc:
@@ -410,6 +482,7 @@ class _Screening:
             self.hook(step)
         if refused:
             raise refused
+        return written
 
     def hook(self, step: str) -> None:
         """`USKE_AFTER_RECORD`, by the shell. The policy's name reaches it through the
@@ -442,7 +515,8 @@ def screen_policy(
 ) -> dict:
     """Screen one policy; never raises for the policy's own failure.
 
-    Returns `{"policy", "judged", "approved", "ordered", "promoted", "outcome"}`, outcome `ok` or
+    Returns `{"policy", "judged", "approved", "ordered", "promoted", "replayed", "signed",
+    "outcome"}`, outcome `ok` or
     `failed`. `judged` counts every digest given a verdict line at either gate, the digests of an
     unknown track too, which are recorded without being sent to regis; with `judge_only`, `{"policy", "lines", "outcome"}`, the verdict lines it would have
     recorded.
