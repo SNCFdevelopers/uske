@@ -470,6 +470,9 @@ def record_lines(
         except ValidationError as exc:
             where = line.get("digest") if isinstance(line, dict) else None
             raise Failure(f"{where}: {gate.first_error(exc)}") from exc
+    # by time, not by file name: two held images may close the same source, and `keep` drops a
+    # line older than the one before it
+    found.sort(key=lambda line: line["ts"])
     refused: list[str] = []
     if run:
         found, refused = results.overridden(existing, found, run, since)
@@ -700,13 +703,17 @@ def attach_evidence(
     """(the entries, each with `evidence.report`, the regis report its digest was judged on;
     the entries with no such report to hand).
 
-    knock signs that report on what it admits, and refuses to admit without it (knock #376). The
+    knock signs that report on what it admits, and refuses to admit without it (knock #376). An
+    exception is placed, not admitted: it is kept as it is, and knock refuses a report on it. The
     JSON is copied from the store under `base/evidence/`, and named relative to `base`: the
     directory of the document knock reads.
     """
     kept, missing, fetched = [], [], {}
     judged = reports.JudgedReports(store, policy.name)
     for entry in entries:
+        if entry.get("exception"):
+            kept.append(entry)
+            continue
         digest = entry[digest_key]
         if digest not in fetched:
             fetched[digest] = None
@@ -756,6 +763,14 @@ def approve_staged(
     return approved, {"approved": len(approved["entries"])}
 
 
+# why `gate.approve` withholds an exception: nobody else says it
+EXCEPTIONS_WITHHELD = {
+    "exception-incomplete": "the journal line names no person or no rationale",
+    "exception-staged": "the transform alters the image's behavior, and the exception names the "
+    "source, not the image built",
+}
+
+
 def approve_plan(
     policy: policies.Policy,
     results_dir: str | Path,
@@ -784,6 +799,12 @@ def approve_plan(
         ts=_now(),
         run=run or None,
     )
+    for cause, why in EXCEPTIONS_WITHHELD.items():
+        if discarded.get(cause):
+            print(
+                f"warning: {policy.name}: {discarded[cause]} exception(s) withheld: {why}",
+                file=sys.stderr,
+            )
     if evidence_base is not None:
         kept, missing = attach_evidence(
             approved["operations"], "sourceDigest", policy, lines, store, evidence_base
@@ -812,6 +833,7 @@ def approve_plan(
     count = {
         "approved": len(approved["operations"]),
         "ordered": gate.ordered(approved),
+        "excepted": gate.excepted(approved),
         "staged": gate.staged(approved),
         "discarded": discarded,
     }

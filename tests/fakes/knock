@@ -15,6 +15,8 @@ an empty plan if there is none. An approved operation is imported, unless it car
 order: it is then held in the transit when one is given, withheld otherwise. An operation without a
 readable `evidence.report` is withheld (`report-missing`), and promote refuses an entry without
 one, as knock does for a policy that admits (uske always prepares one). An operation marked
+`exception` is imported without a report; an incomplete one, or one next to `evidence` or
+`remediate`, refuses the whole plan (exit 3). An operation marked
 `staged` (its transform alters behavior) is held too; without a transit the whole apply fails,
 as knock refuses such a plan. Held and written digests derive from the source digest, and a held
 one from the transform version too (`held_digest`, `placed_digest`).
@@ -77,8 +79,19 @@ def apply(argv: list[str], policy: str) -> None:
         print("the plan holds a rebuild whose transform alters behavior", file=sys.stderr)
         sys.exit(1)
     for op in plan.get("operations") or []:
+        exception = op.get("exception")
+        if exception is not None and (
+            not all(str(exception.get(k) or "").strip() for k in ("by", "why", "at"))
+            or op.get("evidence")
+            or op.get("remediate")
+        ):
+            print("invalid exception", file=sys.stderr)
+            sys.exit(3)
+    for op in plan.get("operations") or []:
         base = {k: op[k] for k in ("policy", "destination", "tag", "sourceDigest")}
-        if not readable(op, plan_dir):  # uske always prepares `admit: true` (knock #376)
+        if op.get("exception") and op.get("staged"):
+            applied.append({**base, "kind": "withheld", "reason": "exception-staged"})
+        elif not op.get("exception") and not readable(op, plan_dir):  # uske always prepares `admit: true` (knock #376)
             applied.append({**base, "kind": "withheld", "reason": "report-missing"})
         elif not op.get("remediate") and not op.get("staged"):
             applied.append(

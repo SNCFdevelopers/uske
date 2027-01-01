@@ -5,5 +5,5 @@ In-force ADRs reviewed: every accepted ADR under `docs/adr/local/` and
 CloudEvents) and ADR-0005 (pydantic at the boundary). None is superseded: `arbitration` stays an
 open object in the published schema, and only the hand-written line is checked.
 
-New durable decision, to record with the second part: a merged `placed-by-exception` line is the
-approval knock acts on.
+No new ADR: knock's ADR 0074 (place an image by exception) records the durable decision, and uske
+follows its contract.

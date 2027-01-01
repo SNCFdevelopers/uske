@@ -258,12 +258,7 @@ the bucket:
    {"ts": "2026-10-10T16:13:29Z", "ref": "<source ref>", "digest": "<source digest>", "state": "inconclusive", "ruleset": "none", "reason": "uske/reopened"}
    ```
 
-   An exception names the person who decided (`by`) and why (`reason`). Without both, the import
-   refuses the file and says what is missing:
-
-   ```json
-   {"ts": "2026-10-10T16:13:29Z", "ref": "<source ref>", "digest": "<source digest>", "state": "placed-by-exception", "ruleset": "none", "arbitration": {"by": "<who decided>", "reason": "<why>"}}
-   ```
+   The line of an exception is in [Place an image by exception](#place-an-image-by-exception).
 
 3. Open a merge request, and merge it once it is approved.
 4. Wait for the next screening. Its `import` step copies each new line into the journal, dated
@@ -285,6 +280,43 @@ uv run uske import --policies policies/ --results results/ --run by-hand \
   --instance https://github.com/<owner>/<repository>
 ```
 
+### Place an image by exception
+
+A person may decide to place an image that `uske` withholds. The merge of the line is the approval:
+nobody places the image by hand. This needs `knock` 0.23.0 or later; an older one refuses the plan.
+
+1. Copy the **source** digest from the GitHub issue, or from `uske decisions <ref>`. A wrong digest
+   matches nothing, and nothing says so.
+2. Append this line to the policy's `.journal.jsonl` file, as
+   [above](#close-or-reopen-an-image-by-hand), and merge it:
+
+   ```json
+   {"ts": "2026-10-10T16:13:29Z", "ref": "<source ref>", "digest": "<source digest>", "state": "placed-by-exception", "ruleset": "none", "arbitration": {"by": "<who decided>", "reason": "<why>"}}
+   ```
+
+   `by` and `reason` are required: the import refuses the file without them, and says which one is
+   missing. **Both are signed on the image**: whoever can pull it reads them, and a public
+   transparency log keeps them for good. Name a role rather than a person if that matters.
+3. Wait for the next screening. It imports the line, hands the operation to `knock` as an exception,
+   and records the digest placed. Outside the cluster, run the import first.
+4. Check the result:
+
+   ```bash
+   uv run uske decisions <source ref> --results <results> --format text   # a line with `placed`
+   knock verify <repository>@<placed digest> --require exception          # who, why and when
+   ```
+
+The image is placed, not admitted. It carries no image signature and no passing verdict, so a cluster
+that requires one still refuses it.
+
+| Case | What happens |
+| --- | --- |
+| The tag moves to another digest upstream | The new digest is judged as usual; the exception does not cover it |
+| Several tags of the policy point to the digest | All of them are placed |
+| The transform only adds to the image | The rebuilt image is placed under the exception |
+| The transform alters the image's behavior | Withheld, with a warning: the exception names the source, not the image built |
+| An `abandoned` line is merged later | Nothing more is placed; the image already placed stays |
+
 ### Change a playbook, or a policy's track
 
 Merge the change, and do nothing more: the next screening judges again every image its plan holds
@@ -294,8 +326,8 @@ these images. Decisions written by hand stay as they are.
 
 It also replays the playbook on the images already placed, from the reports it kept, and has
 `knock` sign the new verdicts ([how it works](../explanation/how-it-works.md#images-already-placed)).
-An image that no longer passes stays in the registry with a `FAILED` verdict. This needs a `knock`
-that has `sign-verdicts`, added after 0.22.0: with an older one, the policy fails when a verdict is due.
+An image that no longer passes stays in the registry with a `FAILED` verdict. This needs
+`knock` 0.23.0 or later: with an older one, the policy fails when a verdict is due.
 
 **Before you add a rule that reads a new analyzer**, declare the analyzer in the playbook's
 `spec.analyzers`, and let the images be analyzed with it. The reports kept until then lack its

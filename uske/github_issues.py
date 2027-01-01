@@ -39,7 +39,8 @@ SECTIONS = {
         "Replace an image already placed",
         (
             "These images are in the registry, and the current playbook refuses them: their "
-            "verdict is now `FAILED`. Move to a version that passes, or record an exception."
+            "verdict is now `FAILED`. Move to a version that passes. An exception takes the "
+            "image off this list, and leaves its verdict as it is."
         ),
     ),
     UPSTREAM: (

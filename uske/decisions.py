@@ -231,7 +231,10 @@ def groups(lines: list[dict]) -> dict[tuple[str, str], list[dict]]:
 
 
 def unsigned(line: dict) -> bool:
-    """A decision uske did not take (another state, or a reopening), with nobody named for it."""
+    """A decision uske did not take (another state, or a reopening), with nobody named for it.
+    A placement line repeats its decision's state, and decides nothing."""
+    if line.get("placed"):
+        return False
     by_hand = line["state"] not in STATES or line.get("reason") == "uske/reopened"
     return by_hand and "arbitration" not in line
 

@@ -17,7 +17,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from uske.outcomes import Outcome
+from uske.outcomes import EXCEPTION, Outcome, missing_arbitration
 from uske.policies import Policy
 from uske.results import ResultLine, attempts, last_states, last_verdicts
 
@@ -50,6 +50,15 @@ class Evidence(_Knock):
     report: str
 
 
+class PlacementException(_Knock):
+    """A person places the image despite its verdict (knock ADR 0074): knock signs who, why and
+    when on it, and refuses the whole plan when one is missing."""
+
+    by: str
+    why: str
+    at: str
+
+
 class PlannedOperation(_Knock):
     policy: str
     source: str
@@ -58,7 +67,9 @@ class PlannedOperation(_Knock):
     staged: bool = False
     remediated: bool = False
     transformVersion: str | None = None
-    evidence: Evidence | None = None  # written by uske (`approve`), never by knock
+    # both written by uske (`approve`), never by knock, which refuses them together
+    evidence: Evidence | None = None
+    exception: PlacementException | None = None
 
 
 class ReconcilePlan(_Knock):
@@ -167,8 +178,11 @@ def refused_transforms(lines: list[dict], source: str) -> set[str | None]:
 def _decide(
     op: dict, last: dict[str, dict], lines: list[dict], transit: str | None
 ) -> str | None:
-    """`order` when the operation is handed back with a remediation order, None when it is handed
-    back as is, else why it is withheld.
+    """`order` when the operation is handed back with a remediation order, `exception` when it is
+    handed back marked as one, None when it is handed back as is, else why it is withheld.
+
+    An exception is read before the line's reason, which a person often copies from the refusal.
+    It names the source digest: an operation knock would hold builds an image nobody decided on.
 
     A sound source is placed as knock plans it: copied, or rebuilt through its transform, which is
     not judged again. A source refused on repairable rules only is remediated, once: after the
@@ -183,6 +197,10 @@ def _decide(
     """
     line = last.get(op["sourceDigest"]) or {}
     state = line.get("state")
+    if state == EXCEPTION:
+        if missing_arbitration(line):  # written without `uske import`, which refuses it
+            return "exception-incomplete"
+        return "exception-staged" if op.get("staged") is True else "exception"
     if line.get("reason") == TRANSFORMATION_REFUSED:
         # the source was sound, the image its transform built refused: judged again only
         # under another transform version; an absent version reads as unchanged
@@ -229,6 +247,9 @@ def approve(
     so the next screening judges it again; copies and transform-only rebuilds still go through.
     `transit` is trusted, not checked: naming it is the workflow's promise that remediated images
     are held and judged before they are placed.
+
+    An operation on a source a person excepted carries `exception: {by, why, at}`, from the journal
+    line.
     """
     last = last_verdicts(lines)
     kept, discarded, written = [], {}, {}
@@ -241,6 +262,20 @@ def approve(
             discarded.setdefault(
                 "ordered", 0
             )  # reported apart: an order is not a withholding
+        elif cause == "exception":
+            line = last[op["sourceDigest"]]
+            said = line["arbitration"]
+            kept.append(
+                {
+                    **op,
+                    "exception": {
+                        "by": said["by"],
+                        "why": said["reason"],
+                        # the date its author wrote, not the import's
+                        "at": line.get("ts_origin") or line["ts"],
+                    },
+                }
+            )
         else:
             discarded[cause] = discarded.get(cause, 0) + 1
             if cause == "no-transit":
@@ -264,6 +299,11 @@ def approve(
 def ordered(plan: dict) -> int:
     """How many operations of an approved plan carry a remediation order."""
     return sum(1 for op in plan.get("operations") or [] if op.get("remediate"))
+
+
+def excepted(plan: dict) -> int:
+    """How many operations of an approved plan a person placed despite their verdict."""
+    return sum(1 for op in plan.get("operations") or [] if op.get("exception"))
 
 
 def staged(plan: dict) -> int:
@@ -315,7 +355,10 @@ def from_applied(
                     state=source.get("state") or Outcome.DIRECT_PLACEMENT.value,
                     placed=op["writtenDigest"],
                     destination=op["destination"],
-                    report=source.get("report"),  # what knock signed on it
+                    # what knock signed on it: no verdict on an exception
+                    report=None
+                    if source.get("state") == EXCEPTION
+                    else source.get("report"),
                 ).to_dict()
             )
     return out
