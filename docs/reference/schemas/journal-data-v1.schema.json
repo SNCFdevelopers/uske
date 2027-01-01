@@ -19,7 +19,7 @@
   },
   "properties": {
     "state": {
-      "description": "An outcome uske writes (direct-placement, remediation-required, rejected, inconclusive), or a state written by hand (placed-by-exception, abandoned).",
+      "description": "An outcome uske writes (direct-placement, remediation-required, quarantine, inconclusive), or a state written by hand (placed-by-exception, abandoned).",
       "minLength": 1,
       "title": "State",
       "type": "string"

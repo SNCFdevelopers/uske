@@ -1852,6 +1852,7 @@ class Import(Workdir):
         for broken, line in (
             ("{not json", 2),
             (json.dumps({"digest": D1, "state": "x"}), 2),
+            (json.dumps({**json.loads(good[1]), "state": "quarantine"}), 2),
         ):
             bad.write_text("\n".join([good[0], broken]) + "\n")
             code, err = run_err(
@@ -1866,6 +1867,7 @@ class Import(Workdir):
             self.assertEqual(code, 1)
             self.assertIn(f"redis-7.journal.jsonl:{line}", err)
             self.assertFalse(Path(self.results).exists())
+        self.assertIn("'quarantine' is now named 'rejected'", err)  # the last one
 
     def test_a_state_outside_the_outcomes_is_not_an_error(self):
         self.assertEqual(self.do_import()[0], 0)  # the fixture carries `abandoned`

@@ -30,7 +30,8 @@ TIERS = {
     )
 }
 
-# A tier `id` renamed since: a playbook still using it is refused with its new name.
+# A tier `id`, and the outcome it names, renamed since: a playbook or a line written by hand
+# that still uses it is refused with its new name.
 RENAMED_TIERS = {
     "transformation-required": Outcome.REMEDIATION_REQUIRED.value,
     "quarantine": Outcome.REJECTED.value,
