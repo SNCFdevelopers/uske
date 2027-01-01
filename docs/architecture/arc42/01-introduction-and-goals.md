@@ -20,7 +20,7 @@ subcommands read what they leave, decide what goes on, and write it down.
 - Have each digest that still awaits a decision judged, with the playbook that the policy's track
   calls for.
 - Classify each verdict into one of four outcomes: direct placement, remediation required,
-  quarantine, inconclusive.
+  rejected, inconclusive.
 - Return the plan to the placer, minus the withheld operations — refused or inconclusive; the
   placer applies only that. A
   source judged *remediation required* only on rules that its track declares repairable stays

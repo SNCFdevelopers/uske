@@ -1,8 +1,8 @@
 {
   "playbooks": [
     {
-      "tier": "Quarantine",
-      "tier_id": "quarantine",
+      "tier": "Rejected",
+      "tier_id": "rejected",
       "rules": [
         {
           "slug": "no-secret",

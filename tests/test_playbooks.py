@@ -72,8 +72,8 @@ class Check(Directory):
 
     def test_a_tier_without_id(self):
         """*Tier sans identifiant*."""
-        self.write("standard.yaml", playbook(tier("Quarantine")))
-        self.assertRefused("standard.yaml", "Quarantine")
+        self.write("standard.yaml", playbook(tier("Rejected")))
+        self.assertRefused("standard.yaml", "Rejected")
 
     def test_an_unknown_or_reserved_id(self):
         """*Unknown identifier*, *Reserved identifier*."""
@@ -84,8 +84,13 @@ class Check(Directory):
 
     def test_the_old_id_gives_the_new_name(self):
         """*Ancien identifiant*: the journal reads it, a playbook never does."""
-        self.write("standard.yaml", playbook(tier("T", "transformation-required")))
-        self.assertRefused("standard.yaml", "'T'", "'remediation-required'")
+        for old, new in (
+            ("transformation-required", "remediation-required"),
+            ("quarantine", "rejected"),
+        ):
+            with self.subTest(old=old):
+                self.write("standard.yaml", playbook(tier("T", old)))
+                self.assertRefused("standard.yaml", "'T'", f"'{new}'")
 
     def test_a_file_that_is_no_playbook(self):
         """*Fichier qui n'est pas un playbook*."""
@@ -100,14 +105,14 @@ class Check(Directory):
         playbooks.check(self.root)
 
     def test_list_fails_before_listing(self):
-        self.write("standard.yaml", playbook(tier("Quarantine")))
+        self.write("standard.yaml", playbook(tier("Rejected")))
         err = io.StringIO()
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
             code = cli.main(
                 ["list", "--policies", str(self.root), "--playbooks", str(self.root)]
             )
         self.assertEqual(code, 1)
-        self.assertIn("Quarantine", err.getvalue())
+        self.assertIn("Rejected", err.getvalue())
 
 
 class Curable(unittest.TestCase):
@@ -141,13 +146,13 @@ class TierId(unittest.TestCase):
     def test_the_name_is_never_read(self):
         """*Translated label*."""
         self.assertEqual(
-            self.classify({"tier": "Quarantine", "tier_id": "quarantine"})[0],
-            outcomes.Outcome.QUARANTINE,
+            self.classify({"tier": "Rejected", "tier_id": "rejected"})[0],
+            outcomes.Outcome.REJECTED,
         )
 
     def test_a_report_without_tier_id(self):
         """*Identifiant absent du rapport*."""
-        for result in ({"tier": "Quarantine"}, {"tier_id": "inconclusive"}):
+        for result in ({"tier": "Rejected"}, {"tier_id": "inconclusive"}):
             with self.subTest(result=result):
                 self.assertEqual(
                     self.classify(result),

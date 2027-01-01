@@ -10,7 +10,7 @@ owning teams). Quality goal: **Contestability**.
 
 ## Why
 
-The teams that own the images need to hear about some decisions where they work: a quarantine in
+The teams that own the images need to hear about some decisions where they work: a rejection in
 GitHub Issues or GitLab, a waiver request in ServiceNow. Today a tool that reacts must read the
 journal and know uske's line format. uske will not grow a broker (knock ADR 0042 made the same
 call). It needs one contract with the adapters that carry decisions (#136, `notify`). The journal

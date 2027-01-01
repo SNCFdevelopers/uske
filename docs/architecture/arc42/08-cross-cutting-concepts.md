@@ -21,7 +21,7 @@ written use of this.
 
 ## Business outcome, technical failure
 
-All the *Subcommands* follow the same rule: a business outcome — quarantine, transformation
+All the *Subcommands* follow the same rule: a business outcome — rejected, remediation
 required, inconclusive — exits with code 0; only a technical failure exits with code 1, and that is what
 Argo replays. A business outcome is therefore never replayed by mistake, and a technical failure is
 never taken for a refusal.

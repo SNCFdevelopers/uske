@@ -4,7 +4,7 @@
 # transit, regis judges the rebuilt image. `uid:gid`: a scratch image has no /etc/passwd to
 # resolve a bare uid.
 # What the bench expects of it: judged and refused (the `utilisateur` track forbids 1000:1000);
-# its source is not closed: a `quarantine` line `uske/transformation-refused` with the refused
+# its source is not closed: a `rejected` line `uske/transformation-refused` with the refused
 # transform version, and the operation withheld until `setUser` changes.
 apiVersion: knock.io/v1alpha1
 kind: MirrorPolicy

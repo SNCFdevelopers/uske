@@ -146,19 +146,19 @@ A non-zero exit code MUST stop the policy without any further placement, and mak
 ### Requirement: A business outcome is not a failure
 
 `uske screen` SHALL exit with code 0 when each policy was conducted to the end,
-whatever its verdicts, `quarantine` and `inconclusive` included. A judge that fails SHALL
+whatever its verdicts, `rejected` and `inconclusive` included. A judge that fails SHALL
 give an `inconclusive` verdict, not a failure. An apply or a promotion that fails MUST
 NOT prevent judging or promoting what the placer held despite it, nor conducting the
 next policies; `uske screen` SHALL then exit with code 1. The command SHALL write
 on the standard output one JSON object per policy: its name, the number of digests judged,
 approved, ordered, promoted, and its outcome, `ok` or `failed`.
 
-#### Scenario: A quarantine
+#### Scenario: A rejection
 
 - **GIVEN** a policy whose only due digest is refused on a critical rule that is not
   repairable
 - **WHEN** `uske screen` is run
-- **THEN** the command exits with code 0 and the journal carries a `quarantine` line
+- **THEN** the command exits with code 0 and the journal carries a `rejected` line
 
 #### Scenario: One policy breaks, the next one goes through
 

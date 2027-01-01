@@ -310,7 +310,7 @@ DARK, WHITE = "#121212", "#ffffff"  # neutral-900, and white
 COLOURS = {
     "direct-placement": ("#00b388", DARK),  # success: vert-500
     "remediation-required": ("#daaa00", DARK),  # warning: ambre-500
-    "quarantine": ("#c80e0e", WHITE),  # critical: critical-500
+    "rejected": ("#c80e0e", WHITE),  # critical: critical-500
     "inconclusive": ("#747678", WHITE),  # neutral-600
     "placed-by-exception": ("#002d51", WHITE),  # information: bleu-800
     "abandoned": ("#121212", WHITE),  # neutral-900

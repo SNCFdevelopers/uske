@@ -10,7 +10,7 @@ metadata:
 spec:
   # Three outcomes. The first true tier wins. A critical vulnerability goes to remediation
   # only if it is in a system package with a fix (`cve-critical-os-fixable`):
-  # any other critical vulnerability sends to quarantine, without a build.
+  # any other critical vulnerability is rejected, without a build.
   tiers:
     - id: direct-placement
       name: Direct placement
@@ -32,8 +32,8 @@ spec:
         rules["cve-critical-os-unfixed"].passed &&
         rules["cve-critical-embedded"].passed
 
-    - id: quarantine
-      name: Quarantine
+    - id: rejected
+      name: Rejected
       condition: >-
         !rules["no-secret"].passed ||
         !rules["no-licence-toxique"].passed ||
@@ -57,7 +57,7 @@ spec:
       tags: [version, redhibitoire]
       options:
         # Current SPDX identifiers. The GPL family is no longer here: it
-        # quarantined every base whose packages Syft reads: Alpine (busybox),
+        # rejected every base whose packages Syft reads: Alpine (busybox),
         # Debian, Ubuntu, distroless (`base-files`, `netbase`). What remains are the
         # licences that target the service provided, not distribution. What internal
         # redistribution commits to is still to be arbitrated: DEBT-13.
@@ -72,7 +72,7 @@ spec:
     # `curable`: a remediation order from the orchestrator fixes this failure.
     # It is the only tag the orchestrator reads in the rules.
     # All three read the same list of types (`["deb", "apk"]`): a mistake in
-    # the list sends to quarantine, never to remediation.
+    # the list rejects, never orders a remediation.
     - provider: cve
       criterion: cve-matching
       slug: cve-critical-os-fixable

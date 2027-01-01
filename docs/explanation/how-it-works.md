@@ -14,7 +14,7 @@ API (`census`: enumerate the registry, subtract what was admitted, count the byp
 A policy's track names its playbook: `admission-track: derogation` is judged with
 `<playbooks>/derogation.yaml`. `uske` knows no track, so a repository adds one by adding its file; a
 track without its file is never evaluated (`uske/unknown-track`). Of a playbook, `uske` reads only
-two things: the `id` of each tier (`direct-placement`, `remediation-required`, `quarantine`), never
+two things: the `id` of each tier (`direct-placement`, `remediation-required`, `rejected`), never
 its name, and the rules tagged `curable`. Before anything is judged, it refuses a playbooks directory
 whose tiers lack such an `id` ([`uske/playbooks.py`](../../uske/playbooks.py)).
 
@@ -42,7 +42,7 @@ each rebuild its `transformVersion`. `uske` trusts the mark and never reads the 
 Without a transit, a `staged` operation is withheld and its source recorded `inconclusive`
 (`uske/no-transit`); the rest of the plan is placed. A transformed image that is judged and
 refused does not close its source: the transform is at fault, not the source. The journal gets a
-`quarantine` line on the source, reason `uske/transformation-refused`, with the refused
+`rejected` line on the source, reason `uske/transformation-refused`, with the refused
 `transform_version`, and the operation is withheld until a plan carries another transform version:
 fix the import's `transform:`, and the next screening builds and judges the image again. An image
 that is both repaired and transformed is a repair: its refusal says `uske/remediation-refused`.
@@ -86,12 +86,12 @@ refused or closed source stays withheld. `uske` never reads the destination to g
 the mark. That needs `knock` 0.16.0 or later, which writes `remediated` in its plan; an older
 one does not write the key, and nothing is renewed. A
 repaired image that is judged and refused closes its source: the
-journal gets a `quarantine` line on the source digest, reason `uske/remediation-refused` (older
+journal gets a `rejected` line on the source digest, reason `uske/remediation-refused` (older
 lines say `uske/rebuild-refused`), and that source is not ordered again. An order on an import
 that declares no `remediate:` closes the source too (`uske/remediation-undeclared`).
 This holds for a renewed repair too: when the tag carries a repair, a new source that `regis`
 judged sound is still ordered repaired, and if the repaired image is refused, the source is
-closed with `quarantine` and `uske/remediation-refused`, though its own verdict was sound. The
+closed with `rejected` and `uske/remediation-refused`, though its own verdict was sound. The
 journal keeps both lines: the source's `direct-placement` verdict, then the closing one. A held image
 left without a verdict is retried, three times at most.
 

@@ -29,7 +29,7 @@ nothing.
 | Last event on the image | Who | Section |
 | --- | --- | --- |
 | reason `uske/transformation-refused`, `uske/remediation-undeclared` or `uske/unknown-track` | owners | Fix the policy |
-| any other `quarantine` | owners | Wait for a fixed image, or record an exception |
+| any other `rejected` | owners | Wait for a fixed image, or record an exception |
 | any other `inconclusive`, `inconclusive_after` screenings in a row | operators | Fix the screening |
 | `direct-placement`, `remediation-required`, a reopening, a closure by hand | nobody | off the issue |
 

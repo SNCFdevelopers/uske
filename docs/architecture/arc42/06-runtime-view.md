@@ -86,7 +86,7 @@ sequenceDiagram
     W->>K: promote
     W->>S: record-promoted
   else refused
-    S->>J: quarantine, uske/remediation-refused: the source is closed
+    S->>J: rejected, uske/remediation-refused: the source is closed
   end
 ```
 
@@ -100,7 +100,7 @@ sequenceDiagram
 3. The placer remediates and holds the image in transit (`place-staged`), without placing it.
 4. `second-gate`: the judge analyses the held image **by its own digest**. Only a *direct
    placement* outcome is returned to the placer for promotion.
-5. A refused remediation closes its source: a `quarantine` line, reason
+5. A refused remediation closes its source: a `rejected` line, reason
    `uske/remediation-refused` (older lines say `uske/rebuild-refused`), and the source is no longer
    remediated. An order on an import that declares no `remediate:` also closes it
    (`uske/remediation-undeclared`). An image held without a verdict is retried, three times at

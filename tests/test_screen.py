@@ -272,10 +272,8 @@ class Parity(Fakes):
             )
 
     def test_parity_screen_writes_the_lines_of_the_steps(self):
-        # a copy, a source to repair whose repair is sound, a quarantine; then an unknown track
-        self.verdicts(
-            **{D1: "direct", D2: "repairable", D3: "quarantine", "*": "direct"}
-        )
+        # a copy, a source to repair whose repair is sound, a rejection; then an unknown track
+        self.verdicts(**{D1: "direct", D2: "repairable", D3: "rejected", "*": "direct"})
         for policy_file in (STANDARD, UNKNOWN):
             name = policies.load(policy_file).name
             with self.subTest(policy=name):
@@ -325,14 +323,14 @@ class Copy(Fakes):
             ],
         )
 
-    def test_a_quarantine_is_a_business_outcome(self):
-        """*Une quarantaine*."""
-        self.verdicts(**{"*": "quarantine"})
+    def test_a_rejection_is_a_business_outcome(self):
+        """*A rejection*."""
+        self.verdicts(**{"*": "rejected"})
         code, out, _ = self.screen("--policy", str(REDISTRIBUTION))
         self.assertEqual(code, 0)
         self.assertEqual(
             [line["state"] for line in self.journal("fixture-redistribution")],
-            ["quarantine"],
+            ["rejected"],
         )
         self.assertEqual((out[0]["approved"], out[0]["outcome"]), (0, "ok"))
         self.assertFalse([c for c in self.calls() if "--apply-plan" in c])
@@ -491,7 +489,7 @@ class Repair(Fakes):
 
     def test_a_refused_repair_is_never_promoted(self):
         """*A source to repair*: refused, not promoted, and the source closed."""
-        self.verdicts(**{D2: "repairable", held(D2): "quarantine"})
+        self.verdicts(**{D2: "repairable", held(D2): "rejected"})
         code, out, _ = self.screen("--policy", str(STANDARD), "--transit", "transit")
         self.assertEqual(code, 0)
         self.assertFalse([c for c in self.calls() if c.startswith("knock promote")])
@@ -601,7 +599,7 @@ class Policies(Fakes):
                     "ts": "2099-01-01T00:00:00Z",
                     "ref": "x",
                     "digest": D1,
-                    "state": "quarantine",
+                    "state": "rejected",
                     "ruleset": "none",
                 }
             )
@@ -1038,7 +1036,7 @@ class Transformation(Fakes):
     def test_a_refused_transform_is_withheld_until_its_version_changes(self):
         only_a_transformed_source(self.tmp, "v1")
         self.verdicts(
-            **{D1: "direct", held(D1, "v1"): "quarantine", held(D1, "v2"): "direct"}
+            **{D1: "direct", held(D1, "v1"): "rejected", held(D1, "v2"): "direct"}
         )
         self.assertEqual(
             self.screen("--policy", str(STANDARD), "--transit", "transit")[0], 0

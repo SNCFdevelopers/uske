@@ -18,7 +18,7 @@ from uske import cli, notify
 from uske.journal import DirStore, JournalError, S3Store
 
 
-def line(digest: str, ts: str, state: str = "quarantine") -> dict:
+def line(digest: str, ts: str, state: str = "rejected") -> dict:
     return {
         "ts": ts,
         "ref": "r",

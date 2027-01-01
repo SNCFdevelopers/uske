@@ -118,7 +118,7 @@ def action(data: dict) -> str | None:
     state, reason = data.get("state"), data.get("reason") or ""
     if reason in POLICY_REASONS:
         return FIX_POLICY
-    if state == "quarantine":
+    if state == "rejected":
         return UPSTREAM
     if state == "inconclusive" and reason != "uske/reopened":
         return FIX_SCREENING

@@ -132,7 +132,7 @@ JSON that knock reads as `KNOCK_TRANSFORM_PACKAGE_MIRRORS`:
 ```
 
 Give the host only. Knock keeps the path of the original source, so a mirror URL with a path doubles
-it. Without this input, such a source ends in quarantine (`uske/remediation-undeclared`).
+it. Without this input, such a source ends up rejected (`uske/remediation-undeclared`).
 
 ## Use your own playbooks
 
@@ -160,7 +160,7 @@ example's `standard.yaml`, `no-root` is critical and not `curable`. An image tha
 then never repaired. `repair-demo.yaml` makes that rule a warning.
 
 To add a track, add its file. In a playbook, `uske` reads only the `id` of each tier
-(`direct-placement`, `remediation-required` or `quarantine`) and the rules tagged `curable`, the
+(`direct-placement`, `remediation-required` or `rejected`) and the rules tagged `curable`, the
 ones a remediation can fix (see [how it works](../explanation/how-it-works.md)).
 
 When the playbooks are wrong:
@@ -260,7 +260,7 @@ The job reads the whole journal each time; an issue already up to date is not to
 
 ## Know what success looks like
 
-The job succeeds when the screening ran, whatever it decided. An image that is quarantined or
+The job succeeds when the screening ran, whatever it decided. An image that is rejected or
 inconclusive is a business outcome, not a failure. The job fails only on a technical failure, such
 as a registry that is unreachable or a push that is refused.
 

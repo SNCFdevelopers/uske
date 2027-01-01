@@ -90,7 +90,7 @@ class JournalData(BaseModel):
 
     state: NonEmpty = Field(
         description="An outcome uske writes (direct-placement, remediation-required, "
-        "quarantine, inconclusive), or a state written by hand (placed-by-exception, "
+        "rejected, inconclusive), or a state written by hand (placed-by-exception, "
         "abandoned)."
     )
     owners: list[str] = Field(

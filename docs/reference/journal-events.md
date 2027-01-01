@@ -9,7 +9,7 @@ An adapter that carries decisions to another tool receives these same lines.
  "type": "io.github.sncfdevelopers.uske.decision.recorded", "subject": "sha256:…",
  "time": "2026-12-19T10:00:00Z", "datacontenttype": "application/json",
  "dataschema": "https://raw.githubusercontent.com/SNCFdevelopers/uske/main/docs/reference/schemas/journal-data-v1.schema.json",
- "data": {"ref": "docker.io/library/redis:7", "state": "quarantine", "ruleset": "…",
+ "data": {"ref": "docker.io/library/redis:7", "state": "rejected", "ruleset": "…",
           "reason": "cve/critical", "report": "reports/…", "run": "…", "owners": ["group:default/team-a"]}}
 ```
 

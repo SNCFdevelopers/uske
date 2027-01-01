@@ -51,7 +51,7 @@ def run(*argv: str) -> tuple[int, object]:
 TIER_IDS = {
     "Direct placement": "direct-placement",
     "Remediation required, then placement": "remediation-required",
-    "Quarantine": "quarantine",
+    "Rejected": "rejected",
 }
 
 
@@ -181,9 +181,9 @@ class Classify(Workdir):
             self.classify(LIGHT, "r:1", D1, report("Direct placement"))["state"],
             "direct-placement",
         )
-        line = self.classify(LIGHT, "r:1", D1, report("Quarantine", [SECRET_FAILED]))
+        line = self.classify(LIGHT, "r:1", D1, report("Rejected", [SECRET_FAILED]))
         self.assertEqual(
-            (line["state"], line["reason"]), ("quarantine", "secrets/verified-secrets")
+            (line["state"], line["reason"]), ("rejected", "secrets/verified-secrets")
         )
         line = self.classify(
             FULL, "r:1", D1, report("Remediation required, then placement")
@@ -235,12 +235,12 @@ class Classify(Workdir):
             ("remediation-required", "cve/cve-matching"),
         )
         line = self.classify(
-            FULL, "r:1", D3, report("Quarantine", [SECRET_FAILED, age_unread])
+            FULL, "r:1", D3, report("Rejected", [SECRET_FAILED, age_unread])
         )
-        self.assertEqual(line["state"], "quarantine")
+        self.assertEqual(line["state"], "rejected")
 
     def test_the_recorded_report_is_the_one_that_survives(self):
-        path = self.write("report.json", report("Quarantine", [SECRET_FAILED]))
+        path = self.write("report.json", report("Rejected", [SECRET_FAILED]))
         durable = "/results/reports/pilote/abcdef.html"
         code, line = run(
             "classify",
@@ -268,7 +268,7 @@ class Classify(Workdir):
             self.assertTrue(link.endswith("/{{workflow.parameters.run}}.html"), link)
 
     def test_without_a_link_the_read_path_is_recorded(self):
-        line = self.classify(LIGHT, "r:1", D1, report("Quarantine", [SECRET_FAILED]))
+        line = self.classify(LIGHT, "r:1", D1, report("Rejected", [SECRET_FAILED]))
         self.assertTrue(line["report"].endswith(".json"))
 
     def test_an_unreadable_report_records_no_pointer(self):
@@ -428,8 +428,8 @@ class Record(Workdir):
 
     def test_refusal_line_has_the_journal_keys(self):
         journal = [json.loads(l) for l in JOURNAL.read_text().splitlines() if l.strip()]
-        refusal = next(l for l in journal if l["state"] == "quarantine")
-        line = self.classify(LIGHT, "r:1", D1, report("Quarantine", [SECRET_FAILED]))
+        refusal = next(l for l in journal if l["state"] == "rejected")
+        line = self.classify(LIGHT, "r:1", D1, report("Rejected", [SECRET_FAILED]))
         self.assertEqual(set(line), set(refusal))
 
     def test_append_only_and_repeat_suppressed(self):
@@ -507,13 +507,13 @@ class Record(Workdir):
                 "ts": bad,
                 "ref": "r:1",
                 "digest": D1,
-                "state": "quarantine",
+                "state": "rejected",
                 "ruleset": "x",
             }
             self.assertEqual(self.record_lines([line])[0], 1)
             self.assertEqual(journal.read_text(), before)
         self.assertEqual(
-            self.record_lines([{"ref": "r:1", "digest": D1, "state": "quarantine"}])[0],
+            self.record_lines([{"ref": "r:1", "digest": D1, "state": "rejected"}])[0],
             1,
         )
 
@@ -526,7 +526,7 @@ class Record(Workdir):
                 "digest": D1,
                 "state": "remediation-required",
             },
-            {"ts": "2026-05-01T00:00:00Z", "digest": D1, "state": "quarantine"},
+            {"ts": "2026-05-01T00:00:00Z", "digest": D1, "state": "rejected"},
             {"ts": "2026-01-01T00:00:00Z", "digest": D1, "state": "abandoned"},
         ]  # added by hand, backdated
         journal.write_text("".join(dumps(r, "fixture-standard") + "\n" for r in rows))
@@ -623,7 +623,7 @@ class Screening(Workdir):
         ops = [("1.0", D1), ("1.1", D2), ("1.2", D3)]
         verdicts = {
             D1: report("Remediation required, then placement"),
-            D2: report("Quarantine", [SECRET_FAILED]),
+            D2: report("Rejected", [SECRET_FAILED]),
             D3: report("Gold"),
         }
         _, approved, applied = self.screening(
@@ -632,7 +632,7 @@ class Screening(Workdir):
         self.assertEqual((approved, applied), ({"approved": 0}, []))
         self.assertEqual(
             [l["state"] for l in self.results_of("fixture-standard")],
-            ["remediation-required", "quarantine", "inconclusive"],
+            ["remediation-required", "rejected", "inconclusive"],
         )
 
     def test_unknown_regime_never_calls_regis(self):
@@ -692,7 +692,7 @@ class Screening(Workdir):
         policy = FIXTURES / "redistribution.yaml"
         self.screening(policy, [("1.0", D1)], {D1: report("Direct placement")})
         _, _, applied = self.screening(
-            policy, [("1.0", D2)], {D2: report("Quarantine", [SECRET_FAILED])}
+            policy, [("1.0", D2)], {D2: report("Rejected", [SECRET_FAILED])}
         )
         self.assertEqual(
             applied, []
@@ -716,7 +716,7 @@ class Attempts(unittest.TestCase):
             ts="t",
             ref="r",
             digest=D1,
-            state="quarantine",
+            state="rejected",
             ruleset="x",
             source=D2,
             rebuilt=S1,
@@ -733,7 +733,7 @@ class Read(unittest.TestCase):
             line = {
                 "ts": "2026-10-01T00:00:00Z",
                 "digest": D1,
-                "state": "quarantine",
+                "state": "rejected",
                 "reason": "a\u2028b",
             }
             path.write_text(dumps(line) + "\r\n\n", "utf-8")
@@ -987,7 +987,7 @@ class Rebuild(Workdir):
 
     def test_remediated_tag_whose_new_source_is_refused_is_withheld(self):
         """A repaired tag whose new source is refused."""
-        self.judge_source(D1, report("Quarantine", [SECRET_FAILED]))
+        self.judge_source(D1, report("Rejected", [SECRET_FAILED]))
         result, tags = self.approve(
             plan(self.NAME, [("1.0", D1)], remediated=True), "--transit", "t"
         )
@@ -1105,7 +1105,7 @@ class Rebuild(Workdir):
         )
         self.assertEqual(
             (closing["digest"], closing["ref"], closing["state"], closing["reason"]),
-            (D1, self.SOURCE, "quarantine", "uske/remediation-refused"),
+            (D1, self.SOURCE, "rejected", "uske/remediation-refused"),
         )
         self.assertEqual(
             (closing["rebuilt"], closing["ruleset"], closing["report"]),
@@ -1253,18 +1253,18 @@ class Rebuild(Workdir):
         self.assertEqual(
             (closing["digest"], closing["reason"]), (D1, "uske/remediation-refused")
         )
-        self.assertEqual(closing["state"], "quarantine")
+        self.assertEqual(closing["state"], "rejected")
         rebuilt = plan(self.NAME, [("1.0", D1)], transformed=True)
         self.assertEqual(
             self.approve(rebuilt, "--transit", "transit")[1], []
         )  # closed, though the judge found it sound
 
-    def test_a_quarantined_rebuild_closes_its_source_too(self):
+    def test_a_rejected_rebuild_closes_its_source_too(self):
         self.judge_source(D1, self.REPAIR)
-        lines = self.judge_held(D1, S1, report("Quarantine", [SECRET_FAILED]))
+        lines = self.judge_held(D1, S1, report("Rejected", [SECRET_FAILED]))
         self.assertEqual(
             [(l["digest"], l["state"]) for l in lines],
-            [(S1, "quarantine"), (D1, "quarantine")],
+            [(S1, "rejected"), (D1, "rejected")],
         )
         self.assertEqual(lines[1]["reason"], "uske/remediation-refused")
         self.record("held.json", lines)
@@ -1357,7 +1357,7 @@ class Applied(Workdir):
         line = self.journal()[-1]
         self.assertEqual(
             (line["state"], line["reason"]),
-            ("quarantine", "uske/remediation-undeclared"),
+            ("rejected", "uske/remediation-undeclared"),
         )
         self.assertEqual(
             self.approve(plan(self.NAME, [("1.0", D1)]), "--transit", "t")[0][
@@ -1484,7 +1484,7 @@ class TransformationJudged(Workdir):
     approve = Rebuild.approve
     journal = Rebuild.journal
     pending_held = Rebuild.pending_held
-    QUARANTINED = report("Quarantine", [SECRET_FAILED])
+    REJECTED = report("Rejected", [SECRET_FAILED])
 
     def judge_held(self, value, *extra: str) -> list[dict]:
         code, lines = run(
@@ -1511,7 +1511,7 @@ class TransformationJudged(Workdir):
         self.judge_source(D1, report("Direct placement"))
         self.record(
             "closing.json",
-            self.judge_held(self.QUARANTINED, "--transform-version", version),
+            self.judge_held(self.REJECTED, "--transform-version", version),
         )
 
     def test_a_staged_operation_is_handed_back_and_counted(self):
@@ -1544,11 +1544,11 @@ class TransformationJudged(Workdir):
         self.assertEqual((tags, result["staged"]), (["1.0"], 0))
 
     def test_a_refused_transformed_image_does_not_close_as_a_remediation(self):
-        lines = self.judge_held(self.QUARANTINED, "--transform-version", "v1")
+        lines = self.judge_held(self.REJECTED, "--transform-version", "v1")
         closing = lines[-1]
         self.assertEqual(
             (closing["digest"], closing["state"], closing["reason"]),
-            (D1, "quarantine", "uske/transformation-refused"),
+            (D1, "rejected", "uske/transformation-refused"),
         )
         self.assertEqual(closing["transform_version"], "v1")
 
@@ -1556,7 +1556,7 @@ class TransformationJudged(Workdir):
         self,
     ):
         lines = self.judge_held(
-            self.QUARANTINED, "--epoch", "20261016T020000Z", "--transform-version", "v1"
+            self.REJECTED, "--epoch", "20261016T020000Z", "--transform-version", "v1"
         )
         self.assertEqual(lines[-1]["reason"], "uske/remediation-refused")
         self.assertNotIn("transform_version", lines[-1])
@@ -1584,7 +1584,7 @@ class TransformationJudged(Workdir):
 
     def test_a_refusal_line_without_a_version_keeps_the_source_withheld(self):
         self.judge_source(D1, report("Direct placement"))
-        self.record("closing.json", self.judge_held(self.QUARANTINED))
+        self.record("closing.json", self.judge_held(self.REJECTED))
         value = plan(self.NAME, [("1.0", D1)], staged=True, transform_version="v2")
         self.assertEqual(self.approve(value, "--transit", "t")[1], [])
 
@@ -1685,7 +1685,7 @@ class ObjectStore(Workdir):
         key = f"results/reports/fixture-redistribution/{D1}/R.html"
         self.assertEqual(list(self.fake.objects), [key] + self.segments())
         self.assertEqual(self.fake.objects[key], b"<p>1</p>")
-        line["state"] = "quarantine"  # a new verdict, the same report already there
+        line["state"] = "rejected"  # a new verdict, the same report already there
         self.write("l.json", [line])
         self.assertEqual(run(*base, "--reports", str(report_dir)), (0, {"written": 1}))
         self.assertEqual(len(self.fake.objects), 3)
@@ -1702,12 +1702,12 @@ class ObjectStore(Workdir):
         self.assertIn("record --run needs --since", err)
         self.assertEqual(self.segments(), [])
 
-    def test_a_quarantine_written_during_the_judgment_wins(self):
+    def test_a_rejection_written_during_the_judgment_wins(self):
         hand = {
             "ts": "2026-11-14T05:10:00Z",
             "ref": "r:1",
             "digest": D1,
-            "state": "quarantine",
+            "state": "rejected",
             "reason": "by hand",
         }
         key = (
@@ -1724,7 +1724,7 @@ class ObjectStore(Workdir):
         self.assertEqual(code, 1)
         stored = journal.open_store(self.URL).read("fixture-redistribution")
         self.assertEqual({x["digest"] for x in stored}, {D1, D2})  # the hand's, the new
-        self.assertIn(f"fixture-redistribution: {D1}: quarantine (by hand)", err)
+        self.assertIn(f"fixture-redistribution: {D1}: rejected (by hand)", err)
         self.assertNotIn(f"{D2}:", err)
 
     def test_a_start_that_is_not_a_date_writes_nothing(self):
@@ -1783,7 +1783,7 @@ class Import(Workdir):
         closure = origin[1]
         # the screening judged the digest again after the closure was written
         screening = {
-            **closure, "state": "quarantine", "ts": "2026-09-22T09:10:00Z", "run": "S",
+            **closure, "state": "rejected", "ts": "2026-09-22T09:10:00Z", "run": "S",
         }  # fmt: skip
         screening.pop("arbitration")
         journal.open_store(self.results).append(
@@ -1809,7 +1809,7 @@ class Import(Workdir):
 
     def test_a_repeated_state_is_recorded_once_and_never_replayed(self):
         origin = [json.loads(t) for t in JOURNAL.read_text().splitlines()]
-        first = origin[0]  # quarantine 09-14
+        first = origin[0]  # rejected 09-14
         earlier = {**first, "ts": "2026-09-01T00:00:00Z"}
         journal.open_store(self.results).append(
             self.NAME, [earlier], envelope=envelope(self.NAME)
@@ -1911,11 +1911,11 @@ class FromResults(Workdir):
         (self.volume / "reports" / "p" / "sha256-a" / "r.html").write_text("<html>")
         (self.volume / "reports" / "p" / "sha256-a" / "r.json").write_text("{}")
         self.lines = [
-            {"digest": "sha256:a", "state": "quarantine", "ts": "2026-09-01T00:00:00Z",
+            {"digest": "sha256:a", "state": "rejected", "ts": "2026-09-01T00:00:00Z",
              "run": "old-1", "report": "reports/p/sha256-a/r.html"},
             {"digest": "sha256:a", "state": "direct-placement", "ts": "2026-09-02T00:00:00Z",
              "run": "old-2", "report": "reports/p/sha256-a/r.json", "extra": "é"},
-            {"digest": "sha256:b", "state": "quarantine", "ts": "2026-09-03T00:00:00Z"},
+            {"digest": "sha256:b", "state": "rejected", "ts": "2026-09-03T00:00:00Z"},
         ]  # fmt: skip
         (self.volume / "p.jsonl").write_text(
             "".join(dumps(x) + "\n" for x in self.lines)

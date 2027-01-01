@@ -1,6 +1,6 @@
 """One subcommand per workflow step, plus `decisions`, which reads the journal for a person.
 
-JSON on stdout unless asked otherwise. A business outcome is never an exit code: quarantine and
+JSON on stdout unless asked otherwise. A business outcome is never an exit code: rejected and
 inconclusive exit 0. Exit 1 is a technical failure (Argo retries it), exit 2 a usage error
 (argparse).
 """
@@ -318,7 +318,7 @@ def classify_lines(
     ]
     if outcome in (
         outcomes.Outcome.REMEDIATION_REQUIRED,
-        outcomes.Outcome.QUARANTINE,
+        outcomes.Outcome.REJECTED,
     ):
         # the held image was judged and refused. Repaired (an order's epoch): the source is
         # closed, one attempt only. Transformed only: the transform is at fault, not the
@@ -328,7 +328,7 @@ def classify_lines(
                 ts=line.ts,
                 ref=source_ref,
                 digest=source_digest,
-                state=outcomes.Outcome.QUARANTINE.value,
+                state=outcomes.Outcome.REJECTED.value,
                 ruleset=ruleset,
                 reason=gate.REMEDIATION_REFUSED
                 if epoch

@@ -73,14 +73,14 @@ references; the standard output is not changed by it.
 
 - **GIVEN** the `redis-7` fixture
 - **WHEN** `uske decisions docker.io/library/redis:7.2.8` is run
-- **THEN** the output contains the two decisions on `redis:7.2.8`, the quarantine then the exception
+- **THEN** the output contains the two decisions on `redis:7.2.8`, the rejection then the exception
 - **AND** no decision on `redis:7.2.6` or `redis:7.4.1`
 
 #### Scenario: By digest, with the repository
 
 - **GIVEN** the `redis-7` fixture
 - **WHEN** `uske decisions docker.io/library/redis@<digest of redis:7.2.6>` is run
-- **THEN** the output contains its two decisions, `quarantine` then `abandoned`
+- **THEN** the output contains its two decisions, `rejected` then `abandoned`
 
 #### Scenario: A source looked up by its reference shows its rebuilds
 
@@ -122,7 +122,7 @@ in `json`.
 
 #### Scenario: The same digest under two policies
 
-- **GIVEN** a digest in `quarantine` in the journal of policy A
+- **GIVEN** a digest in state `rejected` in the journal of policy A
 - **AND** the same digest in `placed-by-exception` in the journal of policy B
 - **WHEN** it is returned in `text`
 - **THEN** the two decisions are in two separate groups, each titled by its policy
@@ -167,7 +167,7 @@ The default output MUST be a JSON array of the kept lines, as they are in the jo
 with an added `policy` key. `--format text` SHALL return each decision with its UTC timestamp,
 its state, its reason, its ruleset, its report, and each key that `uske` does not write, in the
 form `key: value` in the file's order, `arbitration` included, without this change setting its
-vocabulary. The state MUST always be returned with its reason, which removes the ambiguity of `quarantine`
+vocabulary. The state MUST always be returned with its reason, which removes the ambiguity of `rejected`
 (SDR-0016); a missing reason is returned as `—`. A line whose state is not one of the four that
 `uske` writes, or whose reason is `uske/reopened`, and which carries no `arbitration`, MUST be
 marked `no arbitration`.
@@ -193,7 +193,7 @@ screening and per state, in the file's order: the section carries the screening,
 (SDR-0018), or, for a line without `run` (written before SDR-0018, or by hand), its UTC minute
 `YYYY-MM-DD HH:MM`; its period carries the state, its events the reasons. Each section SHALL
 take the colour of its state in the SNCF Holding palette (WCS design tokens): direct placement
-`vert-500` (success), remediation required `ambre-500` (warning), quarantine
+`vert-500` (success), remediation required `ambre-500` (warning), rejected
 `critical-500` (critical), inconclusive `neutral-600`, placement by exception `bleu-800`
 (information), abandonment `neutral-900`, any other state `parme-500`; the label is dark on a
 light fill, white otherwise,

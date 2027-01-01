@@ -12,9 +12,9 @@ line that is not such an event MUST fail as an unreadable line, naming its file 
 #### Scenario: A recorded verdict
 
 - **GIVEN** a policy `p` whose import owners are `group:default/team-a`
-- **WHEN** `uske record --instance https://uske.example` writes a `quarantine` line on digest D
+- **WHEN** `uske record --instance https://uske.example` writes a `rejected` line on digest D
 - **THEN** the journal holds one event whose `subject` is D, whose `source` is
-  `https://uske.example/policies/p`, and whose `data` holds `state: quarantine` and
+  `https://uske.example/policies/p`, and whose `data` holds `state: rejected` and
   `owners: ["group:default/team-a"]`
 
 #### Scenario: A flat line in the journal

@@ -303,7 +303,7 @@ def from_applied(
             out.append(
                 ResultLine(
                     **base,
-                    state=Outcome.QUARANTINE.value,
+                    state=Outcome.REJECTED.value,
                     reason=REMEDIATION_UNDECLARED,
                 ).to_dict()
             )

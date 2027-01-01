@@ -15,7 +15,7 @@ The file name and the inputs are a public interface: renaming or removing one is
 | `playbooks` | string | `playbooks` | Directory of the playbooks in the calling repository, one `<track>.yaml` per track. Missing, or holding a playbook `uske` cannot read, the job fails before anything is judged. A track with no file is recorded `inconclusive` (`uske/unknown-track`). |
 | `journal-branch` | string | `uske-journal` | Branch of the calling repository that holds the journal. |
 | `report-retention-days` | number | `90` | Lifetime of the reports artifact, a copy of the reports on the journal branch, in days. |
-| `package-mirrors` | string | empty | `KNOCK_TRANSFORM_PACKAGE_MIRRORS`: JSON of the mirrors that `rewritePackageSources` names. Empty, a source to repair ends in quarantine (`uske/remediation-undeclared`). |
+| `package-mirrors` | string | empty | `KNOCK_TRANSFORM_PACKAGE_MIRRORS`: JSON of the mirrors that `rewritePackageSources` names. Empty, a source to repair ends up rejected (`uske/remediation-undeclared`). |
 | `uske-ref` | string | empty | Reserved for this repository's tests. Installs `uske` from this commit instead of the release tag. Do not set it. |
 
 ## Secrets

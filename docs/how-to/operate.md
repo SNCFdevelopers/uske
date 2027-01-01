@@ -122,7 +122,7 @@ gives `record` then `record-applied`, a repair through the transit `record`, `re
 
 On stdout, one JSON object per policy: `policy`, `judged`, `approved`, `ordered`, `promoted` and
 `outcome` (`ok` or `failed`); with `--judge-only`, the verdict lines. Exit 0 when every policy
-went through, whatever its verdicts (`quarantine` and `inconclusive` included); 1 when one failed
+went through, whatever its verdicts (`rejected` and `inconclusive` included); 1 when one failed
 (a missing tool, a journal write, the hook, `--apply-plan` or `promote`), after the others were
 screened; 2 for a usage error. A missing tool is checked before anything is written.
 
@@ -232,7 +232,7 @@ installation is best. Run one replica: the adapter applies one request at a time
 
 ### Close or reopen an image by hand
 
-A closure (`placed-by-exception`, `abandoned`, an arbitrated `quarantine`) or a reopening
+A closure (`placed-by-exception`, `abandoned`, an arbitrated `rejected`) or a reopening
 (`uske/reopened`) enters the journal through the policies repository, never by a direct write to
 the bucket:
 
