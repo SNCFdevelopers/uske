@@ -9,6 +9,13 @@ resources:
   - ../base
   - registry.yaml
   - artifacts.yaml
+  - telemetry.yaml
+# Named after their content: a changed file restarts what reads it.
+configMapGenerator:
+  - name: otel-collector
+    files: [telemetry/collector.yaml]
+  - name: prometheus
+    files: [telemetry/prometheus.yml, telemetry/alerts.yml]
 images:
   - {name: uske, newName: uske, newTag: dev}
   - {name: regis, newName: ghcr.io/sncfdevelopers/regis, digest: "sha256:a1e9969dfbb14fff3590d0a1c6757b6322c44a92e7fd32f9e2eeebfa43e2df01"}  # 0.48.0-full

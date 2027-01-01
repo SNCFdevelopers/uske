@@ -386,6 +386,8 @@ arch="$(docker exec "$CLUSTER-control-plane" uname -m | sed 's/aarch64/arm64/;s/
 kubectl kustomize "$HERE" | sed "s/zot-linux-arm64/zot-linux-$arch/" | kubectl apply -n "$NS" -f -
 kubectl -n "$NS" rollout status deploy/registry --timeout=120s
 kubectl -n "$NS" rollout status deploy/artifacts --timeout=120s
+kubectl -n "$NS" rollout status deploy/otel-collector --timeout=180s
+kubectl -n "$NS" rollout status deploy/prometheus --timeout=180s
 
 # knock's public key becomes Zot's only trusted cosign key: a green badge then means "signed at
 # admission by knock", nothing else (design, decision 13). The key of the re-judgments stays out.
@@ -445,6 +447,7 @@ echo "Ready. Start a screening: mise run bench:screen"
 echo "Refill the grype database by hand after a long pause: kubectl -n $NS create -f $HERE/grype-db.yaml"
 echo "Argo UI:     kubectl -n $NS port-forward svc/argo-workflows-server 2746:2746  → https://localhost:2746"
 echo "Registry UI: kubectl -n $NS port-forward svc/registry 8082:5000               → https://localhost:8082"
+echo "Alerts:      kubectl -n $NS port-forward svc/prometheus 9090:9090              → http://localhost:9090/alerts"
 echo "What knock attached to a placed image, verified: $HERE/attestations.sh 2.0"
 echo "Dependency-Track: mise run bench:dt, then a dt-sync pass: kubectl -n $NS create -f $HERE/sync.yaml"
 echo "What a cluster refuses without proof: mise run bench:kyverno"

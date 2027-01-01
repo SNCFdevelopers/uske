@@ -1,0 +1,23 @@
+# The alert intents of docs/reference/telemetry.md, in PromQL: an example, for this bench.
+# A gauge is pushed once per pass, and Prometheus forgets a value after five minutes: every rule
+# reads the last one over a window.
+groups:
+  - name: uske
+    rules:
+      - alert: PolicyNotScreened
+        # 900 s: three periods of the CronWorkflow `uske`. Past seven days without a pass, a
+        # policy is taken for a removed one. `absent_over_time`: no policy at all in seven days.
+        expr: |
+          time() - max by (instance, knock_policy_name) (
+            last_over_time(uske_screen_last_success_time_seconds[7d])
+          ) > 900
+          or
+          absent_over_time(uske_screen_last_success_time_seconds[7d])
+        labels:
+          severity: warning
+        annotations:
+          summary: >-
+            {{ with $labels.knock_policy_name }}No successful pass of the policy {{ . }} for
+            {{ $value | humanizeDuration }}{{ else }}No signal: no successful pass of any
+            policy is known{{ end }}
+          runbook: docs/reference/telemetry.md, Policy not screened

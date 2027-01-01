@@ -991,7 +991,18 @@ spec:
       container:
         image: uske
         command: [sh, -c]
-        args: ["echo '{{workflow.name}}' > /tmp/done"]
+        # Then the OpenTelemetry signal of a successful pass, which never fails the step.
+        args: ["echo '{{workflow.name}}' > /tmp/done && python -m uske screened --policy-name {{workflow.parameters.name}}"]
+        workingDir: /app
+        env:
+          - name: USKE_INSTANCE
+            valueFrom: {configMapKeyRef: {name: uske-journal, key: USKE_INSTANCE}}
+          # Argo's executor reads the OTEL_* variables of this container too, and sends spans of
+          # its own. It would speak gRPC by default, to a port that does not, and wait 10 seconds.
+          - {name: OTEL_EXPORTER_OTLP_PROTOCOL, value: http/protobuf}
+        envFrom:  # the OTEL_* variables; neither exists, nothing is sent
+          - configMapRef: {name: uske-telemetry, optional: true}
+          - secretRef: {name: uske-telemetry, optional: true}  # OTEL_EXPORTER_OTLP_HEADERS
       outputs:
         artifacts:
           - name: done

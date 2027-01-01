@@ -13,10 +13,13 @@ import re
 import shutil
 import subprocess
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
 import yaml
+
+from uske import telemetry
 
 ROOT = Path(__file__).resolve().parent.parent
 JOURNAL = "uske-results"
@@ -504,6 +507,39 @@ class Manifests(unittest.TestCase):
         }
         found = {m["name"] for m in parent["checkout"]["container"]["volumeMounts"]}
         self.assertEqual(found, {"work", "repository"})
+
+    def test_a_successful_pass_is_told_to_the_collector(self) -> None:
+        """issue #201: by the step that runs only then, from variables nobody has to set."""
+        for overlay in (self.base, self.kind):
+            templates = {
+                t["name"]: t for t in overlay["uske-policy"]["spec"]["templates"]
+            }
+            (step,) = [
+                step
+                for group in templates["main"]["steps"]
+                for step in group
+                if "uske screened" in shell(templates[step["template"]])
+            ]
+            self.assertEqual(step["when"], "{{steps.policy.status}} == Succeeded")
+            pod = templates[step["template"]]["container"]
+            env = {e["name"]: e.get("value") for e in pod["env"]}
+            self.assertIn("USKE_INSTANCE", env)
+            # read by Argo's executor too, whose default is gRPC
+            self.assertEqual(env["OTEL_EXPORTER_OTLP_PROTOCOL"], telemetry.PROTOCOL)
+            self.assertEqual(
+                [next(iter(source.values())) for source in pod["envFrom"]],
+                [{"name": "uske-telemetry", "optional": True}] * 2,
+            )
+
+    def test_promtool_reads_the_rules_as_the_prometheus_of_the_bench(self) -> None:
+        (pod,) = [
+            d["spec"]["template"]["spec"]["containers"][0]
+            for d in render_all("kind")
+            if d["kind"] == "Deployment" and d["metadata"]["name"] == "prometheus"
+        ]
+        tools = tomllib.loads((ROOT / "mise.toml").read_text())["tools"]
+        version = tools["aqua:prometheus/prometheus"]
+        self.assertIn(f":v{version}@", pod["image"])
 
     def test_the_bench_suspends_the_grype_db_refresh_and_fills_it_by_hand(self) -> None:
         crons = render("kind", "CronWorkflow")

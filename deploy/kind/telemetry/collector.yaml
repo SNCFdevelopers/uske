@@ -1,0 +1,17 @@
+# OTLP in, OTLP out: Prometheus receives it natively. No exporter of its own to scrape, which
+# would drop a gauge pushed once per pass after five minutes.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+exporters:
+  otlphttp/prometheus:
+    endpoint: http://prometheus:9090/api/v1/otlp
+    tls:
+      insecure: true
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      exporters: [otlphttp/prometheus]

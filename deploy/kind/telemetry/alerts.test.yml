@@ -1,0 +1,48 @@
+# promtool test rules deploy/kind/telemetry/alerts.test.yml (`mise run lint`).
+# A pass pushes one point, whose value is its own time: `_` is a minute without a point.
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: screened every five minutes, then suspended at 10 min
+    interval: 5m
+    input_series:
+      - series: uske_screen_last_success_time_seconds{instance="urn:uske:kind", knock_policy_name="redis"}
+        values: "0 300 600"
+    alert_rule_test:
+      - {eval_time: 10m, alertname: PolicyNotScreened}
+      - {eval_time: 25m, alertname: PolicyNotScreened}  # exactly three periods: not yet
+      - eval_time: 26m
+        alertname: PolicyNotScreened
+        exp_alerts: &late
+          - exp_labels: {severity: warning, instance: "urn:uske:kind", knock_policy_name: redis}
+            exp_annotations:
+              summary: No successful pass of the policy redis for 16m 0s
+              runbook: docs/reference/telemetry.md, Policy not screened
+      - eval_time: 48h  # the series has long gone from an instant query
+        alertname: PolicyNotScreened
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: "urn:uske:kind", knock_policy_name: redis}
+            exp_annotations:
+              summary: No successful pass of the policy redis for 1d 23h 50m 0s
+              runbook: docs/reference/telemetry.md, Policy not screened
+      - eval_time: 8d  # out of the window: the alert changes its words, and stays on
+        alertname: PolicyNotScreened
+        exp_alerts: &nothing
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "No signal: no successful pass of any policy is known"
+              runbook: docs/reference/telemetry.md, Policy not screened
+
+  - name: one policy behind, the other on time
+    interval: 5m
+    input_series:
+      - series: uske_screen_last_success_time_seconds{instance="urn:uske:kind", knock_policy_name="redis"}
+        values: "0 300 600 _ _ _"
+      - series: uske_screen_last_success_time_seconds{instance="urn:uske:kind", knock_policy_name="nginx"}
+        values: "0 300 600 900 1200 1500"
+    alert_rule_test:
+      - {eval_time: 26m, alertname: PolicyNotScreened, exp_alerts: *late}
+
+  - name: nothing was ever received
+    alert_rule_test:
+      - {eval_time: 1m, alertname: PolicyNotScreened, exp_alerts: *nothing}

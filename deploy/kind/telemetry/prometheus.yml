@@ -1,0 +1,7 @@
+global:
+  evaluation_interval: 30s
+rule_files: [alerts.yml]
+storage:
+  tsdb:
+    # Two children end at once, and the collector may send their points in any order.
+    out_of_order_time_window: 30m

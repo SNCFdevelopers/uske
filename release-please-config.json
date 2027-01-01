@@ -10,7 +10,8 @@
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
         {"type": "generic", "path": ".github/workflows/extra-screen.yml"},
-        {"type": "generic", "path": ".github/workflows/extra-notify.yml"}
+        {"type": "generic", "path": ".github/workflows/extra-notify.yml"},
+        {"type": "generic", "path": "uske/__init__.py"}
       ]
     }
   }
