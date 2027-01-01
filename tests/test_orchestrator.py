@@ -347,6 +347,8 @@ class Pending(Workdir):
         )
         _, todo = run(
             "pending",
+            "--playbooks",
+            str(PLAYBOOKS),
             "--policy",
             str(FIXTURES / "redistribution.yaml"),
             "--plan",
@@ -558,6 +560,8 @@ class Screening(Workdir):
         plan_file = self.write("plan.json", plan(name or self.POLICY, ops))
         _, todo = run(
             "pending",
+            "--playbooks",
+            str(PLAYBOOKS),
             "--policy",
             policy,
             "--plan",
@@ -802,6 +806,8 @@ class Rebuild(Workdir):
         )
         return run(
             "pending",
+            "--playbooks",
+            str(PLAYBOOKS),
             "--policy",
             self.POLICY,
             "--staged",
@@ -851,6 +857,8 @@ class Rebuild(Workdir):
         self.assertEqual(
             run(
                 "pending",
+                "--playbooks",
+                str(PLAYBOOKS),
                 "--policy",
                 self.POLICY,
                 "--staged",
@@ -1136,6 +1144,8 @@ class Rebuild(Workdir):
         )
         todo = run(
             "pending",
+            "--playbooks",
+            str(PLAYBOOKS),
             "--policy",
             self.POLICY,
             "--plan",
@@ -1192,6 +1202,8 @@ class Rebuild(Workdir):
         self.assertEqual(self.record("reopen.json", reopen), 1)
         todo = run(
             "pending",
+            "--playbooks",
+            str(PLAYBOOKS),
             "--policy",
             self.POLICY,
             "--plan",
@@ -1652,7 +1664,9 @@ class ObjectStore(Workdir):
         p = plan("fixture-redistribution", [("1.0", D1)])
         plan_file = self.write("plan.json", p)
         base = ("--policy", self.POLICY_FILE, "--results", self.URL)
-        _, todo = run("pending", *base, "--plan", plan_file)
+        _, todo = run(
+            "pending", "--playbooks", str(PLAYBOOKS), *base, "--plan", plan_file
+        )
         self.assertEqual([c["digest"] for c in todo], [D1])
         verdict = self.classify(LIGHT, "r:1", D1, report("Direct placement"))
         self.assertEqual(
@@ -1660,7 +1674,12 @@ class ObjectStore(Workdir):
             {"written": 1},
         )
         self.assertEqual(len(self.segments()), 1)
-        self.assertEqual(run("pending", *base, "--plan", plan_file)[1], [])
+        self.assertEqual(
+            run("pending", "--playbooks", str(PLAYBOOKS), *base, "--plan", plan_file)[
+                1
+            ],
+            [],
+        )
         out = self.tmp / "approved.json"
         _, approved = run("approve", *base, "--plan", plan_file, "--out", str(out))
         # the report the line cites is not in the bucket: nothing to hand knock

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
-import hashlib
 import json
 import os
 import sys
@@ -230,14 +229,25 @@ def target(candidate: dict) -> dict:
     }
 
 
+def current_ruleset(playbook: Path | None) -> str:
+    """The fingerprint of the playbook the policy's track names now."""
+    try:
+        return playbooks.fingerprint(playbook.read_bytes() if playbook else None)
+    except OSError as exc:
+        raise Failure(f"{playbook}: {exc}") from exc
+
+
 def cmd_pending(args) -> None:
+    # a missing directory would read as an unknown track, and have every decision taken again
+    check_playbooks(args.playbooks)
     policy = _policy(args.policy)
+    ruleset = current_ruleset(playbooks.resolve(policy.track, args.playbooks))
     lines = journal.open_store(args.results).read(policy.name)
     if args.staged:
         found = gate.staged_candidates(read_staged(args.staged), policy)
     else:
         found = gate.candidates(read_plan(args.plan), policy)
-    _json([target(c) for c in results.pending(found, lines)])
+    _json([target(c) for c in results.pending(found, lines, ruleset)])
 
 
 def cmd_prepare(args) -> None:
@@ -280,7 +290,8 @@ def classify_lines(
     report_path = report
     if playbook is None:
         # unknown track: never evaluated, recorded as such (D-21, D-23)
-        ruleset, report_path, document, rules = "none", None, None, None
+        ruleset = playbooks.fingerprint(None)
+        report_path, document, rules = None, None, None
         outcome, reason = outcomes.Outcome.INCONCLUSIVE, "uske/unknown-track"
     else:
         try:
@@ -288,7 +299,7 @@ def classify_lines(
             rules = playbooks.parse(yaml.safe_load(raw), str(playbook))
         except (OSError, yaml.YAMLError, playbooks.PlaybookError) as exc:
             raise Failure(f"{playbook}: {exc}") from exc
-        ruleset = "sha256:" + hashlib.sha256(raw).hexdigest()
+        ruleset = playbooks.fingerprint(raw)
         try:
             document = json.loads(report_path.read_text()) if report_path else None
         except (OSError, json.JSONDecodeError):
@@ -1018,6 +1029,11 @@ def parser() -> argparse.ArgumentParser:
     source.add_argument(
         "--staged",
         help="knock's StagedRebuilds (reconcile --staged-out); a missing file means nothing was held",
+    )
+    s.add_argument(
+        "--playbooks",
+        required=True,
+        help="a decision taken under another playbook than the track's is owed again",
     )
     s.add_argument("--results", required=True)
     s.set_defaults(run=cmd_pending)

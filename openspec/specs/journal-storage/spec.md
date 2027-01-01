@@ -61,8 +61,8 @@ an earlier judgment is never handed over.
 ### Requirement: A write adds a segment and rewrites none
 
 A write to a policy's journal SHALL read the whole journal, compute the lines to
-add by the usual append rule (append only; a line that repeats a digest's last state,
-or that precedes its last line, is not written), then, under S3, write these lines as
+add by the usual append rule (append only; a line that repeats a digest's last state under the same
+playbook, or a state decided by hand, or that precedes its last line, is not written), then, under S3, write these lines as
 a **new** segment with `If-None-Match: *`, and in a directory, append them to the file under
 a file lock. A write that keeps no line MUST NOT create a segment. `uske` MUST
 NOT rewrite or delete an existing segment. A refused `PUT` (segment already present, or storage

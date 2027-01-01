@@ -135,8 +135,8 @@ When a held image receives a decided verdict other than `direct-placement`, the 
 append to the journal, after the held image's line, a line on the source digest:
 `state: rejected`, `reason: uske/rebuild-refused`, the source's reference, the ruleset
 that judged the held image, its report, and a `rebuilt` key that carries its digest. A source
-closed this way MUST NOT be handed back to the placer nor judged again at later screenings, whatever
-lines are replayed: the journal MUST NOT accept a line whose date precedes the last
+closed this way MUST NOT be handed back to the placer nor judged again at later screenings, as long
+as the playbook its closing line names is the one the policy's track names, whatever lines are replayed: the journal MUST NOT accept a line whose date precedes the last
 line of the same digest. This closure says that the rebuild was refused; it is not a
 rejection pronounced by the judge on the source. An inconclusive verdict closes nothing: the source
 stays approvable.
@@ -151,7 +151,7 @@ stays approvable.
 #### Scenario: The next screening does not try again
 
 - **GIVEN** a source digest closed by a `uske/rebuild-refused` line
-- **AND** a plan that again carries a rebuilt operation on that digest
+- **AND** a plan that again carries a rebuilt operation on that digest, under the same playbook
 - **WHEN** the next screening runs
 - **THEN** the judge is not called for that digest, and the operation is removed from the plan handed back
   to the placer
@@ -220,6 +220,45 @@ count to zero.
   that digest
 - **THEN** the next screening has it judged again
 - **AND** if it comes out to repair, its rebuilt operation is handed back to the placer again
+
+### Requirement: A decision is taken again when its playbook changes
+
+A digest the placer plans or holds SHALL be judged again when `uske` took its last decision, a
+closing line included, under another playbook than the one the policy's track names now. The
+playbooks are compared by their content (`ruleset`). A placement line is not a decision. A
+decision written by hand (an `arbitration`, a `ts_origin`, a state `uske` does not write, or a
+decided state that names no playbook) MUST NOT be reopened by a playbook change.
+
+#### Scenario: A relaxed playbook
+
+- **GIVEN** a source `rejected` under one playbook, and a plan that carries it
+- **WHEN** the playbook changes, or the policy names another track, and the image now passes
+- **THEN** the next screening judges it, and it is placed
+
+#### Scenario: The same refusal under the new playbook
+
+- **GIVEN** a source `rejected` under one playbook
+- **WHEN** the playbook changes and the source is `rejected` again
+- **THEN** the journal gains a line with the new `ruleset`
+- **AND** the following screening does not judge the source
+
+#### Scenario: A refused remediation under a new playbook
+
+- **GIVEN** a source closed by `uske/remediation-refused`
+- **WHEN** the playbook changes and the source is still to repair
+- **THEN** it is judged, then ordered repaired once more, and closed again if that image is refused
+
+#### Scenario: A refused transform under a new playbook
+
+- **GIVEN** a source closed by `uske/transformation-refused`, and a plan with the same transform version
+- **WHEN** the playbook changes
+- **THEN** the source is judged, then the image its transform builds
+
+#### Scenario: A decision by hand
+
+- **GIVEN** an `abandoned`, `placed-by-exception` or arbitrated `rejected` line on a digest
+- **WHEN** the playbook changes
+- **THEN** the judge is not called for that digest
 
 ### Requirement: A failure does not take down what succeeded
 

@@ -18,6 +18,7 @@ from uske import cli, events
 from uske.journal import DirStore, JournalError, S3Store, open_store
 
 POLICY = Path(__file__).parent / "fixtures" / "policies" / "standard.yaml"
+PLAYBOOKS = Path(__file__).parent / "fixtures" / "repo" / "playbooks"
 
 
 def line(digest, ts, state="sound", run="r1"):
@@ -204,6 +205,8 @@ class JournalTest(StoreCase):
             code, err = self.run_cli(
                 [
                     "pending",
+                    "--playbooks",
+                    str(PLAYBOOKS),
                     "--policy",
                     str(POLICY),
                     "--plan",

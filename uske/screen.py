@@ -28,6 +28,7 @@ from uske.cli import (
     approve_plan,
     approve_staged,
     classify_lines,
+    current_ruleset,
     read_plan,
     read_staged,
     record_lines,
@@ -209,8 +210,9 @@ class _Screening:
             raise Failure("knock reconcile --plan-out failed")
         # pending, resolve
         found = gate.candidates(read_plan(str(p.plan)), self.policy)
-        todo = [target(c) for c in results.pending(found, self.journal())]
         playbook = playbooks.resolve(self.policy.track, self.playbooks)
+        ruleset = current_ruleset(playbook)
+        todo = [target(c) for c in results.pending(found, self.journal(), ruleset)]
         # evaluate, unevaluated
         for item in todo:
             self.evaluate(item, playbook, p.lines)
@@ -282,7 +284,8 @@ class _Screening:
         p = self.paths
         # pending
         found = gate.staged_candidates(read_staged(str(p.staged)), self.policy)
-        held = [target(c) for c in results.pending(found, self.journal())]
+        ruleset = current_ruleset(playbook)
+        held = [target(c) for c in results.pending(found, self.journal(), ruleset)]
         # evaluate: a held image by its own digest
         for item in held:
             self.evaluate(item, playbook, p.staged_lines)

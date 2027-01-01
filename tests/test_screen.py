@@ -148,7 +148,15 @@ class Parity(Fakes):
         tool("knock", "reconcile", str(directory), "--plan-out", str(plan))
         # pending, resolve
         todo = step(
-            "pending", "--policy", path, "--plan", str(plan), "--results", str(results)
+            "pending",
+            "--playbooks",
+            str(PLAYBOOKS),
+            "--policy",
+            path,
+            "--plan",
+            str(plan),
+            "--results",
+            str(results),
         )
         resolved = step("resolve", "--policy", path, "--playbooks", str(PLAYBOOKS))
 
@@ -223,6 +231,8 @@ class Parity(Fakes):
         # second-gate: pending, evaluate, record, approve, promote, record-promoted
         held_items = step(
             "pending",
+            "--playbooks",
+            str(PLAYBOOKS),
             "--policy",
             path,
             "--staged",
@@ -992,3 +1002,129 @@ class Transformation(Fakes):
         code, out, _ = self.screen("--policy", str(STANDARD), "--transit", "transit")
         self.assertEqual((code, out[0]["promoted"]), (0, 1))
         self.assertEqual(self.journal("fixture-standard")[-1]["placed"], held(D1, "v2"))
+
+
+class PlaybookChanged(Fakes):
+    """*A decision taken under another playbook is taken again*."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.playbooks = self.tmp / "playbooks"
+        shutil.copytree(PLAYBOOKS, self.playbooks)
+
+    def change(self, track: str) -> str:
+        """The track's playbook changes; its new fingerprint."""
+        path = self.playbooks / f"{track}.yaml"
+        path.write_text(path.read_text() + "# changed\n")
+        return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+
+    def judged(self, policy: Path) -> list[str]:
+        """One screening; the digests it sent to regis."""
+        self.calls_file.unlink(missing_ok=True)
+        code, _, err = self.screen(
+            "--policy", str(policy), "--transit", "transit",
+            "--playbooks", str(self.playbooks),
+        )  # fmt: skip
+        self.assertEqual(code, 0, err)
+        return [
+            shlex.split(c)[2].rsplit("@", 1)[-1]
+            for c in self.calls()
+            if c.startswith("regis")
+        ]
+
+    def test_a_refused_source_is_judged_again_and_placed(self):
+        self.verdicts(**{D4: "rejected"})
+        self.assertEqual(self.judged(REDISTRIBUTION), [D4])
+        self.assertEqual(self.judged(REDISTRIBUTION), [])  # same playbook: decided
+        self.change("redistribution")
+        self.verdicts(**{D4: "direct"})
+        self.assertEqual(self.judged(REDISTRIBUTION), [D4])
+        self.assertEqual(
+            self.journal("fixture-redistribution")[-1]["placed"], placed(D4)
+        )
+
+    def test_another_tracks_playbook_reopens_nothing(self):
+        self.verdicts(**{D4: "rejected"})
+        self.judged(REDISTRIBUTION)
+        self.change("standard")
+        self.assertEqual(self.judged(REDISTRIBUTION), [])
+
+    def test_a_policy_that_changes_track_is_judged_again(self):
+        self.verdicts(**{D4: "rejected"})
+        self.judged(REDISTRIBUTION)
+        moved = self.tmp / "moved.yaml"
+        moved.write_text(
+            REDISTRIBUTION.read_text().replace(
+                "admission-track: redistribution", "admission-track: standard"
+            )
+        )
+        self.verdicts(**{D4: "direct"})
+        self.assertEqual(self.judged(moved), [D4])
+        self.assertEqual(
+            self.journal("fixture-redistribution")[-1]["placed"], placed(D4)
+        )
+
+    def test_the_same_refusal_is_recorded_once_under_the_new_playbook(self):
+        self.verdicts(**{D4: "rejected"})
+        self.judged(REDISTRIBUTION)
+        new = self.change("redistribution")
+        self.assertEqual(self.judged(REDISTRIBUTION), [D4])
+        first, second = self.journal("fixture-redistribution")
+        self.assertEqual((first["state"], second["state"]), ("rejected", "rejected"))
+        self.assertNotEqual(first["ruleset"], new)
+        self.assertEqual(second["ruleset"], new)
+        self.assertEqual(self.judged(REDISTRIBUTION), [])
+        self.assertEqual(len(self.journal("fixture-redistribution")), 2)
+
+    def test_a_planned_operation_is_never_placed_on_a_former_playbook(self):
+        self.judged(REDISTRIBUTION)  # sound, placed; the fake knock plans it again
+        self.change("redistribution")
+        self.verdicts(**{D4: "rejected"})
+        self.assertEqual(self.judged(REDISTRIBUTION), [D4])
+        self.assertFalse([c for c in self.calls() if "--apply-plan" in c])
+
+    def test_a_refused_remediation_is_ordered_once_more(self):
+        only_a_source_to_repair(self.tmp)
+        self.verdicts(**{D2: "repairable", held(D2): "rejected"})
+        self.assertEqual(self.judged(STANDARD), [D2, held(D2)])
+        self.assertEqual(self.judged(STANDARD), [])
+        new = self.change("standard")
+        self.assertEqual(self.judged(STANDARD), [D2, held(D2)])
+        closing = self.journal("fixture-standard")[-1]
+        self.assertEqual(
+            (closing["digest"], closing["reason"], closing["ruleset"]),
+            (D2, "uske/remediation-refused", new),
+        )
+        self.assertEqual(self.judged(STANDARD), [])  # closed again
+
+    def test_a_refused_transform_is_judged_again_at_the_same_version(self):
+        only_a_transformed_source(self.tmp, "v1")
+        self.verdicts(**{D1: "direct", held(D1, "v1"): "rejected"})
+        self.judged(STANDARD)
+        self.assertEqual(self.judged(STANDARD), [])
+        self.change("standard")
+        self.verdicts(**{D1: "direct", held(D1, "v1"): "direct"})
+        self.assertEqual(self.judged(STANDARD), [D1, held(D1, "v1")])
+        self.assertEqual(self.journal("fixture-standard")[-1]["placed"], held(D1, "v1"))
+
+    def test_a_decision_by_hand_is_not_reopened(self):
+        name = "fixture-redistribution"
+        decision = {"by": "jdoe", "why": "no longer used"}
+        for state in ("abandoned", "placed-by-exception", "rejected"):
+            with self.subTest(state=state):
+                shutil.rmtree(self.results, ignore_errors=True)
+                self.verdicts(**{D4: "rejected"})
+                self.judged(REDISTRIBUTION)
+                with (self.results / f"{name}.jsonl").open("a") as out:
+                    out.write(
+                        dumps(
+                            {
+                                **self.journal(name)[-1],
+                                "state": state,
+                                "arbitration": decision,
+                            }
+                        )
+                        + "\n"
+                    )
+                self.change("redistribution")
+                self.assertEqual(self.judged(REDISTRIBUTION), [])

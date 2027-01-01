@@ -264,6 +264,14 @@ uv run uske import --policies policies/ --results results/ --run by-hand \
   --instance https://github.com/<owner>/<repository>
 ```
 
+### Change a playbook, or a policy's track
+
+Merge the change, and do nothing more: the next screening judges again every image its plan holds
+that `uske` decided under the former playbook, refused ones included, and places what now passes.
+Any edit of the file counts, a comment included, so that screening calls `regis` once for each of
+these images. Decisions written by hand stay as they are, and an image already placed that `knock`
+does not plan is not judged again.
+
 ### A record step fails: a later line wins
 
 Each `record` step gets `--since`, the screening's start. A line that another run wrote on a

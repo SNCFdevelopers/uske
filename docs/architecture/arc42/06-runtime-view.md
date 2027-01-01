@@ -50,7 +50,8 @@ sequenceDiagram
    `list` extracts the active policies from the repository.
 2. For each policy, a *Child Workflow* (one lock per policy): `prepare`,
    then the placer writes its plan without placing anything (`plan`, IF-03).
-3. `pending` removes from the plan what the *Journal* has already decided; `resolve` asks the
+3. `pending` removes from the plan what the *Journal* has already decided under the track's current
+   playbook, or by hand; `resolve` asks the
    *Policies* for the playbook that the track calls for.
 4. For each digest still due, the judge analyses it (`regis`, IF-04); *Outcomes* reduces its report
    to an outcome, and `classify` writes the line for it on `/work`.
@@ -102,7 +103,7 @@ sequenceDiagram
    placement* outcome is returned to the placer for promotion.
 5. A refused remediation closes its source: a `rejected` line, reason
    `uske/remediation-refused` (older lines say `uske/rebuild-refused`), and the source is no longer
-   remediated. An order on an import that declares no `remediate:` also closes it
+   remediated until its playbook changes or a person reopens it. An order on an import that declares no `remediate:` also closes it
    (`uske/remediation-undeclared`). An image held without a verdict is retried, three times at
    most.
 

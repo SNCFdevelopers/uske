@@ -12,6 +12,8 @@ from pathlib import Path
 from uske import events
 from uske.outcomes import Outcome
 
+REOPENED = "uske/reopened"  # written by hand: the source is judged again (SDR-0016)
+
 
 @dataclass(frozen=True)
 class ResultLine:
@@ -65,13 +67,45 @@ def last_verdicts(lines: list[dict]) -> dict[str, dict]:
     return {line["digest"]: line for line in lines if not line.get("placed")}
 
 
-def pending(candidates: list[dict], lines: list[dict]) -> list[dict]:
-    """Candidates never decided, plus those whose last outcome was inconclusive (retried)."""
-    states = last_states(lines)
+def by_hand(line: dict) -> bool:
+    """Whether a person wrote this line: a playbook change leaves it alone.
+
+    An arbitration, an imported line, a reopening, or a state `uske` never writes. So is a decided
+    state that names no playbook: `uske` decides under one, a person writes `"ruleset": "none"`."""
+    return (
+        bool(line.get("arbitration") or line.get("ts_origin"))
+        or line.get("reason") == REOPENED
+        or line["state"] not in set(Outcome)
+        or (
+            line["state"] != Outcome.INCONCLUSIVE
+            and not (line.get("ruleset") or "").startswith("sha256:")
+        )
+    )
+
+
+def outdated(verdict: dict | None, ruleset: str) -> bool:
+    """Whether `uske` took this decision (a line of `last_verdicts`, never a placement) under
+    another playbook than `ruleset`."""
+    return (
+        verdict is not None
+        and not by_hand(verdict)
+        and verdict.get("ruleset") != ruleset
+    )
+
+
+def pending(candidates: list[dict], lines: list[dict], ruleset: str) -> list[dict]:
+    """Candidates never decided, those whose last outcome was inconclusive (retried), and those
+    `uske` decided under another playbook than `ruleset`, the one the track names now.
+
+    A closing line carries the playbook that refused the held image: it is reopened the same
+    way, and its source judged from the start."""
+    states, verdicts = last_states(lines), last_verdicts(lines)
+
     return [
         c
         for c in candidates
         if states.get(c["digest"], Outcome.INCONCLUSIVE) == Outcome.INCONCLUSIVE
+        or outdated(verdicts.get(c["digest"]), ruleset)
     ]
 
 
@@ -88,15 +122,18 @@ def attempts(lines: list[dict], source: str) -> int:
 
 def keep(existing: list[dict], new_lines: list[dict]) -> tuple[list[dict], list[str]]:
     """The new lines to write, and `stale`. A line that repeats a digest's last state is
-    dropped (D-27), unless it records a placed digest not yet recorded for that digest; so is a
-    line older than that digest's newest line: the journal only moves forward, so replaying a
-    step never reopens a decision. `stale` describes the lines dropped for age."""
+    dropped (D-27), unless it records a placed digest not yet recorded for that digest, or the
+    same state under another playbook: without that line, `pending` would have the digest judged
+    again at every screening. A line older than that digest's newest line is dropped too: the
+    journal only moves forward, so replaying a step never reopens a decision. `stale` describes
+    the lines dropped for age."""
     last: dict[
         str, tuple[str, str]
     ] = {}  # digest -> (newest ts, state of the last line)
     placed: dict[
         str, set[str]
     ] = {}  # digest -> the placed digests already recorded for it
+    verdicts = last_verdicts(existing)
     for line in existing:
         ts = max(line.get("ts") or "", last.get(line["digest"], ("", ""))[0])
         last[line["digest"]] = (ts, line["state"])
@@ -112,8 +149,12 @@ def keep(existing: list[dict], new_lines: list[dict]) -> tuple[list[dict], list[
         # ponytail: second resolution — a replay inside the same second as the newer line is not caught; the workflow never does that
         if line["ts"] < newest:
             stale.append(f"stale: {line['digest']} {line['ts']} is older than {newest}")
-        elif line["state"] != state or new_placement:
+            continue
+        new_ruleset = outdated(verdicts.get(line["digest"]), line.get("ruleset", ""))
+        if line["state"] != state or new_placement or new_ruleset:
             kept.append(line)
+            if not line.get("placed"):
+                verdicts[line["digest"]] = line
             last[line["digest"]] = (line["ts"], line["state"])
             if new_placement:
                 placed.setdefault(line["digest"], set()).add(line["placed"])
