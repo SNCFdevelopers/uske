@@ -38,6 +38,22 @@ RENAMED_TIERS = {
 }
 
 
+# The state a person writes to place an image despite its verdict.
+EXCEPTION = "placed-by-exception"
+# what an exception's `arbitration` must say, and what each key means
+ARBITRATION = {"by": "who decided", "reason": "why"}
+
+
+def missing_arbitration(line: dict) -> list[str]:
+    """What a line's `arbitration` leaves out: the person, the rationale, or both."""
+    given = line.get("arbitration") or {}
+    return [
+        f"arbitration.{key} ({meaning})"
+        for key, meaning in ARBITRATION.items()
+        if not isinstance(given.get(key), str) or not given[key].strip()
+    ]
+
+
 class _Regis(BaseModel):
     model_config = ConfigDict(strict=True, extra="allow")
 

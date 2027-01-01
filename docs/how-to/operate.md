@@ -256,11 +256,19 @@ the bucket:
    {"ts": "2026-10-10T16:13:29Z", "ref": "<source ref>", "digest": "<source digest>", "state": "inconclusive", "ruleset": "none", "reason": "uske/reopened"}
    ```
 
+   An exception names the person who decided (`by`) and why (`reason`). Without both, the import
+   refuses the file and says what is missing:
+
+   ```json
+   {"ts": "2026-10-10T16:13:29Z", "ref": "<source ref>", "digest": "<source digest>", "state": "placed-by-exception", "ruleset": "none", "arbitration": {"by": "<who decided>", "reason": "<why>"}}
+   ```
+
 3. Open a merge request, and merge it once it is approved.
 4. Wait for the next screening. Its `import` step copies each new line into the journal, dated
    when it imports it (`ts`), with your date kept in `ts_origin` and the screening's name in
-   `run`. A line already imported is not imported again. An unreadable file, or a state since
-   renamed (`quarantine`, now `rejected`), fails the screening before any child.
+   `run`. A line already imported is not imported again. An unreadable file, a state since
+   renamed (`quarantine`, now `rejected`), or an exception without a person or a rationale fails
+   the screening before any child.
 
 A line merged while a screening runs is not seen by that screening: it judges from the commit it
 checked out. The next screening imports the line; in the meantime, the running one may still place

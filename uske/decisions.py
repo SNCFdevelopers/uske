@@ -15,7 +15,7 @@ from pydantic import AfterValidator, Field, ValidationError, model_validator
 
 from uske import events, journal
 from uske.gate import first_error
-from uske.outcomes import RENAMED_TIERS, Outcome
+from uske.outcomes import EXCEPTION, RENAMED_TIERS, Outcome, missing_arbitration
 
 TS = "%Y-%m-%dT%H:%M:%SZ"
 # the keys uske writes (results.ResultLine); any other key is rendered as found
@@ -97,6 +97,10 @@ def _parse(name: str, number: int, text: str, event: bool = False) -> dict:
         raise JournalError(
             f"{where}: state {line['state']!r} is now named {RENAMED_TIERS[line['state']]!r}"
         )
+    if not event and line["state"] == EXCEPTION:
+        missing = missing_arbitration(line)
+        if missing:
+            raise JournalError(f"{where}: {EXCEPTION} needs {' and '.join(missing)}")
     return line
 
 

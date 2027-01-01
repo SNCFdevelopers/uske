@@ -1894,6 +1894,35 @@ class Import(Workdir):
             self.assertFalse(Path(self.results).exists())
         self.assertIn("'quarantine' is now named 'rejected'", err)  # the last one
 
+    def test_an_exception_says_who_decided_and_why(self):
+        repo = self.tmp / "policies"
+        shutil.copytree(ROOT / "policies", repo)
+        file = repo / "projets" / "a-4711" / "redis-7.journal.jsonl"
+        exception = json.loads(JOURNAL.read_text().splitlines()[4])
+        who, why = "arbitration.by (who decided)", "arbitration.reason (why)"
+        for arbitration, missing in (
+            (None, f"{who} and {why}"),
+            ({"reason": "r"}, who),
+            ({"by": " ", "reason": "r"}, who),
+            ({"by": "cao"}, why),
+            ({"by": "cao", "reason": 3}, why),
+        ):
+            with self.subTest(arbitration=arbitration):
+                line = {**exception, "arbitration": arbitration}
+                if arbitration is None:
+                    del line["arbitration"]
+                file.write_text(json.dumps(line) + "\n")
+                code, err = run_err(
+                    "import", "--policies", str(repo),
+                    "--results", self.results, "--run", "R",
+                )  # fmt: skip
+                self.assertEqual(code, 1)
+                self.assertIn(
+                    f"redis-7.journal.jsonl:1: placed-by-exception needs {missing}\n",
+                    err,
+                )
+                self.assertFalse(Path(self.results).exists())
+
     def test_a_state_outside_the_outcomes_is_not_an_error(self):
         self.assertEqual(self.do_import()[0], 0)  # the fixture carries `abandoned`
 
