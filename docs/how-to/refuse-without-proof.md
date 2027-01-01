@@ -24,6 +24,9 @@ does, with Kyverno 1.20 or later and the policy `knock` publishes.
 **Trust the re-judgment key, for verdicts only.** The policy names it in the check of the verdict, and
 never in the check of the admission. Otherwise its holder could admit an image alone.
 
+**Does the cluster pull from a replica?** Its verdicts name the original registry, so the policy refuses
+every image. Declare the replica in the `names` variable: the policy shows the expression to add.
+
 ## What the cluster answers
 
 | Image | Answer | Message |
@@ -33,6 +36,8 @@ never in the check of the admission. Otherwise its holder could admit an image a
 | Placed by exception | Refused | The same: nobody admitted it |
 | `PASSED`, no admission signature | Refused | The same: a verdict does not admit |
 | Last verdict `FAILED` | Refused | `the last verdict signed on an image is not PASSED` |
+| Admitted, then copied to another repository | Refused | `the last verdict signed on an image names another repository` |
+| Verdict dated in the future | Refused | `the last verdict signed on an image is dated in the future` |
 | Analyzed too long ago | Refused | `an image was analyzed more than 30 days ago` |
 
 The answer is the same for an init container, and for the container `kubectl debug` adds.
@@ -41,6 +46,7 @@ The answer is the same for an init container, and for the container `kubectl deb
 
 - **Images from another registry.** They start without any check, even next to an admitted one.
   Restrict the registries with another policy.
+- **A tag moved to another admitted image of the same repository.** Deploy by digest to rule it out.
 - **Pods already running.** A `FAILED` only refuses the next one.
 - **`kube-system` and Kyverno's own namespace**, which its Helm chart leaves out by default.
 - **A re-judgment whose key the policy does not name.** With the admission key alone, an image
@@ -55,7 +61,7 @@ refused.
 
 ```bash
 mise run bench:up        # once
-mise run bench:kyverno   # installs Kyverno, places its own images, checks every case above
+mise run bench:kyverno   # installs Kyverno, places its own images, checks every case above but the future date
 ```
 
 It needs no screening. It exits 1 if a case changes
