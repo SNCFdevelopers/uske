@@ -28,7 +28,7 @@ the French term the people who decide use. This is the glossary of
 | remediation | | A rebuild ordered by `uske` for a source judged *remediation required* whose failed critical rules are all tagged `curable` in its track's playbook. The remediated image is held in transit and judged before it is placed. French: Réparation, *remediation*. |
 | transit | | A repository path on the destination registry's host (for example `harbor.example/transit`; in Harbor, a project), where the placer holds a remediated image until it has its own verdict. The workflow names it by its `transit` parameter, an entry of `KNOCK_REGISTRIES`. Consumers must not be able to pull from it. French: Transit. |
 | second gate | | The judging of an image held in transit, by its own digest. French: Seconde porte. |
-| bypass | | What is in the registry without having gone through `uske`: the census counts it. French: Contournement. |
+| bypass | | What is in the registry without having gone through `uske`. There are two kinds: an image without the placer's stamp, and an image the placer stamped although its policy's journal records neither a placement nor an exception (*unrecorded*). French: Contournement. |
 | screening | | One run of `uske` on a policy: the placer's plan, the judge's verdicts, then the placement of what is accepted. French: Screening. |
 | journal | | The results of a policy, append-only: one line per decision, each a CloudEvent (ADR 0033). In the cluster, a series of immutable segments under an S3 prefix; elsewhere, one file. French: Journal. |
 | instance | installation name | The URI that names one installation of `uske` (`USKE_INSTANCE`). It starts the `source` of every journal line, so two installations never mix their events. French: Instance. |
@@ -38,7 +38,7 @@ the French term the people who decide use. This is the glossary of
 | rebuild | | An image rebuilt by the placer from its source, instead of a copy. French: Reconstruction. |
 | direct placement | | The outcome of an image accepted as is: the placer copies it. French: Placement direct. |
 | remediation required | transformation required | The outcome of an image that could enter only after a rebuild (`remediation-required` in the journal). It says what the image needs, not what was done: `uske` acts on it with a remediation only when every failed critical rule is repairable for the track; otherwise the image is not placed. French: Réparation requise. |
-| census | | The count of what is in the registry, which measures the bypass. French: Recensement. |
+| census | | The count of what is in the registry, which measures the two kinds of bypass, each apart. A stamped image that is older than its policy's journal, or whose journal is absent or unreadable, is *undetermined*: reported, and not counted as a bypass. French: Recensement. |
 | derogation | | A track with lighter requirements, chosen in the policy before the judging. The image is judged against that track's playbook, so one that passes is admitted like any other. French: Dérogation. |
 | exception | derogation by hand | The placement of one image by a person despite its verdict, recorded under the `placed-by-exception` state with its arbitration. The image is *placed*, not *admitted*. French: Exception. |
 | arbitration | | The person and the rationale behind a decision taken by hand: placement by exception, abandonment, reopening. French: Arbitrage. |

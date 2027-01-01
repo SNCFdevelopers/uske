@@ -780,6 +780,18 @@ def cmd_dt_publish(args) -> None:
     _sync(step)
 
 
+def _census_journal(results_dir: str) -> census.ReadJournal:
+    """Each policy's journal, read strictly; one absent or unreadable is a CensusError."""
+
+    def read(policy: str) -> list[dict]:
+        try:
+            return decisions.load(results_dir, policy)[0]
+        except (decisions.JournalError, journal.JournalError) as exc:
+            raise census.CensusError(str(exc)) from exc
+
+    return read
+
+
 def cmd_census(args) -> None:
     """Count the bypass (objective 2, KR2). Without --oracle-cmd, only the stored bypass."""
     url, user = os.environ.get("HARBOR_URL"), os.environ.get("HARBOR_USER")
@@ -802,12 +814,26 @@ def cmd_census(args) -> None:
             args.skip_project or None,
         )
         suspect = census.suspects(fleet, known)
-        split = None
+        # read after the walk: an image placed meanwhile is then in the journal, not in the fleet
+        compared = (
+            census.unrecorded(fleet, _census_journal(args.results))
+            if args.results
+            else None
+        )
+        missing = compared[0] if compared else []
+        split = unrecorded_split = None
         if args.oracle_cmd:
             ask = census.command_oracle(args.oracle_cmd, args.oracle_timeout)
             split = census.in_service(suspect, ask, idle_days=args.idle_days)
+            unrecorded_split = census.in_service(missing, ask, idle_days=args.idle_days)
         result = census.report(
-            fleet, suspect, split, idle_days=args.idle_days, known_repositories=known
+            fleet,
+            suspect,
+            split,
+            idle_days=args.idle_days,
+            known_repositories=known,
+            compared=compared,
+            unrecorded_split=unrecorded_split,
         )
     except census.CensusError as exc:
         raise Failure(str(exc)) from exc
@@ -815,7 +841,12 @@ def cmd_census(args) -> None:
         print(f"caveat: {caveat}", file=sys.stderr)
     if args.suspects_out:
         Path(args.suspects_out).write_text(
-            json.dumps(suspect, ensure_ascii=False, indent=2)
+            json.dumps(
+                [{**a, "bypass": "unstamped"} for a in suspect]
+                + [{**a, "bypass": "unrecorded"} for a in missing],
+                ensure_ascii=False,
+                indent=2,
+            )
         )
     _json(result)
 
@@ -1233,7 +1264,7 @@ def parser() -> argparse.ArgumentParser:
         "--skip-project",
         action="append",
         help="leave this Harbor project out (repeatable): knock's transit, where rebuilds "
-        "wait unstamped",
+        "wait to be promoted",
     )
     s.add_argument(
         "--known-repositories",
@@ -1251,7 +1282,14 @@ def parser() -> argparse.ArgumentParser:
         help="the in-service window, in days (the house retention uses 15)",
     )
     s.add_argument(
-        "--suspects-out", help="write the suspect artifacts here, to name the teams"
+        "--suspects-out",
+        help="write the suspect artifacts here, to name the teams; `bypass` says which kind: "
+        "unstamped or unrecorded",
+    )
+    s.add_argument(
+        "--results",
+        help="where the journals live, a directory or s3://<bucket>/<prefix>; without it, the "
+        "images knock placed without uske are not counted",
     )
     s.set_defaults(run=cmd_census)
     s = sub.add_parser(

@@ -9,7 +9,8 @@ Anything that is not a readable answer places nothing, as a refusal does, withou
 a report that is missing, empty, unreadable or has no known tier; the *Gate* returns nothing for an
 inconclusive digest; a missing apply file means that nothing was applied; a policy with an unknown
 track is never sent to the judge. The *Census* does the opposite, and says so: an image whose usage
-stays unanswered is counted separately, so that the figure it publishes does not drop silently.
+stays unanswered is counted separately, so that the figure it publishes does not drop silently. So
+is a stamped image whose journal cannot say whether `uske` placed it.
 
 ## A journal that only moves forward
 
