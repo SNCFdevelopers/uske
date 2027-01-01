@@ -149,6 +149,21 @@ def candidates(plan: dict, policy: Policy) -> list[dict]:
     return list(seen.values())
 
 
+def refused_transforms(lines: list[dict], source: str) -> set[str | None]:
+    """The transform versions refused on `source` since it was last judged: None for a closing
+    line that names no version. Each variant of a policy has its own, so the last line is not
+    enough."""
+    refused: set[str | None] = set()
+    for line in lines:
+        if line["digest"] != source or line.get("placed"):
+            continue
+        if line.get("reason") == TRANSFORMATION_REFUSED:
+            refused.add(line.get("transform_version"))
+        else:
+            refused.clear()
+    return refused
+
+
 def _decide(
     op: dict, last: dict[str, dict], lines: list[dict], transit: str | None
 ) -> str | None:
@@ -171,8 +186,11 @@ def _decide(
     if line.get("reason") == TRANSFORMATION_REFUSED:
         # the source was sound, the image its transform built refused: judged again only
         # under another transform version; an absent version reads as unchanged
-        refused, planned = line.get("transform_version"), op.get("transformVersion")
-        if not refused or not planned or refused == planned:
+        planned = op.get("transformVersion")
+        if not planned or refused_transforms(lines, op["sourceDigest"]) & {
+            None,
+            planned,
+        }:
             return "transformation-refused"
         state = Outcome.DIRECT_PLACEMENT
     if state == Outcome.DIRECT_PLACEMENT and op.get("remediated") is not True:

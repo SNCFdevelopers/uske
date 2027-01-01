@@ -254,6 +254,13 @@ decided state that names no playbook) MUST NOT be reopened by a playbook change.
 - **WHEN** the playbook changes
 - **THEN** the source is judged, then the image its transform builds
 
+#### Scenario: A second transform version refused
+
+- **GIVEN** a source closed by `uske/transformation-refused` under version v1, then a plan with v2
+- **WHEN** the image v2 builds is refused too
+- **THEN** the journal gains a closing line that names v2
+- **AND** under the same playbook, neither version is built again
+
 #### Scenario: A decision by hand
 
 - **GIVEN** an `abandoned`, `placed-by-exception` or arbitrated `rejected` line on a digest

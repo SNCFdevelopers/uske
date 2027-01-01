@@ -1071,6 +1071,39 @@ class Transformation(Fakes):
         self.assertEqual((code, out[0]["promoted"]), (0, 1))
         self.assertEqual(self.journal("fixture-standard")[-1]["placed"], held(D1, "v2"))
 
+    def test_a_second_refused_version_is_recorded_and_not_built_again(self):
+        self.verdicts(
+            **{D1: "direct", held(D1, "v1"): "rejected", held(D1, "v2"): "rejected"}
+        )
+        for version in ("v1", "v2"):
+            only_a_transformed_source(self.tmp, version)
+            self.screen("--policy", str(STANDARD), "--transit", "transit")
+            self.assertEqual(
+                self.journal("fixture-standard")[-1]["transform_version"], version
+            )
+        for version in ("v2", "v1"):  # v1 again: still refused under this playbook
+            with self.subTest(version=version):
+                only_a_transformed_source(self.tmp, version)
+                self.calls_file.unlink()
+                self.screen("--policy", str(STANDARD), "--transit", "transit")
+                self.assertEqual(self.apply_calls(), [])
+
+    def test_two_variants_refused_in_one_screening_are_both_withheld(self):
+        only_a_transformed_source(self.tmp, "v1")
+        path = self.tmp / "plans/fixture-standard.json"
+        plan = json.loads(path.read_text())
+        plan["operations"].append(
+            {**plan["operations"][0], "tag": "1.0-b", "transformVersion": "v2"}
+        )
+        path.write_text(json.dumps(plan))
+        self.verdicts(
+            **{D1: "direct", held(D1, "v1"): "rejected", held(D1, "v2"): "rejected"}
+        )
+        self.screen("--policy", str(STANDARD), "--transit", "transit")
+        self.calls_file.unlink()
+        self.screen("--policy", str(STANDARD), "--transit", "transit")
+        self.assertEqual(self.apply_calls(), [])
+
 
 class Changing(Fakes):
     """Playbooks the test may change."""
