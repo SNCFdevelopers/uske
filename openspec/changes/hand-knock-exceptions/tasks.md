@@ -11,7 +11,7 @@
   the operation.
 - [x] 2.3 `approve_plan`: an exception skips `attach_evidence`; its count is reported apart.
 - [x] 2.4 `decisions`: a placement line is never marked `no arbitration`.
-- [ ] 2.5 Move the knock image to the release that carries the field.
+- [x] 2.5 Move the knock image to the release that carries the field.
 
 ## 3. Documentation
 
