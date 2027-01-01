@@ -124,7 +124,8 @@ def keep(existing: list[dict], new_lines: list[dict]) -> tuple[list[dict], list[
     """The new lines to write, and `stale`. A line that repeats a digest's last state is
     dropped (D-27), unless it records a placed digest not yet recorded for that digest, or the
     same state under another playbook: without that line, `pending` would have the digest judged
-    again at every screening. A line older than that digest's newest line is dropped too: the
+    again at every screening. The refusal of another transform version is kept too: without it,
+    the placer would build that version again at every screening. A line older than that digest's newest line is dropped too: the
     journal only moves forward, so replaying a step never reopens a decision. `stale` describes
     the lines dropped for age."""
     last: dict[
@@ -151,7 +152,10 @@ def keep(existing: list[dict], new_lines: list[dict]) -> tuple[list[dict], list[
             stale.append(f"stale: {line['digest']} {line['ts']} is older than {newest}")
             continue
         new_ruleset = outdated(verdicts.get(line["digest"]), line.get("ruleset", ""))
-        if line["state"] != state or new_placement or new_ruleset:
+        version = line.get("transform_version")
+        closed = verdicts.get(line["digest"], {}).get("transform_version")
+        new_transform = bool(version and closed) and version != closed
+        if line["state"] != state or new_placement or new_ruleset or new_transform:
             kept.append(line)
             if not line.get("placed"):
                 verdicts[line["digest"]] = line
