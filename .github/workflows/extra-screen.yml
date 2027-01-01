@@ -58,9 +58,9 @@ permissions: {}
 env:
   USKE_VERSION: 0.13.0 # x-release-please-version
   # renovate: datasource=docker depName=ghcr.io/sncfdevelopers/regis
-  REGIS_VERSION: 0.46.0
+  REGIS_VERSION: 0.47.0
   # renovate: datasource=docker depName=ghcr.io/sncfdevelopers/knock
-  KNOCK_VERSION: 0.21.0
+  KNOCK_VERSION: 0.22.0
   # renovate: datasource=docker depName=moby/buildkit
   BUILDKIT_VERSION: v0.34.0
 

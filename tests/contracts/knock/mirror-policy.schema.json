@@ -564,7 +564,7 @@
         },
         "admit": {
           "default": false,
-          "description": "Everything this policy places is admitted: knock also signs what it places (`cosign sign`) with the `KNOCK_ATTEST_*` signer \u2014 an image after its attestations, a git-sourced artifact before its alias designates it. Opt-in because a signature is never removed from a version in service. Requires a configured signer.",
+          "description": "This policy admits what it places: knock also signs each image (`cosign sign`) with the `KNOCK_ATTEST_*` signer, after its attestations. Only a judged image is admitted, so the policy is applied with `--apply-plan`, each operation naming the report it was judged on. Refused on a git source, which nothing judges. Opt-in because a signature is never removed from a version in service. Requires a configured signer.",
           "title": "Admit",
           "type": "boolean"
         },
