@@ -886,6 +886,7 @@ class Rebuild(Workdir):
                 {
                     "approved": 0,
                     "ordered": 0,
+                    "excepted": 0,
                     "staged": 0,
                     "discarded": {"no-transit": 1},
                 },
@@ -1138,7 +1139,13 @@ class Rebuild(Workdir):
         self.assertEqual(
             self.approve(rebuilt, "--transit", "transit"),
             (
-                {"approved": 0, "ordered": 0, "staged": 0, "discarded": {"refused": 1}},
+                {
+                    "approved": 0,
+                    "ordered": 0,
+                    "excepted": 0,
+                    "staged": 0,
+                    "discarded": {"refused": 1},
+                },
                 [],
             ),
         )
@@ -1181,6 +1188,7 @@ class Rebuild(Workdir):
                 {
                     "approved": 0,
                     "ordered": 0,
+                    "excepted": 0,
                     "staged": 0,
                     "discarded": {"attempts-exhausted": 1},
                 },

@@ -36,6 +36,11 @@ sha256 of that JSON. The report handed over is the one the digest's last judgmen
 earlier one. A source whose report is gone, or whose last line cites none, is withheld and recorded `inconclusive` (`uske/report-missing`): the
 next screening judges it again.
 
+A source whose last decision is `placed-by-exception` needs no report: a person decided, not a
+judge. Its operation carries `exception` instead of `evidence`, with the person, the rationale and
+the date from the journal line. `knock` places the image and signs those three, but neither the
+image nor a verdict ([the steps](../how-to/operate.md#place-an-image-by-exception)).
+
 An image goes through the transit, held and judged before it is placed, for one of two reasons:
 `uske` orders it repaired, or its transform **alters behavior** (`setUser`, `removePackages`).
 `knock` says which operations are in the second case: its plan marks them `staged: true` and gives

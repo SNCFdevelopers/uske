@@ -52,12 +52,15 @@ placing without the mark, since knock would sign the image as admitted.
 
 None: nothing is deployed.
 
-## Open Questions
+## Contract
 
-None on uske's side. The shape below is the one SNCFdevelopers/knock#421 is building, not merged
-yet: part 2 starts from its published schema.
+knock publishes it in its plan schema (ADR 0074, place an image by exception):
 
 - `exception: {by, why, at}` on the operation, all three required; `at` carries a time zone.
 - knock refuses the whole plan when a key is missing, or when `evidence` or `remediate` sits next to
-  `exception`. uske must therefore never send an incomplete one.
+  `exception`. uske therefore never sends an incomplete one.
 - The operation comes back `imported` or `updated`, with `writtenDigest`.
+
+## Open Questions
+
+None.
