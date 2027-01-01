@@ -189,6 +189,36 @@ class AdapterTest(unittest.TestCase):
         self.adapter.apply([event("sha256:a", "2026-12-19T10:00:02Z", **gone)])
         self.assertEqual(issue["state"], "closed")
 
+    def test_a_placed_image_analyzed_again_answers_for_its_source(self):
+        """Its line is on its own digest; the entry, written by a replay, on its source's."""
+        at = "2026-12-19T10:00:0{}Z".format
+        renewed = {"standing": True, "source": "sha256:a"}
+        for state, left in (("direct-placement", []), ("rejected", ["sha256:p"])):
+            with self.subTest(state):
+                self.setUp()
+                self.adapter.apply([event("sha256:a", at(0), standing=True)])
+                issue = self.gh.only("acme/team-a")
+                self.adapter.apply([event("sha256:p", at(1), state, **renewed)])
+                self.assertEqual(issue["state"], "open" if left else "closed")
+                listed = [
+                    d for d in ("sha256:a", "sha256:p") if f"`{d}`" in issue["body"]
+                ]
+                self.assertEqual(listed, left)
+
+    def test_an_unfinished_analysis_leaves_the_image_to_replace(self):
+        self.adapter.apply([event("sha256:a", "2026-12-19T10:00:00Z", standing=True)])
+        self.adapter.apply(
+            [
+                event(
+                    "sha256:p", "2026-12-19T10:00:01Z", "inconclusive",
+                    standing=True, source="sha256:a",
+                )
+            ]
+        )  # fmt: skip
+        issue = self.gh.only("acme/team-a")
+        self.assertEqual(issue["state"], "open")
+        self.assertIn("sha256:a", issue["body"])
+
     def test_a_resent_or_older_event_changes_nothing(self):
         first = event("sha256:a", "2026-12-19T10:00:00Z")
         later = event("sha256:a", "2026-12-19T11:00:00Z", "placed-by-exception")

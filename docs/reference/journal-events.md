@@ -37,12 +37,14 @@ Each type starts with `io.github.sncfdevelopers.uske.`.
 
 The last three decide nothing. They carry `destination`, the repository the image is in. The first
 two of them carry `report`, the one the signed verdict rests on. `analyzed_at` on a decision is the date of
-its findings: a replayed playbook keeps it.
+its findings: a replayed playbook keeps it, a [renewal](../how-to/operate.md#renew-the-verdicts)
+gives a new one. A renewal's decision is on the placed digest, `standing: true`, with the source's
+digest in `source`.
 
 ## Naming the instance
 
 Every command that writes the journal needs the instance URI: `record`,
-`replay-record`, `import`, and `screen`
+`replay-record`, `import`, `renew`, and `screen`
 unless `--judge-only`. It must be absolute, without query, fragment or final `/`.
 
 | Where | How |

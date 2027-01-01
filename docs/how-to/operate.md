@@ -196,8 +196,8 @@ segment; nothing is rewritten or deleted. The reports a line cites go under
 [in a local screening](#screen-locally): a policy relaunched under the same `run` never
 meets an earlier report.
 
-One writer per journal: the child's lock, `policy-<name>`, and the `CronWorkflow`'s
-`concurrencyPolicy: Forbid`. The lock is a namespace resource: run **one namespace per journal
+One writer per journal: the lock `policy-<name>`, which a screening's child holds and a renewal
+takes to write, and each `CronWorkflow`'s `concurrencyPolicy: Forbid`. The lock is a namespace resource: run **one namespace per journal
 prefix**, or two writers could meet on a journal.
 
 #### The artifact repository fills up
@@ -317,6 +317,77 @@ that requires one still refuses it.
 | The transform alters the image's behavior | Withheld, with a warning: the exception names the source, not the image built |
 | An `abandoned` line is merged later | Nothing more is placed; the image already placed stays |
 
+### Renew the verdicts
+
+A verdict has no expiry date: its reader refuses one that is too old. `knock verify --max-age`
+tolerates 7 days by default, `knock`'s Kyverno example 720 hours. The `uske-renewal` `CronWorkflow`
+analyzes the placed images again before that, and has `knock` sign the new verdicts
+([how it works](../explanation/how-it-works.md#verdicts-that-age)). It runs every hour, apart from
+the screenings, and needs `knock` 0.23.0 or later.
+
+**Set `renew-after` in the overlay**: the base gives it no value, and the Workflow is refused
+without one. Put it below the age your strictest reader tolerates, with room for the wait and for
+a few failed analyses:
+
+> `renew-after` + (placed images ÷ `limit`) × interval between passes < the age tolerated
+
+`limit` is the number of analyses in one pass, all policies together (default: 50). With 10,000
+images, 50 per pass and one pass an hour, a full round takes 200 hours, a little over 8 days: with
+a reader that tolerates 30 days, `20d` leaves about a day and a half. With one that tolerates
+7 days, raise `limit`.
+
+```yaml
+patches:
+  - target: {kind: WorkflowTemplate, name: uske-renewal}
+    patch: |-
+      - {op: add, path: /spec/arguments/parameters/4/value, value: 20d}       # renew-after
+      - {op: replace, path: /spec/arguments/parameters/5/value, value: "100"}  # limit
+```
+
+Give `uske-renewal` the same `repository`, `policies`, `playbooks` and `results` as
+`uske-screening`, and `uske-renewal-policy` the volumes that your patches of `uske-policy` mount:
+its steps are those of `uske-policy`, but a volume belongs to the Workflow that runs them. The kind
+overlay shows both ([`deploy/kind/kustomization.yaml`](../../deploy/kind/kustomization.yaml)).
+
+The `plan` step prints what is left to do: `due` (images past the age), `selected` (those of this
+pass) and `oldest` (the oldest analysis among them). When `due` stays above `limit`, or `oldest`
+nears the age tolerated, raise `limit`.
+
+**An unchanged image can come out `FAILED`.** The playbook judges the image as it is now. A rule on
+the age of the image itself, such as the freshness rule of the `standard` example (under 90 days),
+ends up failing on an image nobody rebuilds. The image stays in the registry; its owners are told.
+
+**The judge reads the placed image**, by digest, in your registry: it needs the right to pull from
+it, and the playbook sees that reference, not the source's. A rule on the registry the image comes
+from, or on the publisher's signature, must accept your registry too, or the renewal signs
+`FAILED`.
+
+| What you see | What to do |
+| --- | --- |
+| `inconclusive` on a `standing` line | The analysis did not complete. Nothing is signed: the former verdict stays. The next passes try again, after the images that have waited longer. |
+| `track '<t>' names no playbook` in the `plan` step | Fix the policy's track. Its images are not renewed until then. |
+| The `unreadable` step fails | That policy's journal cannot be read. The others were renewed. |
+| `an analysis could not be recorded` | A later line won ([below](#a-record-step-fails-a-later-line-wins)). The other images were signed. |
+
+Outside the cluster, `uske renew` runs one pass, with the environment of
+[`uske screen`](#screen-locally). The hook's `USKE_STEP` is then `record-renewed`, and
+`record-signed` for the signatures. Do not run it while a screening writes the same journals.
+
+```bash
+uv run uske renew --policies policies/ --playbooks playbooks/ --results results/ \
+  --renew-after 20d --limit 50
+```
+
+On stdout, a first object gives `due`, `selected`, `oldest` and `unreadable`, then one per policy:
+`policy`, `renewed` (the analyses, unfinished ones included), `signed` and `outcome`. Exit 1 when a
+policy failed, after the others were renewed.
+
+On the kind bench, the `CronWorkflow` is suspended. Start a pass by hand:
+
+```bash
+kubectl -n uske create -f deploy/kind/renewal.yaml && kubectl -n uske get wf -w
+```
+
 ### Change a playbook, or a policy's track
 
 Merge the change, and do nothing more: the next screening judges again every image its plan holds
@@ -349,7 +420,7 @@ guide *Sign the verdict of a re-judgment* says where.
 | --- | --- |
 | `<n> placed image(s) not replayed` | Read the `replay` step's log. The next screening tries again. |
 | `<n> verdict(s) not signed` | The `record` step names each image, with `knock`'s reason. The next screening signs again, without another replay. |
-| `standing` and `inconclusive` in the journal | The playbook could not conclude: the image needs a new analysis. |
+| `standing` and `inconclusive` in the journal | The playbook could not conclude. The next [renewal](#renew-the-verdicts) analyzes the image, whatever its age. |
 
 ### A record step fails: a later line wins
 

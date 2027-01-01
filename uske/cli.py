@@ -32,6 +32,7 @@ from uske import (
     outcomes,
     playbooks,
     policies,
+    renewal,
     reports,
     results,
     standing,
@@ -287,11 +288,14 @@ def classify_lines(
     run: str,
     transform_version: str = "",
     replayed: bool = False,
+    standing_source: str = "",
 ) -> list[dict]:
     """The result lines of one judged digest: one, or two when a held image closes its source.
 
     The report is read where regis wrote it; the line cites `cited`, where it was kept.
     `replayed`: the image is already placed, and its kept report was judged again.
+    `standing_source`: the image is already placed, built from this digest, and was analyzed again.
+    Unlike a replay, an analysis left unfinished can be run again: it decides nothing.
     """
     if bool(source_ref) != bool(source_digest):
         # half a pair would write an anonymous closing line, or silently skip the second gate
@@ -320,7 +324,8 @@ def classify_lines(
         )
     repairable = (
         outcome is outcomes.Outcome.REMEDIATION_REQUIRED
-        and not source_digest  # a repaired image is judged, never repaired again
+        # a repaired image is judged, never repaired again; nor is one already placed
+        and not (source_digest or standing_source)
         and rules is not None
         and outcomes.repairable(document, playbooks.curable(rules))
     )
@@ -336,7 +341,8 @@ def classify_lines(
         run=run or None,  # Argo passes an empty string when it has none
         repairable=True if repairable else None,
         analyzed_at=outcomes.analyzed_at(document),
-        standing=True if replayed else None,
+        standing=True if replayed or standing_source else None,
+        source=standing_source or None,
     )
     if not source_digest:  # first gate; Argo passes an empty string
         return [line.to_dict()]
@@ -390,6 +396,7 @@ def cmd_classify(args) -> None:
         args.epoch,
         args.run_id,
         args.transform_version,
+        standing_source=args.standing_source,
     )
     # the first gate prints one line, a held image the list of its lines
     _json(lines if args.source_digest else lines[0])
@@ -625,13 +632,20 @@ def replayed_lines(
     return lines, failed
 
 
-def due_verdicts(policy: policies.Policy, results_dir: str | Path, out: Path) -> dict:
+def due_verdicts(
+    policy: policies.Policy, results_dir: str | Path, out: Path, renewed: str = ""
+) -> dict:
     """Write the verdicts knock has yet to sign as its Rejudgments document, each with its
-    report under `evidence/` beside it. One whose report is gone is named, and left out."""
+    report under `evidence/` beside it. One whose report is gone is named, and left out.
+
+    `renewed` names a renewal: the images it could not conclude on are added, each with the verdict it
+    already carries, so that knock says which ones left the registry."""
     store = journal.open_store(results_dir)
     kept = reports.JudgedReports(store, policy.name)
     found, missing = [], 0
-    for verdict in standing.due(store.read(policy.name)):
+    lines = store.read(policy.name)
+    asked = standing.unanalyzed(lines, renewed) if renewed else []
+    for verdict in standing.due(lines) + asked:
         cited = verdict.decision["report"]
         body = kept.read(cited)
         if body is None:
@@ -689,7 +703,76 @@ def cmd_replay_record(args) -> None:
 
 
 def cmd_verdicts(args) -> None:
-    _json(due_verdicts(_policy(args.policy), args.results, Path(args.out)))
+    _json(
+        due_verdicts(_policy(args.policy), args.results, Path(args.out), args.renewed)
+    )
+
+
+def _renewals(args, found: list[policies.Policy]) -> dict:
+    """The images to analyze again in this pass, over every policy of `found`."""
+    check_playbooks(args.playbooks)
+    try:
+        before = renewal.before(args.renew_after, datetime.now(UTC))
+    except ValueError as exc:
+        raise Failure(f"--renew-after: {exc}") from exc
+    plan, problems = renewal.plan(
+        found, journal.open_store(args.results), Path(args.playbooks), before, args.limit
+    )  # fmt: skip
+    for problem in problems:
+        print(f"warning: {problem}", file=sys.stderr)
+    return plan
+
+
+def _all_policies(directory: str) -> list[policies.Policy]:
+    found, errors = policies.load_dir(directory)
+    for error in errors:
+        print(f"skipped: {error}", file=sys.stderr)
+    return found
+
+
+def cmd_renew_plan(args) -> None:
+    _json(_renewals(args, _all_policies(args.policies)))
+
+
+def cmd_renew_pending(args) -> None:
+    policy = _policy(args.policy)
+    lines = journal.open_store(args.results).read(policy.name)
+    _json(renewal.targets(lines, args.digests.split(",")))
+
+
+def cmd_renew(args) -> None:
+    from uske import screen
+
+    tools = screen.Tools.from_env(os.environ)
+    tools.check()
+    found = [_policy(args.policy)] if args.policy else _all_policies(args.policies)
+    instance = instance_of(args)
+    now = datetime.now(UTC)
+    plan = _renewals(args, found)
+    _json({k: v for k, v in plan.items() if k != "policies"})
+    work = Path(args.work) if args.work else Path(tempfile.mkdtemp(prefix="uske-"))
+    print(f"work: {work}", file=sys.stderr)
+    by_name = {p.name: p for p in found}
+    failed = list(plan["unreadable"])
+    for item in plan["policies"]:
+        summary = screen.renew_policy(
+            by_name[item["name"]],
+            item["digests"].split(","),
+            work,
+            args.results,
+            Path(args.playbooks),
+            # an attempt is told from the one before by its run
+            args.run_id or f"renew-{now:%Y%m%dT%H%M%S%fZ}",
+            tools,
+            os.environ.get("USKE_AFTER_RECORD") or None,
+            now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            instance,
+        )
+        _json(summary)
+        if summary["outcome"] != "ok":
+            failed.append(item["name"])
+    if failed:
+        raise Failure(f"renewal failed for: {', '.join(failed)}")
 
 
 def attach_evidence(
@@ -1231,6 +1314,31 @@ configuration (YAML):
 """
 
 
+def _positive(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be 1 or more")
+    return value
+
+
+def _renewal_flags(s: argparse.ArgumentParser) -> None:
+    s.add_argument("--playbooks", required=True)
+    s.add_argument("--results", required=True)
+    s.add_argument(
+        "--renew-after",
+        required=True,
+        metavar="AGE",
+        help="the age of an analysis from which the image is analyzed again, such as 20d or 12h; "
+        "set it below the age the verdict's readers tolerate (knock verify --max-age: 7d)",
+    )
+    s.add_argument(
+        "--limit",
+        type=_positive,
+        default=50,
+        help="analyses in this pass, all policies together (default: 50)",
+    )
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="uske", description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="command", required=True)
@@ -1330,6 +1438,12 @@ def parser() -> argparse.ArgumentParser:
         default="",
         help="the screening that judged: an id, or its URL (SDR-0018)",
     )
+    s.add_argument(
+        "--standing-source",
+        default="",
+        help="the image is already placed, and was analyzed again: the source digest it was "
+        "built from",
+    )
     s.set_defaults(run=cmd_classify)
 
     s = sub.add_parser("record", help="append this screening's lines")
@@ -1412,7 +1526,49 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--policy", required=True)
     s.add_argument("--results", required=True)
     s.add_argument("--out", required=True)
+    s.add_argument(
+        "--renewed",
+        default="",
+        metavar="RUN",
+        help="after the renewal RUN: also ask about the images it could not conclude on, which may "
+        "have left the registry",
+    )
     s.set_defaults(run=cmd_verdicts)
+
+    s = sub.add_parser(
+        "renew-plan",
+        help="the placed images to analyze again before their verdict is too old, over all policies",
+    )
+    s.add_argument("--policies", required=True)
+    _renewal_flags(s)
+    s.set_defaults(run=cmd_renew_plan)
+
+    s = sub.add_parser(
+        "renew-pending", help="what regis analyzes for one policy of `renew-plan`"
+    )
+    s.add_argument("--policy", required=True)
+    s.add_argument("--results", required=True)
+    s.add_argument("--digests", required=True, help="as `renew-plan` gives them")
+    s.set_defaults(run=cmd_renew_pending)
+
+    s = sub.add_parser(
+        "renew",
+        help="a whole renewal in one command: analyze the oldest placed images again, record, "
+        "have knock sign",
+        epilog="The environment of `uske screen` applies: USKE_REGIS_CMD, USKE_KNOCK_CMD, "
+        "USKE_AFTER_RECORD and USKE_INSTANCE.",
+    )
+    which = s.add_mutually_exclusive_group(required=True)
+    which.add_argument("--policies", help="a directory: every policy")
+    which.add_argument("--policy", help="one policy file")
+    _renewal_flags(s)
+    s.add_argument("--instance", help="as for `record`")
+    s.add_argument("--work", default="", help="as for `screen`")
+    s.add_argument(
+        "--run", dest="run_id", default="",
+        help="the renewal that writes, another one each time (default: renew-<now>)",
+    )  # fmt: skip
+    s.set_defaults(run=cmd_renew)
 
     s = sub.add_parser(
         "approve", help="the plan minus refused operations, for knock --apply-plan"

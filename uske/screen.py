@@ -15,13 +15,13 @@ import shlex
 import shutil
 import subprocess
 import sys
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
 
-from uske import gate, journal, playbooks, policies, reports, results
+from uske import gate, journal, playbooks, policies, renewal, reports, results
 from uske.cli import (
     Failure,
     Refused,
@@ -179,9 +179,10 @@ class _Screening:
         }
         self.verdicts: list[dict] = []
 
-    def screen(self) -> dict:
+    def screen(self, steps: Callable[[], None] | None = None) -> dict:
+        """Run `steps`, a whole screening by default; the policy's summary."""
         try:
-            self.steps()
+            (steps or self.steps)()
         except (Failure, OSError, journal.JournalError) as exc:
             print(f"error: {self.policy.name}: {exc}", file=sys.stderr)
             self.summary["outcome"] = "failed"
@@ -329,8 +330,15 @@ class _Screening:
             written.write_text(json.dumps(lines, ensure_ascii=False))
             self.record("record-replayed", lines=written)
             self.summary["replayed"] = len(lines)
+        self.sign()
+        if failed:
+            raise Failure(f"no report from the replay of {', '.join(failed)}")
+
+    def sign(self, renewed: str = "") -> None:
+        """Have knock sign the verdicts due on the placed images, and record them."""
+        p = self.paths
         # verdicts
-        count = due_verdicts(self.policy, self.results, p.rejudgments)
+        count = due_verdicts(self.policy, self.results, p.rejudgments, renewed)
         if count["due"]:
             # sign, record-signed
             launch(
@@ -347,8 +355,33 @@ class _Screening:
                 raise Failure(f"knock sign-verdicts failed for {self.policy.name}")
             self.summary["signed"] = self.record("record-signed", signed=p.signed)
             check_signed(p.signed)
-        if failed:
-            raise Failure(f"no report from the replay of {', '.join(failed)}")
+
+    def renew(self, digests: list[str]) -> None:
+        """Analyze these placed images again, record, and have knock sign: the template `renew`
+        of deploy/base/renewal.yaml."""
+        p = self.paths = _Paths(self.work, self.policy.name)
+        p.clear()
+        # pending, resolve
+        todo = renewal.targets(self.journal(), digests)
+        playbook = playbooks.resolve(self.policy.track, self.playbooks)
+        # evaluate
+        for item in todo:
+            self.evaluate(
+                {k: v for k, v in item.items() if k != "source"}
+                | {"standingSource": item["source"]},
+                playbook,
+                p.lines,
+            )
+        # record; one line lost to a later one withholds no signature of the others
+        refused: Refused | None = None
+        try:
+            self.record("record-renewed", lines=p.lines)
+        except Refused as exc:
+            refused = exc
+        # verdicts, signed
+        self.sign(renewed=self.run)
+        if refused:
+            raise refused
 
     def second_gate(self, playbook: Path | None) -> None:
         p = self.paths
@@ -426,6 +459,7 @@ class _Screening:
                 item.get("epoch", ""),
                 self.run,
                 item.get("transformVersion", ""),
+                standing_source=item.get("standingSource", ""),
             )
         lines_dir.mkdir(parents=True, exist_ok=True)
         (lines_dir / f"{item['key']}.json").write_text(
@@ -535,3 +569,32 @@ def screen_policy(
         since,
         instance,
     ).screen()
+
+
+def renew_policy(
+    policy: policies.Policy,
+    digests: list[str],
+    work: Path,
+    results_dir: str | Path,
+    playbooks_dir: Path,
+    run: str,
+    tools: Tools,
+    after_record: str | None,
+    since: str,
+    instance: str,
+) -> dict:
+    """Renew these placed images of one policy; never raises for the policy's own failure.
+
+    Returns `{"policy", "renewed", "signed", "outcome"}`; `renewed` counts the analyses, those that
+    did not conclude too."""
+    job = _Screening(
+        policy, work, results_dir, playbooks_dir, None, "", run, tools, after_record,
+        False, since, instance,
+    )  # fmt: skip
+    summary = job.screen(lambda: job.renew(digests))
+    return {
+        "policy": policy.name,
+        "renewed": summary["judged"],
+        "signed": summary["signed"],
+        "outcome": summary["outcome"],
+    }

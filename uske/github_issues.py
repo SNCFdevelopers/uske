@@ -58,8 +58,8 @@ SECTIONS = {
         "Analyze a placed image again",
         (
             "These images are in the registry. The current playbook could not conclude on the "
-            "report uske kept, or that report is gone: their former verdict stays in force "
-            "until a new analysis."
+            "report uske kept, that report is gone, or a new analysis failed: their former "
+            "verdict stays in force. `uske renew` analyzes them again."
         ),
     ),
 }
@@ -199,6 +199,10 @@ class Tracked:
             saved.get("streak", {}),
         )
 
+    def _standing(self, digest: str) -> bool:
+        """Whether `digest` is listed as an image already placed."""
+        return self.images.get(digest, {}).get("action") in (REPLACE, ANALYZE)
+
     def apply(self, event: dict, config: Config) -> bool:
         """Take one event into account; True when it changed what the issue holds."""
         digest, time = event["subject"], event["time"]
@@ -208,12 +212,28 @@ class Tracked:
         if data.get("signed"):
             return False  # the decision it rests on was an event of its own
         if data.get("removed"):  # purged everywhere: nothing left to replace
-            listed = self.images.get(digest, {}).get("action") in (REPLACE, ANALYZE)
-            if data.get("standing") or not listed:
-                return False
-            self.seen[digest] = time
-            del self.images[digest]
-            return True
+            # listed by its source's digest or, once analyzed again, by its own
+            gone = {data["removed"]} if data["removed"] != digest else set()
+            if not data.get("standing"):
+                gone.add(digest)
+            listed = {d for d in gone if self._standing(d)}
+            for d in listed:
+                self.seen[d] = time
+                del self.images[d]
+            return bool(listed)
+        # a placed image analyzed again speaks for itself: its source's entry, written when it
+        # still inherited that verdict, is answered
+        source = data.get("source") if data.get("standing") else None
+        answered = (
+            source is not None
+            and self._standing(source)
+            and (
+                data["state"] != "inconclusive"
+                or self.images[source]["action"] == ANALYZE
+            )
+        )
+        if answered:
+            del self.images[source]
         before = (self.images.get(digest), self.streak.get(digest))
         self.seen[digest] = time
         section = action(data)
@@ -236,7 +256,7 @@ class Tracked:
         else:
             self.images.pop(digest, None)
         # `seen` alone moving changes nothing a reader sees: no write for it
-        return before != (self.images.get(digest), self.streak.get(digest))
+        return answered or before != (self.images.get(digest), self.streak.get(digest))
 
 
 def title(t: Tracked) -> str:

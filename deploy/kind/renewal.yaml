@@ -1,0 +1,11 @@
+# One renewal, started by hand. `renew-after` is one second: every image placed is old enough.
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  generateName: renewal-
+spec:
+  workflowTemplateRef:
+    name: uske-renewal
+  arguments:
+    parameters:
+      - {name: renew-after, value: 1s}

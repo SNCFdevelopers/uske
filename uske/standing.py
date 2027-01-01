@@ -5,6 +5,9 @@ finds it in the journal instead. When the track's playbook changes, the current 
 on the report uske kept (`regis evaluate`, no new analysis), and knock signs the new verdict on
 the placed digest (`knock sign-verdicts`).
 
+A verdict also ages, and its readers refuse one older than they tolerate. `to_renew` lists the
+placed images to analyze again: a new analysis is a judgment of the placed digest itself.
+
 Pure: it reads flat journal lines and returns what is owed. The caller reads and writes.
 """
 
@@ -58,7 +61,13 @@ class Verdict:
 
 def placed(lines: list[dict]) -> list[Placed]:
     """Every image the journal records as placed, and not as gone since."""
-    decided = last_verdicts(lines)
+    # an analysis of the placed digest that did not conclude leaves it its source's verdict
+    own = {
+        line["digest"]
+        for line in lines
+        if not is_record(line)
+        and (line["state"] != Outcome.INCONCLUSIVE or by_hand(line))
+    }
     found: dict[tuple[str | None, str], Placed] = {}
     for line in lines:
         if digest := line.get("placed"):
@@ -66,9 +75,9 @@ def placed(lines: list[dict]) -> list[Placed]:
                 digest=digest,
                 destination=line.get("destination"),
                 source=line["digest"],
-                # an image held in the transit was judged by its own digest; a copy or an
-                # additive rebuild inherits its source's verdict
-                judged=digest if digest in decided else line["digest"],
+                # an image held in the transit was judged by its own digest, and so is a renewed
+                # one; a copy or an additive rebuild inherits its source's verdict until then
+                judged=digest if digest in own else line["digest"],
                 signed=line.get("report"),
             )
         elif digest := line.get("signed"):
@@ -124,6 +133,85 @@ def last_report(lines: list[dict], digest: str) -> str | None:
     return found[-1]["report"] if found else None
 
 
+def _conclusive(lines: list[dict], digest: str) -> dict | None:
+    """The last judgment of `digest` that decided something, and kept its report."""
+    found = [
+        line
+        for line in _judgments(lines, digest)
+        if line["state"] != Outcome.INCONCLUSIVE and not by_hand(line)
+    ]
+    return found[-1] if found else None
+
+
+@dataclass(frozen=True)
+class Renewal:
+    """A placed image to analyze again."""
+
+    image: Placed
+    ref: str
+    analyzed_at: (
+        str  # the findings its verdict rests on; empty when the journal does not say
+    )
+    attempted_at: (
+        str  # the last analysis, concluded or not: who waited longest goes first
+    )
+
+
+def _in_doubt(line: dict | None) -> bool:
+    return (
+        line is not None
+        and bool(line.get("standing"))
+        and line["state"] == Outcome.INCONCLUSIVE
+    )
+
+
+def to_renew(lines: list[dict], before: str) -> list[Renewal]:
+    """The placed images whose findings date from before `before`, once per placed digest; and,
+    whatever their age, those a replay could not conclude on: only a new analysis can."""
+    decided = last_verdicts(lines)
+    owed: dict[str, Renewal] = {}
+    for image in placed(lines):
+        if image.destination is None or _left_alone(image, decided):
+            continue
+        judgment = _conclusive(lines, image.judged) or {}
+        analyzed_at = judgment.get("analyzed_at") or ""
+        own, held = decided.get(image.digest), decided.get(image.judged)
+        if not (analyzed_at < before or _in_doubt(own) or _in_doubt(held)):
+            continue
+        tried = own["ts"] if own is not None and _in_doubt(own) else ""
+        owed.setdefault(
+            image.digest,
+            Renewal(
+                image,
+                ref=(held or {}).get("ref") or image.destination,
+                analyzed_at=analyzed_at,
+                attempted_at=max(analyzed_at, tried),
+            ),
+        )
+    return list(owed.values())
+
+
+def unanalyzed(lines: list[dict], run: str) -> list[Verdict]:
+    """The verdicts in force on the images `run` could not conclude on. Asking knock to sign one
+    again changes nothing on an image that is there, and tells when it is gone: regis does not, it
+    writes a report on an image it cannot pull, every rule left incomplete."""
+    decided = last_verdicts(lines)
+    out = []
+    for image in placed(lines):
+        own = decided.get(image.digest)
+        judgment = _conclusive(lines, image.judged)
+        if (
+            judgment is not None
+            and image.destination is not None
+            and own is not None
+            and _in_doubt(own)
+            and own.get("run") == run
+            and judgment["report"] == image.signed  # otherwise it is due
+        ):
+            out.append(Verdict(image, judgment))
+    return out
+
+
 def due(lines: list[dict]) -> list[Verdict]:
     """The verdicts to sign: the last conclusive judgment of a placed image rests on another
     report than the last verdict signed on it. Read from the journal alone, so a signature that
@@ -133,13 +221,9 @@ def due(lines: list[dict]) -> list[Verdict]:
     for image in placed(lines):
         if image.destination is None or _left_alone(image, decided):
             continue
-        conclusive = [
-            line
-            for line in _judgments(lines, image.judged)
-            if line["state"] != Outcome.INCONCLUSIVE and not by_hand(line)
-        ]
-        if conclusive and conclusive[-1]["report"] != image.signed:
-            out.append(Verdict(image, conclusive[-1]))
+        judgment = _conclusive(lines, image.judged)
+        if judgment is not None and judgment["report"] != image.signed:
+            out.append(Verdict(image, judgment))
     return out
 
 
@@ -180,6 +264,16 @@ def rejudgments(verdicts: list[tuple[Verdict, str]]) -> dict:
     }
 
 
+def _in_force(
+    lines: list[dict], standing: list[Placed], key: tuple[str, str]
+) -> Verdict | None:
+    for image in standing:
+        if (image.destination, image.digest) == key:
+            judgment = _conclusive(lines, image.judged)
+            return Verdict(image, judgment) if judgment is not None else None
+    return None
+
+
 def from_signed(
     signed: dict, lines: list[dict], *, ts: str, run: str | None
 ) -> tuple[list[dict], list[str]]:
@@ -198,8 +292,10 @@ def from_signed(
             problems.append(f"{key[0]}@{key[1]}: {entry['status']}: {why}")
             continue
         verdict = owed.get(key)
+        if verdict is None and entry["status"] == "absent":
+            verdict = _in_force(lines, standing, key)  # asked by `unanalyzed`
         if verdict is None:
-            continue  # recorded already: a step run twice
+            continue  # recorded already: a step run twice, or a verdict that was in force
         base = {
             "ts": ts,
             "ref": verdict.decision.get("ref") or "",

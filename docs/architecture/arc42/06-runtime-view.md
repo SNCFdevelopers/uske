@@ -1,6 +1,6 @@
 # Runtime View
 
-> LEAN level: six scenarios in numbered prose; the two gates, R-1 and R-2, also have their
+> LEAN level: seven scenarios in numbered prose; the two gates, R-1 and R-2, also have their
 > sequence diagram. Names in italics are the blocks of *Building Block View*; the `IF-nn` are the
 > interfaces of *Context and Scope*. Each step named in `code` is a step of
 > [`deploy/base/workflowtemplate.yaml`](../../../deploy/base/workflowtemplate.yaml).
@@ -158,3 +158,17 @@ The scenario that keeps a decision true after admission.
    `FAILED`, on the placed digest.
 5. `record --signed` writes each signed verdict. What the placer could not sign stays due, and the
    policy fails once the others are recorded.
+
+## R-7 — A verdict nears the age its readers refuse
+
+The renewal runs on its own schedule, in [`deploy/base/renewal.yaml`](../../../deploy/base/renewal.yaml).
+
+1. `renew-plan` reads every *Journal* and chooses the placed images with the oldest analysis, and
+   those a replay could not conclude on, up to one limit for the fleet. With none, the scenario
+   stops there.
+2. Each policy concerned gets one child Workflow. `renew-pending` names its images by their placed
+   digest, and the judge analyzes them as in R-1. No lock is held: screenings go on.
+3. The child takes the policy's lock, then `record` writes one decision per image, marked
+   `standing`, with its `source`. A line written since the pass started wins (R-4).
+4. `verdicts` and the placer sign as in R-6. An image whose analysis did not conclude is asked about with the
+   verdict it already has: the placer says whether it left the registry.

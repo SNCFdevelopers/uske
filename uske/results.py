@@ -134,7 +134,11 @@ def attempts(lines: list[dict], source: str) -> int:
     for line in lines:
         if line["digest"] == source and not _after_placement(line):
             count = 0
-        elif line.get("source") == source and line["state"] == Outcome.INCONCLUSIVE:
+        elif (
+            line.get("source") == source
+            and line["state"] == Outcome.INCONCLUSIVE
+            and not line.get("standing")  # a renewal: the image is placed, not held
+        ):
             count += 1
     return count
 
@@ -166,12 +170,20 @@ class _Placements:
             self.sources = {s for s in self.sources if s[1:] != (where, digest)}
 
 
+def _renews(line: dict, last: dict) -> bool:
+    """Whether this is another analysis than `last`; a step run twice has the same run and report."""
+    return bool(line.get("standing")) and any(
+        line.get(k) != last.get(k) for k in ("report", "run")
+    )
+
+
 def keep(existing: list[dict], new_lines: list[dict]) -> tuple[list[dict], list[str]]:
     """The new lines to write, and `stale`. A line that repeats a digest's last state is
     dropped (D-27), unless it records something new about a placed image, or the same state
     under another playbook: without that line, `pending` would have the digest judged
     again at every screening. The refusal of another transform version is kept too: without it,
-    the placer would build that version again at every screening. A line older than that digest's newest line is dropped too: the
+    the placer would build that version again at every screening. So is a new analysis of an image
+    already placed: it renews the verdict's age, or says when it was last tried. A line older than that digest's newest line is dropped too: the
     journal only moves forward, so replaying a step never reopens a decision. `stale` describes
     the lines dropped for age."""
     newest: dict[str, str] = {}  # digest -> the ts of its newest line
@@ -197,6 +209,7 @@ def keep(existing: list[dict], new_lines: list[dict]) -> tuple[list[dict], list[
                 line["state"] != states.get(digest)
                 or outdated(verdicts.get(digest), line.get("ruleset", ""))
                 or (bool(version and closed) and version != closed)
+                or _renews(line, verdicts.get(digest, {}))
             )
         if not new:
             continue

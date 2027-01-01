@@ -58,7 +58,7 @@
       "type": "string"
     },
     "source": {
-      "description": "On a held image's line: the source digest it was built from.",
+      "description": "The source digest it was built from: on a held image's line, and on the line of a placed image analyzed again.",
       "title": "Source",
       "type": "string"
     },

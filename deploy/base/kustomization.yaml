@@ -6,6 +6,7 @@ resources:
   - storage-and-access.yaml
   - workflowtemplate.yaml
   - cronworkflow.yaml
+  - renewal.yaml
   - dt-sync.yaml
   - grype-db.yaml
 configurations:

@@ -147,6 +147,31 @@ That is read from the journal, so a signature that failed is due again at the ne
 second screening with no change judges nothing and signs nothing. An image a person decided on is
 left alone. One that `knock` no longer finds is recorded as removed, and never asked for again.
 
+## Verdicts that age
+
+A replay keeps the date of the findings, and a verdict carries that date: replaying a playbook
+makes no verdict younger. Its reader refuses one older than it tolerates. So `uske` has the placed
+images analyzed again, apart from the screenings, which would otherwise wait for these analyses.
+
+Each pass takes the images whose analysis is older than an age the operator sets, and those a
+replay could not conclude on, whatever their age. Those that have waited longest go first, up to a
+limit for the whole fleet: images admitted on the same day do not all come back on the same day.
+An analysis that fails goes to the back of the queue, and holds up no other image.
+
+The judge analyzes the placed image, by its digest. Its decision is recorded on that digest, with
+the source's digest under `source`. From its first conclusive analysis on, a copy is thus judged
+for itself, and no longer follows its source's judgment. `knock` signs the verdict, `PASSED` or
+`FAILED`, with the new date.
+
+An analysis that does not conclude signs nothing. It is recorded, the former verdict stays, and a
+later pass tries again. Unlike a replay, it does not turn a partly failed report into a `FAILED`:
+here, a better report can still be had. An image that left the registry does not conclude either:
+`uske` has `knock` sign the verdict it already had, and `knock` answers either that nothing changed,
+or that the image is gone, which is recorded.
+
+The age, the limit and the room to leave are in
+[Renew the verdicts](../how-to/operate.md#renew-the-verdicts).
+
 ## Reopen a source
 
 To reopen a source under the same playbook, someone writes one line, dated when they write it:

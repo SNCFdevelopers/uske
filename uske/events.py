@@ -105,7 +105,8 @@ class JournalData(BaseModel):
     report: str = _optional("The report, as a path relative to the journal's root.")
     run: str = _optional("The screening that wrote the line: an id or its URL.")
     source: str = _optional(
-        "On a held image's line: the source digest it was built from."
+        "The source digest it was built from: on a held image's line, and on the line of a placed "
+        "image analyzed again."
     )
     rebuilt: str = _optional("On a closing line: the held image that was refused.")
     repairable: bool = _optional(

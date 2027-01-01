@@ -1,0 +1,290 @@
+# A verdict renewed before its readers refuse it for its age (`uske renew`). `uske-renewal` chooses
+# the placed images with the oldest analysis, up to a limit for the whole fleet, and creates one
+# child per policy they belong to. A child has them analyzed again, by the digest placed, records
+# the outcome, and has knock sign the new verdict.
+#
+# Apart from the screening, which would wait for these analyses: a child takes the policy's lock
+# only to write. A line written meanwhile, by a screening or by hand, wins over the renewal's.
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: uske-renewal
+spec:
+  serviceAccountName: uske
+  entrypoint: renewal
+  parallelism: 1  # ceiling: policies at a time
+  arguments:
+    parameters:
+      - name: repository  # as for `uske-screening`, set by the overlay, like the next four
+      - name: policies
+        value: policies/pilote
+      - name: playbooks
+        value: playbooks
+      - name: results
+        value: s3://uske/results
+      # The age of an analysis from which the image is analyzed again, such as 20d. No default: it
+      # goes below the age the strictest reader tolerates, which only the overlay knows.
+      - name: renew-after
+      - name: limit  # analyses in one pass, all policies together
+        value: "50"
+      - name: epoch  # each `record`'s --since, as for a screening
+        value: "{{workflow.creationTimestamp.Y}}{{workflow.creationTimestamp.m}}{{workflow.creationTimestamp.d}}T{{workflow.creationTimestamp.H}}{{workflow.creationTimestamp.M}}{{workflow.creationTimestamp.S}}Z"
+  volumeClaimTemplates:
+    - metadata:
+        name: work
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi
+
+  templates:
+    - name: renewal
+      failFast: false
+      steps:
+        - - name: checkout
+            templateRef: {name: uske-screening, template: checkout}
+        - - name: plan
+            template: plan
+        - - name: policy  # one child fails: the others go on, then the pass fails
+            template: policy
+            withParam: "{{=toJson(jsonpath(steps.plan.outputs.result, '$.policies'))}}"
+            continueOn:
+              failed: true
+              error: true
+            arguments:
+              parameters:
+                - {name: name, value: "{{item.name}}"}
+                - {name: path, value: "{{item.path}}"}
+                - {name: digests, value: "{{item.digests}}"}
+                - {name: commit, value: "{{steps.checkout.outputs.parameters.commit}}"}
+        - - name: failed
+            templateRef: {name: uske-policy, template: fail}
+            when: "{{steps.policy.status}} == Failed || {{steps.policy.status}} == Error"
+            arguments:
+              parameters:
+                - {name: message, value: a policy could not be renewed}
+          - name: unreadable
+            templateRef: {name: uske-policy, template: fail}
+            when: "{{=len(jsonpath(steps.plan.outputs.result, '$.unreadable')) > 0}}"
+            arguments:
+              parameters:
+                - {name: message, value: a journal could not be read; the plan step names its policy}
+
+    # Its output says how many images are due, and the oldest analysis among them: the margin left.
+    - name: plan
+      retryStrategy: &retry
+        limit: "2"
+        retryPolicy: OnFailure
+        backoff:
+          duration: 10s
+          factor: "2"
+      container:
+        image: uske
+        command: [sh, -c]
+        args:
+          - >-
+            python -m uske renew-plan --policies /work/repo/{{workflow.parameters.policies}}
+            --playbooks /work/repo/{{workflow.parameters.playbooks}}
+            --results {{workflow.parameters.results}}
+            --renew-after {{workflow.parameters.renew-after}} --limit {{workflow.parameters.limit}}
+        workingDir: /app
+        env:
+          - name: AWS_ACCESS_KEY_ID
+            valueFrom: {secretKeyRef: {name: uske-journal, key: accesskey}}
+          - name: AWS_SECRET_ACCESS_KEY
+            valueFrom: {secretKeyRef: {name: uske-journal, key: secretkey}}
+          - name: AWS_ENDPOINT_URL
+            valueFrom: {configMapKeyRef: {name: uske-journal, key: AWS_ENDPOINT_URL}}
+          - name: AWS_DEFAULT_REGION
+            valueFrom: {configMapKeyRef: {name: uske-journal, key: AWS_DEFAULT_REGION}}
+        volumeMounts:
+          - {name: work, mountPath: /work}
+
+    - name: policy
+      inputs:
+        parameters: [{name: name}, {name: path}, {name: digests}, {name: commit}]
+      resource:
+        action: create
+        setOwnerReference: true
+        successCondition: status.phase == Succeeded
+        failureCondition: status.phase in (Failed,Error)
+        manifest: |
+          apiVersion: argoproj.io/v1alpha1
+          kind: Workflow
+          metadata:
+            generateName: "{{inputs.parameters.name}}-renewal-"
+            labels:
+              uske.io/policy: "{{inputs.parameters.name}}"
+              uske.io/renewal: "{{workflow.name}}"
+          spec:
+            workflowTemplateRef:
+              name: uske-renewal-policy
+            arguments:
+              parameters:
+                - {name: repository, value: "{{workflow.parameters.repository}}"}
+                - {name: commit, value: "{{inputs.parameters.commit}}"}
+                - {name: name, value: "{{inputs.parameters.name}}"}
+                - {name: path, value: "{{inputs.parameters.path}}"}
+                - {name: digests, value: "{{inputs.parameters.digests}}"}
+                - {name: playbooks, value: "{{workflow.parameters.playbooks}}"}
+                - {name: epoch, value: "{{workflow.parameters.epoch}}"}
+                - {name: run, value: "{{workflow.name}}"}
+                - {name: results, value: "{{workflow.parameters.results}}"}
+---
+# One policy's images. Its steps are those of `uske-policy`, referenced: they read the same
+# parameters, and leave their files at the same keys.
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: uske-renewal-policy
+spec:
+  serviceAccountName: uske
+  entrypoint: main
+  parallelism: 1  # ceiling: analyses at a time
+  artifactRepositoryRef: {configMap: artifact-repositories, key: default-v1}
+  artifactGC:
+    strategy: OnWorkflowDeletion
+    serviceAccountName: uske
+  ttlStrategy:
+    secondsAfterCompletion: 86400
+  podGC:
+    strategy: OnPodSuccess
+  arguments:
+    parameters:
+      - name: repository
+      - name: commit
+      - name: name
+      - name: path
+      - name: digests  # comma-separated, chosen by the parent
+      - name: playbooks
+        value: playbooks
+      - name: epoch
+      - name: run
+      - name: results
+
+  templates:
+    - name: main
+      steps:
+        - - name: renew
+            template: renew
+            continueOn:  # what was recorded is decided: the owners hear of it
+              failed: true
+              error: true
+        - - name: notify
+            templateRef: {name: uske-policy, template: notify}
+            continueOn:
+              failed: true
+              error: true
+        - - name: failed
+            templateRef: {name: uske-policy, template: fail}
+            when: "{{steps.renew.status}} != Succeeded"
+            arguments:
+              parameters:
+                - {name: message, value: "the renewal of {{workflow.parameters.name}} failed"}
+
+    - name: renew
+      steps:
+        - - name: checkout
+            templateRef: {name: uske-policy, template: checkout}
+        - - name: pending
+            templateRef: {name: uske-policy, template: uske-read}
+            arguments:
+              parameters:
+                - name: args
+                  value: >-
+                    renew-pending --policy {{workflow.parameters.path}}
+                    --results {{workflow.parameters.results}}
+                    --digests {{workflow.parameters.digests}}
+              artifacts:
+                - {name: work, from: "{{steps.checkout.outputs.artifacts.work}}"}
+          - name: resolve
+            templateRef: {name: uske-policy, template: uske-read}
+            arguments:
+              parameters:
+                - name: args
+                  value: resolve --policy {{workflow.parameters.path}} --playbooks /work/repo/{{workflow.parameters.playbooks}}
+              artifacts:
+                - {name: work, from: "{{steps.checkout.outputs.artifacts.work}}"}
+        - - name: evaluate
+            templateRef: {name: uske-policy, template: evaluate}
+            withParam: "{{steps.pending.outputs.result}}"
+            arguments:
+              parameters:
+                - {name: playbook, value: "{{=jsonpath(steps.resolve.outputs.result, '$.playbook')}}"}
+                - {name: ref, value: "{{item.ref}}"}
+                - {name: digest, value: "{{item.digest}}"}
+                - {name: target, value: "{{item.target}}"}
+                - {name: key, value: "{{item.key}}"}
+                - {name: standing-source, value: "{{item.source}}"}
+              artifacts:
+                - {name: work, from: "{{steps.checkout.outputs.artifacts.work}}"}
+        - - name: write
+            template: write
+            arguments:
+              artifacts:
+                - {name: work, from: "{{steps.checkout.outputs.artifacts.work}}"}
+
+    # The only part that writes to the policy's journal: it takes the lock `uske-policy` holds.
+    - name: write
+      synchronization:
+        mutexes:
+          - name: "policy-{{workflow.parameters.name}}"
+      inputs:
+        artifacts:
+          - name: work
+      steps:
+        - - name: record
+            templateRef: {name: uske-policy, template: record-judged}
+            continueOn:  # a line lost to a later one withholds no verdict of the others
+              failed: true
+              error: true
+            arguments:
+              parameters:
+                - name: args
+                  value: >-
+                    record --policy {{workflow.parameters.path}} --results {{workflow.parameters.results}}
+                    --since {{workflow.parameters.epoch}} --run "{{workflow.parameters.run}}"
+                    --lines /tmp/judged/lines
+              artifacts:
+                - {name: work, from: "{{inputs.artifacts.work}}"}
+        # Nothing for an analysis that did not conclude, but the verdict it already carries: knock
+        # answers `absent` when the image left the registry, and it is never analyzed again.
+        - - name: verdicts
+            templateRef: {name: uske-policy, template: uske}
+            arguments:
+              parameters:
+                - name: args
+                  value: >-
+                    verdicts --policy {{workflow.parameters.path}}
+                    --results {{workflow.parameters.results}}
+                    --out /work/verdicts/{{workflow.parameters.name}}.json
+                    --renewed "{{workflow.parameters.run}}"
+              artifacts:
+                - {name: work, from: "{{inputs.artifacts.work}}"}
+        - - name: signed
+            templateRef: {name: uske-policy, template: signed}
+            arguments:
+              parameters:
+                - {name: due, value: "{{=jsonpath(steps.verdicts.outputs.result, '$.due')}}"}
+              artifacts:
+                - {name: work, from: "{{steps.verdicts.outputs.artifacts.work}}"}
+        - - name: record-failed
+            templateRef: {name: uske-policy, template: fail}
+            when: "{{steps.record.status}} == Failed || {{steps.record.status}} == Error"
+            arguments:
+              parameters:
+                - {name: message, value: an analysis could not be recorded}
+---
+# Every hour. The limit times the passes of a day must exceed the images that come of age in it:
+# docs/how-to/operate.md, Renew the verdicts.
+apiVersion: argoproj.io/v1alpha1
+kind: CronWorkflow
+metadata:
+  name: uske-renewal
+spec:
+  schedules: ["41 * * * *"]
+  concurrencyPolicy: Forbid
+  workflowSpec:
+    workflowTemplateRef:
+      name: uske-renewal
