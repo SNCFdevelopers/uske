@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.16.0](https://github.com/SNCFdevelopers/uske/compare/v0.15.1...v0.16.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **gate:** follow the conclusion of regis and sign re-judgments with a separate key ([#192](https://github.com/SNCFdevelopers/uske/issues/192))
+
+### Features
+
+* **gate:** follow the conclusion of regis and sign re-judgments with a separate key ([#192](https://github.com/SNCFdevelopers/uske/issues/192)) ([12793da](https://github.com/SNCFdevelopers/uske/commit/12793da89d0a0530489c6d61fa7f92c0885e4eb3))
+* refuse an image copied under another name ([#198](https://github.com/SNCFdevelopers/uske/issues/198)) ([6d3eaf4](https://github.com/SNCFdevelopers/uske/commit/6d3eaf43774954d16947509908d784069eeffd05))
+* show a cluster refusing an image without proof ([#195](https://github.com/SNCFdevelopers/uske/issues/195)) ([1eac9f9](https://github.com/SNCFdevelopers/uske/commit/1eac9f9ac07d796adce6f11d383a7dd74b70ceb4))
+
+
+### Bug Fixes
+
+* **deps:** Bump sigstore/cosign/cosign from v3.1.6 to v3.1.7 in the docker-patch group across 1 directory ([#160](https://github.com/SNCFdevelopers/uske/issues/160)) ([329ac19](https://github.com/SNCFdevelopers/uske/commit/329ac19caa478fa055e8fc1511da55c2117d686c))
+* **deps:** Bump the python-patch group across 1 directory with 2 updates ([#165](https://github.com/SNCFdevelopers/uske/issues/165)) ([16fcf47](https://github.com/SNCFdevelopers/uske/commit/16fcf472000ddd324f0d9d4a353591ca2720eadf))
+* **gate:** check a kept report against its sha256 before handing it to knock ([#197](https://github.com/SNCFdevelopers/uske/issues/197)) ([afd0e09](https://github.com/SNCFdevelopers/uske/commit/afd0e09dd8fbc7cc433e32edcadd4c8cea81fda7))
+
+
+### Documentation
+
+* link the threat model and correct what the keys protect ([#194](https://github.com/SNCFdevelopers/uske/issues/194)) ([506e603](https://github.com/SNCFdevelopers/uske/commit/506e603aa3b315bfa6a10ec692b49004085f0026))
+
 ## [0.15.1](https://github.com/SNCFdevelopers/uske/compare/v0.15.0...v0.15.1) (2027-01-01)
 
 
