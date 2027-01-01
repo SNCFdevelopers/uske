@@ -448,6 +448,9 @@ def record_lines(
         except ValidationError as exc:
             where = line.get("digest") if isinstance(line, dict) else None
             raise Failure(f"{where}: {gate.first_error(exc)}") from exc
+    # by time, not by file name: two held images may close the same source, and `keep` drops a
+    # line older than the one before it
+    found.sort(key=lambda line: line["ts"])
     refused: list[str] = []
     if run:
         found, refused = results.overridden(existing, found, run, since)

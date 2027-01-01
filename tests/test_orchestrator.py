@@ -495,6 +495,34 @@ class Record(Workdir):
             self.write("in.json", lines),
         )
 
+    def test_the_lines_of_a_directory_are_written_by_time(self):
+        # two variants of one source, refused seconds apart: the files' names say nothing of it
+        held = self.tmp / "held"
+        held.mkdir()
+        for name, second, version in (("a", "09", "v2"), ("b", "08", "v1")):
+            line = {
+                "ts": f"2026-10-10T00:00:{second}Z",
+                "ref": "r:1",
+                "digest": D1,
+                "state": "rejected",
+                "ruleset": "x",
+                "reason": "uske/transformation-refused",
+                "transform_version": version,
+            }
+            (held / f"{name}.json").write_text(json.dumps(line))
+        code, _ = run(
+            "record",
+            "--policy",
+            str(FIXTURES / "standard.yaml"),
+            "--results",
+            str(self.results),
+            "--lines",
+            str(held),
+        )
+        self.assertEqual(code, 0)
+        written = (self.results / "fixture-standard.jsonl").read_text()
+        self.assertLess(written.index('"v1"'), written.index('"v2"'))
+
     def test_a_new_line_with_an_unreadable_ts_is_refused(self):
         self.results.mkdir(exist_ok=True)
         journal = self.results / "fixture-standard.jsonl"
