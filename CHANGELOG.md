@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.14.0](https://github.com/SNCFdevelopers/uske/compare/v0.13.0...v0.14.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **journal:** name a judged report after its content ([#170](https://github.com/SNCFdevelopers/uske/issues/170))
+* **outcomes:** name the refused outcome rejected, one term per concept ([#167](https://github.com/SNCFdevelopers/uske/issues/167))
+
+### Features
+
+* **journal:** name a judged report after its content ([#170](https://github.com/SNCFdevelopers/uske/issues/170)) ([7393e3f](https://github.com/SNCFdevelopers/uske/commit/7393e3f64c93715a82a748bf43fd5cd6a53bfcad))
+* move to regis 0.47.0 and knock 0.22.0 ([#171](https://github.com/SNCFdevelopers/uske/issues/171)) ([0632884](https://github.com/SNCFdevelopers/uske/commit/0632884f3580f08d673bf9b655833850e7cd362a))
+* **outcomes:** name the refused outcome rejected, one term per concept ([#167](https://github.com/SNCFdevelopers/uske/issues/167)) ([db4cec3](https://github.com/SNCFdevelopers/uske/commit/db4cec36514a17eed67fab214ff00ff1b995da64))
+
+
+### Bug Fixes
+
+* **gate:** hand knock the report of the last judgment ([#169](https://github.com/SNCFdevelopers/uske/issues/169)) ([e20798e](https://github.com/SNCFdevelopers/uske/commit/e20798e7401778ca5bf5c417f02cf64b5581ac9c))
+
+
+### Documentation
+
+* point the GitHub screening guide at [@v0](https://github.com/v0).13 ([#161](https://github.com/SNCFdevelopers/uske/issues/161)) ([8f154a4](https://github.com/SNCFdevelopers/uske/commit/8f154a44824a674ea9ce2d793768a76d17ddf8e3))
+
 ## [0.13.0](https://github.com/SNCFdevelopers/uske/compare/v0.12.0...v0.13.0) (2026-12-21)
 
 
