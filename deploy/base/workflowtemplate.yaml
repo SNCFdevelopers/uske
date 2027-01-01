@@ -1058,7 +1058,7 @@ spec:
                 - {name: work, from: "{{steps.sign.outputs.artifacts.work}}"}
 
     # Signed with the orchestrator's own key, from the Secret `uske-verdict-signer`, never with the
-    # admission's: one stolen key must not be enough to admit an image and to judge it again.
+    # admission's: whoever steals this key alone must not be able to admit an image.
     # Without that Secret, nothing is signed and the step says what to create; the verdicts stay
     # due. knock exits 1 or 2 when one entry was refused or failed: what it signed is in its answer
     # all the same, and `record` fails on the others once that is recorded.

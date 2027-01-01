@@ -6,7 +6,7 @@
 
 Together they form an admission gate for container images. [knock](https://github.com/SNCFdevelopers/knock)
 plans every import, update or rebuild; [regis](https://github.com/SNCFdevelopers/regis) judges each image
-against a declarative playbook; knock applies only what was accepted; [uske](https://github.com/SNCFdevelopers/uske)
+against a declarative playbook; knock admits only what was accepted; [uske](https://github.com/SNCFdevelopers/uske)
 runs this screening on a schedule and records every decision.
 
 ```mermaid
@@ -45,11 +45,16 @@ flowchart LR
   place, record. Each policy gets its own child Workflow, so one can be replayed alone, and each
   child writes its own policy's journal, before the placements it allows.
 - **Asks regis only what is still owed a decision**, and hands knock only what was accepted.
-- **Holds rebuilt images in a staging registry** until regis has judged them by their own digest:
-  a rebuild is a new image, so it is judged again before it is placed.
+- **Holds some rebuilt images in a staging registry** until regis has judged them by their own digest:
+  the repaired ones, and those whose transform alters behavior. A rebuild that only adds to its source
+  inherits the source's verdict.
 - **Tries one repair** when a source is refused on rules knock can fix, then judges the result.
-- **Appends one line per decision** to a journal that is never rewritten: weeks later, a refusal can
+- **Appends one line per decision** to a journal that uske never rewrites: weeks later, a refusal can
   still be found, explained and contested.
+
+The journal is not signed, and uske reaches the keys that sign. The
+[threat model](https://github.com/SNCFdevelopers/knock/blob/main/docs/explanation/threat-model.md)
+says who can forge what, and what a signed verdict proves.
 
 ## Quick start
 

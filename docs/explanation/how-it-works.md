@@ -133,8 +133,9 @@ decision keeps the date of its findings (`analyzed_at`).
 
 `knock sign-verdicts` then signs the new verdict on the placed digest: `PASSED` for
 `direct-placement`, `FAILED` for any other conclusive state. It signs with a key that cannot admit:
-one stolen key is not enough to let an image in and to change its verdict
-([the steps](../how-to/operate.md#sign-the-re-judgments)). The image stays where it is, and
+whoever steals that key alone cannot let an image in
+([the steps](../how-to/operate.md#sign-the-re-judgments),
+[what it does not protect against](https://github.com/SNCFdevelopers/knock/blob/main/docs/explanation/threat-model.md#what-the-separate-re-judgment-key-protects-against)). The image stays where it is, and
 `knock verify --require verdict` refuses it on a `FAILED`. A copy, or a rebuild that only adds to
 its source, follows its source's judgment; an image held in the transit has its own.
 

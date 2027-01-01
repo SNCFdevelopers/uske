@@ -274,8 +274,8 @@ jobs:
             admission='{"key":"/tmp/admission.pub"}'
           fi
           common="docker run --rm --network host --user $U -v $W:$W -v $T:$T -w $W"
-          # Re-judgments are signed with a key of their own, which cannot admit an image: one
-          # stolen key is not enough to do both. Without it, none is signed. Its password goes in
+          # Re-judgments are signed with a key of their own, which cannot admit an image:
+          # whoever steals it alone cannot either. Without it, none is signed. Its password goes in
           # a file: `-e COSIGN_PASSWORD` passes the admission's.
           verdict=""
           if [ -n "$VERDICT_KEY" ]; then

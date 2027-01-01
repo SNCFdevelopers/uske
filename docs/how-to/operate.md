@@ -414,8 +414,8 @@ findings: the replay cannot conclude on them, and signs nothing unless another c
 ### Sign the re-judgments
 
 A replay or a renewal signs a new verdict on an image already placed. `uske` signs it with a key
-that only does that. It never uses the admission's: whoever steals one key can then not both admit
-an image and change its verdict. This needs `knock` 0.24.0 or later.
+that only does that. It never uses the admission's: whoever steals this key alone cannot admit an
+image ([threat model](https://github.com/SNCFdevelopers/knock/blob/main/docs/explanation/threat-model.md#what-the-separate-re-judgment-key-protects-against)). This needs `knock` 0.24.0 or later.
 
 1. Create a key pair, such as with `cosign generate-key-pair`. Do not reuse the admission's.
 2. Create the Secret `uske-verdict-signer`:
