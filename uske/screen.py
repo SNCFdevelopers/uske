@@ -24,6 +24,7 @@ import yaml
 
 from uske import gate, journal, playbooks, policies, results
 from uske.cli import (
+    REPORT_EXTS,
     Failure,
     Refused,
     approve_plan,
@@ -436,9 +437,6 @@ class _Screening:
 
 def _file_name(text: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "_", text).strip("._")
-
-
-REPORT_EXTS = ("md", "html", "json")
 
 
 def _free_stem(store, relative: Path, base: str) -> str:

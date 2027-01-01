@@ -364,6 +364,48 @@ def _now() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+REPORT_EXTS = ("md", "html", "json")
+
+
+def _report_stem(store, relative: Path, base: str, judged: dict[str, bytes]) -> str:
+    """The name one judgment's files (`judged`, by suffix) take under `relative`.
+
+    `base`, or the first of `base-2`, `base-3`… when `base` already holds another judgment. A
+    name that holds these same bytes is this judgment's own: a retried step finds it again.
+    """
+    stem, n = base, 1
+    while any(
+        store.report_exists(key := str(relative / f"{stem}{suffix}"))
+        and store.get_report(key) != judged.get(suffix)
+        for suffix in {*(f".{ext}" for ext in REPORT_EXTS), *judged}
+    ):
+        n += 1
+        stem = f"{base}-{n}"
+    return stem
+
+
+def put_reports(store, root: Path) -> dict[str, str]:
+    """Copy the files under `root` to `reports/`; each key a line may cite -> the key written.
+
+    The files of one judgment share a directory and a name, and move to another name together.
+    """
+    judgments: dict[tuple[Path, str], dict[str, bytes]] = {}
+    for f in sorted(root.rglob("*")):
+        if f.is_file() and not f.is_symlink():
+            relative = "reports" / f.relative_to(root).parent
+            files = judgments.setdefault((relative, f.stem), {})
+            files[f.suffix] = f.read_bytes()
+    written = {}
+    for (relative, base), files in judgments.items():
+        stem = _report_stem(store, relative, base, files)
+        for suffix, body in files.items():
+            key = str(relative / f"{stem}{suffix}")
+            if not store.report_exists(key):
+                store.put_report(key, body)
+            written[str(relative / f"{base}{suffix}")] = key
+    return written
+
+
 def record_lines(
     policy: policies.Policy,
     results_dir: str | Path,
@@ -381,7 +423,9 @@ def record_lines(
     `since` is the run's start, `%Y-%m-%dT%H:%M:%SZ`; a line another run or a hand wrote
     after it wins on its digest and is refused. Every file under `reports`, laid out as
     `<policy>/<digest>/<name>.<ext>`, goes first to `reports/` and that same path, unless
-    already there (D5): a retried step rewrites nothing.
+    already there (D5): a retried step rewrites nothing. When another judgment holds that name,
+    as when a policy is relaunched under the same `run`, the files go to `<name>-2`, and the
+    lines cite them there: a line never cites the report of an earlier judgment.
     """
     if not (lines or applied or promoted):
         raise Failure("record needs --lines, --applied or --promoted")
@@ -432,11 +476,13 @@ def record_lines(
     refused: list[str] = []
     if run:
         found, refused = results.overridden(existing, found, run, since)
-    root = Path(reports) if reports else None
-    for f in sorted(root.rglob("*")) if root else []:
-        key = str("reports" / f.relative_to(root))
-        if f.is_file() and not f.is_symlink() and not store.report_exists(key):
-            store.put_report(key, f.read_bytes())
+    moved = put_reports(store, Path(reports)) if reports else {}
+    found = [
+        {**line, "report": moved[line["report"]]}
+        if line.get("report") in moved
+        else line
+        for line in found
+    ]
     written, stale = store.append(
         policy.name, found, envelope=envelope(policy, instance)
     )
