@@ -13,16 +13,16 @@ the French term the people who decide use. This is the glossary of
 | judge | | The tool that says whether an image can enter: `regis`. It returns a verdict; it places nothing. French: Juge. |
 | placer | | The tool that brings images into the registry, by copy or by rebuild, and attests what it did: `knock`. It judges nothing. French: Placeur. |
 | policy | | A file in the policy repository: a source to bring into the registry, its destination and its track (the `admission-track` label). The placer reads it to write its plan. French: Politique. |
-| track | | The level of requirement of a policy. It names the playbook with which the judge evaluates it: `<playbooks>/<track>.yaml`. French: Régime. |
+| track | regime | The level of requirement of a policy. It names the playbook with which the judge evaluates it: `<playbooks>/<track>.yaml`. French: Régime. |
 | playbook | | The rules that the judge applies, and the tiers they lead to. French: Jeu de règles, *playbook*. |
 | digest | | The identifier of an image by its content. A verdict applies to a digest, not to a tag. French: Empreinte, *digest*. |
-| outcome | | What `uske` makes of a verdict for an image: direct placement, transformation required, quarantine or inconclusive. French: Issue. |
+| outcome | | What `uske` makes of a verdict for an image: direct placement, remediation required, quarantine or inconclusive. French: Issue. |
 | state | | The `state` key of a journal line. A state written by `uske` is an outcome (`direct-placement`, `remediation-required`, `quarantine`, `inconclusive`); a person may also write a line by hand with a state of their own, `placed-by-exception` or `abandoned`, which records an arbitration. A reopening is also written by hand, but under the `inconclusive` state (reason `uske/reopened`). A placement line repeats its source's state and adds the `placed` key. French: État, `state`. |
 | tier | | The name that the playbook gives to its verdict; `uske` reduces it to an outcome. French: Tier. |
 | quarantine | | The outcome of a refused image: nothing is placed. French: Quarantaine. |
-| refusal | | A decision that places nothing: quarantine, or transformation required that `uske` does not remediate. An inconclusive outcome places nothing too, but is not a refusal: nothing is decided. French: Refus. |
+| refusal | | A decision that places nothing: quarantine, or remediation required that `uske` does not remediate. An inconclusive outcome places nothing too, but is not a refusal: nothing is decided. French: Refus. |
 | inconclusive | | The outcome when nothing could be decided: the evaluation did not complete, or the source must be judged again (`uske/no-transit`, `uske/reopened`). Nothing is placed, as for a refusal, but nothing is decided: the image is not refused, and the next screening judges it again. French: Non concluant, `inconclusive`. |
-| remediation | | A rebuild ordered by `uske` for a source judged *transformation required* whose failed critical rules are all tagged `curable` in its track's playbook. The remediated image is held in transit and judged before it is placed. French: Réparation, *remediation*. |
+| remediation | | A rebuild ordered by `uske` for a source judged *remediation required* whose failed critical rules are all tagged `curable` in its track's playbook. The remediated image is held in transit and judged before it is placed. French: Réparation, *remediation*. |
 | transit | | A repository path on the destination registry's host (for example `harbor.example/transit`; in Harbor, a project), where the placer holds a remediated image until it has its own verdict. The workflow names it by its `transit` parameter, an entry of `KNOCK_REGISTRIES`. Consumers must not be able to pull from it. French: Transit. |
 | second gate | | The judging of an image held in transit, by its own digest. French: Seconde porte. |
 | bypass | | What is in the registry without having gone through `uske`: the census counts it. French: Contournement. |
@@ -34,7 +34,7 @@ the French term the people who decide use. This is the glossary of
 | delivery cursor | | Per policy and sink, the id of the last event the sink accepted, kept under `cursors/` next to the journals. French: Curseur de livraison. |
 | rebuild | | An image rebuilt by the placer from its source, instead of a copy. French: Reconstruction. |
 | direct placement | | The outcome of an image accepted as is: the placer copies it. French: Placement direct. |
-| transformation required | | The outcome of an image that could enter only after a rebuild. It is the judge's verdict, not an action: `uske` acts on it with a remediation only when every failed critical rule is repairable for the track; otherwise the image is not placed. French: Transformation requise. |
+| remediation required | transformation required | The outcome of an image that could enter only after a rebuild (`remediation-required` in the journal). It says what the image needs, not what was done: `uske` acts on it with a remediation only when every failed critical rule is repairable for the track; otherwise the image is not placed. French: Réparation requise. |
 | census | | The count of what is in the registry, which measures the bypass. French: Recensement. |
 | arbitration | | The person and the rationale behind a decision taken by hand: placement by exception, abandonment, reopening. French: Arbitrage. |
 | `D-nn` | | A decision of the workspace's reference dossier, not of this repository. Cited in the code (`D-23`, `D-30`). |

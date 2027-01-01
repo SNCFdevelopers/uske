@@ -193,7 +193,7 @@ screening and per state, in the file's order: the section carries the screening,
 (SDR-0018), or, for a line without `run` (written before SDR-0018, or by hand), its UTC minute
 `YYYY-MM-DD HH:MM`; its period carries the state, its events the reasons. Each section SHALL
 take the colour of its state in the SNCF Holding palette (WCS design tokens): direct placement
-`vert-500` (success), transformation required `ambre-500` (warning), quarantine
+`vert-500` (success), remediation required `ambre-500` (warning), quarantine
 `critical-500` (critical), inconclusive `neutral-600`, placement by exception `bleu-800`
 (information), abandonment `neutral-900`, any other state `parme-500`; the label is dark on a
 light fill, white otherwise,

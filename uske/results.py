@@ -27,7 +27,7 @@ class ResultLine:
         None  # on a held image's line: the source digest it was built from
     )
     rebuilt: str | None = None  # on a closing line: the held image that was refused
-    # on a first-gate refusal: the playbook's failed rules are all repairable under the regime
+    # on a first-gate refusal: the playbook's failed rules are all repairable under the track
     repairable: bool | None = None
     epoch: str | None = (
         None  # on a held image's line: the remediation order it was built under

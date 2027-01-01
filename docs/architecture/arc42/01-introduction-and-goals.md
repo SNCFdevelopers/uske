@@ -19,11 +19,11 @@ subcommands read what they leave, decide what goes on, and write it down.
   digest of the source.
 - Have each digest that still awaits a decision judged, with the playbook that the policy's track
   calls for.
-- Classify each verdict into one of four outcomes: direct placement, transformation required,
+- Classify each verdict into one of four outcomes: direct placement, remediation required,
   quarantine, inconclusive.
 - Return the plan to the placer, minus the withheld operations — refused or inconclusive; the
   placer applies only that. A
-  source judged *transformation required* only on rules that its track declares repairable stays
+  source judged *remediation required* only on rules that its track declares repairable stays
   in the plan, with a remediation order.
 - Have the placer hold what it builds in a transit, have it judged by its own digest, and return
   to the placer for promotion only what comes out as direct placement.

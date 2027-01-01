@@ -1,4 +1,4 @@
-"""The playbook is named after the regime; uske reads only tier ids and `curable` (playbook-routing)."""
+"""The playbook is named after the track; uske reads only tier ids and `curable` (playbook-routing)."""
 
 import contextlib
 import io

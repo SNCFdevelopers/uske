@@ -278,7 +278,7 @@ def classify_lines(
         raise Failure("--source-ref and --source-digest go together")
     report_path = report
     if playbook is None:
-        # unknown regime: never evaluated, recorded as such (D-21, D-23)
+        # unknown track: never evaluated, recorded as such (D-21, D-23)
         ruleset, report_path, document, rules = "none", None, None, None
         outcome, reason = outcomes.Outcome.INCONCLUSIVE, "uske/unknown-track"
     else:
