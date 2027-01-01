@@ -182,6 +182,17 @@ class Manifests(unittest.TestCase):
         }
         self.assertEqual(unlocked, {"renew-pending", "resolve"})
 
+    def test_a_failed_policy_fails_the_renewal_pass(self) -> None:
+        """Argo reads a `withParam` group under `continueOn` as Succeeded, whatever its items did:
+        the failed child must fail the group itself."""
+        templates = self.base["uske-renewal"]["spec"]["templates"]
+        main = next(t for t in templates if t["name"] == "renewal")
+        group = next(g for g in main["steps"] if g[0]["name"] == "policy")
+        self.assertNotIn("continueOn", group[0])
+        self.assertIs(main["failFast"], False)  # the other policies go on
+        # beside the policies: a step after a failed group never runs
+        self.assertIn("unreadable", [step["name"] for step in group])
+
     def test_the_renewal_has_what_the_templates_it_references_read(self) -> None:
         """A referenced template finds its parameters in the Workflow that runs it."""
         for caller in ("uske-renewal", "uske-renewal-policy"):
