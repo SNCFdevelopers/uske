@@ -170,5 +170,5 @@ The renewal runs on its own schedule, in [`deploy/base/renewal.yaml`](../../../d
    digest, and the judge analyzes them as in R-1. No lock is held: screenings go on.
 3. The child takes the policy's lock, then `record` writes one decision per image, marked
    `standing`, with its `source`. A line written since the pass started wins (R-4).
-4. `verdicts` and the placer sign as in R-6. An image with no report is asked about with the
+4. `verdicts` and the placer sign as in R-6. An image whose analysis did not conclude is asked about with the
    verdict it already has: the placer says whether it left the registry.

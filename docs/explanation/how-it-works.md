@@ -165,7 +165,7 @@ for itself, and no longer follows its source's judgment. `knock` signs the verdi
 
 An analysis that does not conclude signs nothing. It is recorded, the former verdict stays, and a
 later pass tries again. Unlike a replay, it does not turn a partly failed report into a `FAILED`:
-here, a better report can still be had. An image that left the registry also leaves no report:
+here, a better report can still be had. An image that left the registry does not conclude either:
 `uske` has `knock` sign the verdict it already had, and `knock` answers either that nothing changed,
 or that the image is gone, which is recorded.
 

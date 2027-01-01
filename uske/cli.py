@@ -638,7 +638,7 @@ def due_verdicts(
     """Write the verdicts knock has yet to sign as its Rejudgments document, each with its
     report under `evidence/` beside it. One whose report is gone is named, and left out.
 
-    `renewed` names a renewal: the images it got no report on are added, each with the verdict it
+    `renewed` names a renewal: the images it could not conclude on are added, each with the verdict it
     already carries, so that knock says which ones left the registry."""
     store = journal.open_store(results_dir)
     kept = reports.JudgedReports(store, policy.name)
@@ -1530,7 +1530,7 @@ def parser() -> argparse.ArgumentParser:
         "--renewed",
         default="",
         metavar="RUN",
-        help="after the renewal RUN: also ask about the images it got no report on, which may "
+        help="after the renewal RUN: also ask about the images it could not conclude on, which may "
         "have left the registry",
     )
     s.set_defaults(run=cmd_verdicts)

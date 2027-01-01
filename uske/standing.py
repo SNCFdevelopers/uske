@@ -192,8 +192,9 @@ def to_renew(lines: list[dict], before: str) -> list[Renewal]:
 
 
 def unanalyzed(lines: list[dict], run: str) -> list[Verdict]:
-    """The verdicts in force on the images `run` got no report on. Asking knock to sign one again
-    changes nothing on an image that is there, and tells when it is gone."""
+    """The verdicts in force on the images `run` could not conclude on. Asking knock to sign one
+    again changes nothing on an image that is there, and tells when it is gone: regis does not, it
+    writes a report on an image it cannot pull, every rule left incomplete."""
     decided = last_verdicts(lines)
     out = []
     for image in placed(lines):
@@ -204,7 +205,6 @@ def unanalyzed(lines: list[dict], run: str) -> list[Verdict]:
             and image.destination is not None
             and own is not None
             and _in_doubt(own)
-            and not own.get("report")
             and own.get("run") == run
             and judgment["report"] == image.signed  # otherwise it is due
         ):

@@ -163,15 +163,18 @@ class ToRenew(unittest.TestCase):
                      line(removed=P, destination=APP)):  # fmt: skip
             self.assertEqual(self.owed(judged(), placement(), last), [])
 
-    def test_only_an_attempt_without_a_report_asks_whether_the_image_is_there(self):
+    def test_an_unfinished_attempt_asks_whether_the_image_is_there(self):
+        """With a report too: regis writes one on an image it cannot pull."""
         tried = line(P, state="inconclusive", source=S, standing=True, run="1")
-        lines = [judged(), placement(), tried]
-        [asked] = standing.unanalyzed(lines, "1")
-        self.assertEqual((asked.result, asked.decision["report"]), ("PASSED", "a"))
-        self.assertEqual(standing.unanalyzed(lines, "2"), [])
-        lines[-1] = {**tried, "report": "b"}
-        self.assertEqual(standing.unanalyzed(lines, "1"), [])
-        lines[-1] = tried
+        for attempt in (tried, {**tried, "report": "b"}):
+            lines = [judged(), placement(), attempt]
+            [asked] = standing.unanalyzed(lines, "1")
+            self.assertEqual((asked.result, asked.decision["report"]), ("PASSED", "a"))
+            self.assertEqual(standing.unanalyzed(lines, "2"), [])
+        concluded = {**tried, "state": "rejected", "report": "b"}
+        self.assertEqual(
+            standing.unanalyzed([judged(), placement(), concluded], "1"), []
+        )
         answer = {"entries": [{"destination": APP, "digest": P, "status": "unchanged"}]}
         self.assertEqual(standing.from_signed(answer, lines, ts="t", run="1")[0], [])
         answer["entries"][0]["status"] = "absent"
