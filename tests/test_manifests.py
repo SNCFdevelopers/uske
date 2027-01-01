@@ -19,6 +19,8 @@ from pathlib import Path
 
 import yaml
 
+from uske import telemetry
+
 ROOT = Path(__file__).resolve().parent.parent
 JOURNAL = "uske-results"
 
@@ -520,7 +522,10 @@ class Manifests(unittest.TestCase):
             ]
             self.assertEqual(step["when"], "{{steps.policy.status}} == Succeeded")
             pod = templates[step["template"]]["container"]
-            self.assertIn("USKE_INSTANCE", {e["name"] for e in pod["env"]})
+            env = {e["name"]: e.get("value") for e in pod["env"]}
+            self.assertIn("USKE_INSTANCE", env)
+            # read by Argo's executor too, whose default is gRPC
+            self.assertEqual(env["OTEL_EXPORTER_OTLP_PROTOCOL"], telemetry.PROTOCOL)
             self.assertEqual(
                 [next(iter(source.values())) for source in pod["envFrom"]],
                 [{"name": "uske-telemetry", "optional": True}] * 2,

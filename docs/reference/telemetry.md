@@ -19,7 +19,8 @@ Only the standard variables of the OpenTelemetry SDK count:
 extra: `pip install "uske[otel] @ git+https://github.com/SNCFdevelopers/uske"`.
 
 In the cluster, put these variables in a ConfigMap named `uske-telemetry`, and the headers in a
-Secret of the same name. Both are optional, and the next screening reads them.
+Secret of the same name. Both are optional, and the next screening reads them. Argo's executor reads
+them too, in the same pod: a collector that accepts traces also receives its spans.
 
 **Telemetry never changes a decision or an exit code.** The export happens once, when the process
 ends, and is given up after 5 seconds. What could not be sent is reported on stderr, on a line that
