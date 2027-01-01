@@ -180,7 +180,9 @@ The overlay must provide:
 A policy's journal is a series of immutable segments,
 `<prefix>/<policy>/<UTC timestamp>-<run>-<random>.jsonl`, read in key order. Each write adds one
 segment; nothing is rewritten or deleted. The reports a line cites go under
-`<prefix>/reports/<policy>/<digest>/`, before the line.
+`<prefix>/reports/<policy>/<digest>/`, before the line. They carry the name of the `run`; when a
+policy is relaunched under the same `run` and judges a digest again, the second report takes
+`<run>-2`, and the new line cites that one.
 
 One writer per journal: the child's lock, `policy-<name>`, and the `CronWorkflow`'s
 `concurrencyPolicy: Forbid`. The lock is a namespace resource: run **one namespace per journal

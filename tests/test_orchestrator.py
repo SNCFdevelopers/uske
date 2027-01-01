@@ -21,7 +21,7 @@ import yaml
 
 from tests.envelope import dumps, envelope
 from tests.fakes.s3 import FakeS3
-from uske import cli, gate, journal, outcomes, results
+from uske import cli, gate, journal, outcomes, policies, results
 
 HERE = Path(__file__).parent
 FIXTURES = HERE / "fixtures" / "policies"
@@ -413,6 +413,45 @@ class Record(Workdir):
         self.assertEqual(cited.read_text(), "<p>1</p>")
         self.assertEqual(run(*argv), (0, {"written": 0}))
         self.assertEqual(cited.read_text(), "<p>1</p>")
+
+    def test_a_digest_judged_again_in_a_run_cites_its_own_report(self):
+        """The policy relaunched under the same `run`: the first report is kept, and knock gets
+        the second one, which the placement rests on."""
+        line = {"ref": "r:1", "digest": D1, "ruleset": "sha256:" + "b" * 64, "run": "R"}
+        key = f"reports/fixture-standard/{D1}/R"
+
+        def judge(n, **verdict):
+            judged = self.tmp / f"judged-{n}"
+            (judged / "fixture-standard" / D1).mkdir(parents=True)
+            for ext in ("html", "json"):
+                (judged / "fixture-standard" / D1 / f"R.{ext}").write_text(f'"{n}"')
+            written = {
+                **line, **verdict, "ts": f"2026-11-14T0{n}:00:00Z", "report": f"{key}.html",
+            }  # fmt: skip
+            return run(
+                "record", "--policy", str(FIXTURES / "standard.yaml"),
+                "--results", str(self.results), "--run", "R", "--since", "20261114T000000Z",
+                "--lines", self.write(f"l{n}.json", [written]), "--reports", str(judged),
+            )  # fmt: skip
+
+        judge(1, state="inconclusive", reason="uske/no-verdict")
+        self.assertEqual(judge(2, state="direct-placement"), (0, {"written": 1}))
+        shutil.rmtree(self.tmp / "judged-2")  # the step is retried on the same inputs
+        self.assertEqual(judge(2, state="direct-placement"), (0, {"written": 0}))
+
+        store = journal.open_store(self.results)
+        lines = store.read("fixture-standard")
+        self.assertEqual([x["report"] for x in lines], [f"{key}.html", f"{key}-2.html"])
+        self.assertEqual(
+            [store.get_report(f"{key}{n}.json") for n in ("", "-2")], [b'"1"', b'"2"']
+        )
+        self.assertFalse(store.report_exists(f"{key}-3.json"))
+        policy = policies.load(FIXTURES / "standard.yaml")
+        [op], missing = cli.attach_evidence(
+            [{"sourceDigest": D1}], "sourceDigest", policy, lines, store, self.tmp
+        )
+        self.assertEqual(missing, [])
+        self.assertEqual((self.tmp / op["evidence"]["report"]).read_text(), '"2"')
 
     def test_a_symlinked_report_is_never_put(self):
         report_dir = self.tmp / "judged" / "fixture-standard" / D1

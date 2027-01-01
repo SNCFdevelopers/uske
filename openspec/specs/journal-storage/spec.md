@@ -30,6 +30,16 @@ the same lines in the same order for the same writes.
 - **THEN** the journal lines read on both storages are the same, in the same order, and
   each cited `report` exists under the storage where it is cited
 
+#### Scenario: A policy relaunched under the same run
+
+- **GIVEN** an `inconclusive` line of `run` R that cites `reports/p/sha256:abc…/R.html`
+- **WHEN** the policy is relaunched under `run` R, and `record --reports` receives another report
+  of `sha256:abc…` under the name `R`
+- **THEN** the files the first line cites keep their content, the new ones go to `R-2.html` and
+  `R-2.json`, and the new line cites `R-2.html`
+- **AND** the report handed to the placer is the one of the new judging
+- **AND** replaying the step on the same inputs writes no other file
+
 ### Requirement: A write adds a segment and rewrites none
 
 A write to a policy's journal SHALL read the whole journal, compute the lines to

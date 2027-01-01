@@ -717,7 +717,8 @@ spec:
         image: uske
         command: [sh, -c]
         # The reports go first, under `reports/` beside the journals: a line never cites a
-        # report the prefix lacks. One already there (a retried step) is never rewritten.
+        # report the prefix lacks. One already there (a retried step) is never rewritten; another
+        # judgment under the same run goes to `<run>-2`, and its line cites it there.
         args: ["python -m uske {{inputs.parameters.args}} --reports /tmp/judged/reports"]
         workingDir: /app
         env: *journal-env
