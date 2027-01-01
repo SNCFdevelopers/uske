@@ -49,16 +49,6 @@ def without_ts(lines: list[dict]) -> list[dict]:
     return [{k: v for k, v in line.items() if k != "ts"} for line in lines]
 
 
-def report_folders(lines: list[dict]) -> list[dict]:
-    """The steps name a report after the run, `uske screen` after the epoch (review, finding 3)."""
-    return [
-        {**line, "report": str(Path(line["report"]).parent)}
-        if "report" in line
-        else line
-        for line in lines
-    ]
-
-
 class Fakes(unittest.TestCase):
     """A temporary directory, the fakes first on PATH, and their calls logged."""
 
@@ -185,18 +175,12 @@ class Parity(Fakes):
                     "classify", "--playbook", resolved["playbook"],
                     "--ref", item["ref"], "--digest", item["digest"],
                     "--report", str(reports / "report.json"),
-                    "--report-link", f"reports/{name}/{item['digest']}/{run}.md",
+                    "--keep-reports", str(judged), "--policy", path,
                     "--regis-exit", str(code),
                     "--source-ref", item.get("sourceRef", ""),
                     "--source-digest", item.get("source", ""),
                     "--epoch", item.get("epoch", ""), "--run", run,
                 )  # fmt: skip
-                # the classify template: the cited report and its JSON, kept for record
-                kept = judged / name / item["digest"]
-                kept.mkdir(parents=True, exist_ok=True)
-                for ext in ("md", "json"):
-                    if (reports / f"report.{ext}").is_file():
-                        shutil.copy(reports / f"report.{ext}", kept / f"{run}.{ext}")
             out.write_text(json.dumps(value))
 
         for item in todo:
@@ -287,8 +271,8 @@ class Parity(Fakes):
                 self.assertEqual(code, 0)
                 by_steps = results.read(steps_results / f"{name}.jsonl")
                 self.assertEqual(
-                    report_folders(without_ts(self.journal(name))),
-                    report_folders(without_ts(by_steps)),
+                    without_ts(self.journal(name)),
+                    without_ts(by_steps),
                 )
         self.assertEqual(len(self.journal("fixture-standard")), 6)
 
@@ -352,68 +336,18 @@ class Copy(Fakes):
 
 
 class Reports(Fakes):
-    def test_the_report_is_copied_and_cited_relative_to_the_results(self):
+    """Names and forms are covered in test_reports.py."""
+
+    def test_the_report_is_kept_and_cited_relative_to_the_results(self):
         """*A report cited by a relative path*."""
         code, _, _ = self.screen("--policy", str(REDISTRIBUTION), "--run", "41")
         self.assertEqual(code, 0)
-        relative = f"reports/fixture-redistribution/{D4}/{EPOCH}.md"
-        self.assertTrue((self.results / relative).is_file())
-        self.assertTrue((self.results / relative).with_suffix(".html").is_file())
+        judged = (self.work / "reports").rglob("report.json")
+        name = hashlib.sha256(next(judged).read_bytes()).hexdigest()
+        relative = f"reports/fixture-redistribution/{D4}/{name}.md"
         self.assertEqual(self.journal("fixture-redistribution")[0]["report"], relative)
-
-    def test_the_run_never_names_the_report(self):
-        self.screen(
-            "--policy", str(REDISTRIBUTION), "--run", "https://ci.example/runs/77/"
-        )
-        line = self.journal("fixture-redistribution")[0]
-        self.assertEqual(
-            line["report"], f"reports/fixture-redistribution/{D4}/{EPOCH}.md"
-        )
-        self.assertEqual(line["run"], "https://ci.example/runs/77/")
-
-    def test_a_judgment_never_rewrites_an_earlier_report(self):
-        """*A digest judged again under the same epoch*."""
-        folder = self.results / "reports" / "fixture-redistribution" / D4
-        folder.mkdir(parents=True)
-        (folder / f"{EPOCH}.md").write_text("earlier")
-        code, _, _ = self.screen("--policy", str(REDISTRIBUTION))
-        self.assertEqual(code, 0)
-        self.assertEqual((folder / f"{EPOCH}.md").read_text(), "earlier")
-        self.assertFalse((folder / f"{EPOCH}.html").exists())
-        self.assertTrue((folder / f"{EPOCH}-2.html").is_file())
-        self.assertEqual(
-            self.journal("fixture-redistribution")[0]["report"],
-            f"reports/fixture-redistribution/{D4}/{EPOCH}-2.md",
-        )
-
-    def test_a_json_only_report_is_copied_and_cited(self):
-        wrapper = self.tmp / "regis-json"
-        wrapper.write_text(
-            '#!/bin/sh\nfor a; do shift; case "$a" in --markdown|--html) ;; '
-            '*) set -- "$@" "$a";; esac; done\n'
-            f'exec "{FAKES / "regis"}" "$@"\n'
-        )
-        wrapper.chmod(0o755)
-        os.environ["USKE_REGIS_CMD"] = str(wrapper)
-        self.screen("--policy", str(REDISTRIBUTION), "--run", "41")
-        relative = f"reports/fixture-redistribution/{D4}/{EPOCH}.json"
-        self.assertEqual(self.journal("fixture-redistribution")[0]["report"], relative)
-        self.assertTrue((self.results / relative).is_file())
-
-    def test_the_html_is_cited_when_there_is_no_markdown(self):
-        # a judge without --markdown: drop the flag through a wrapper
-        wrapper = self.tmp / "regis-html"
-        wrapper.write_text(
-            '#!/bin/sh\nfor a; do shift; [ "$a" = --markdown ] || set -- "$@" "$a"; done\n'
-            f'exec "{FAKES / "regis"}" "$@"\n'
-        )
-        wrapper.chmod(0o755)
-        os.environ["USKE_REGIS_CMD"] = str(wrapper)
-        self.screen("--policy", str(REDISTRIBUTION), "--run", "41")
-        self.assertEqual(
-            self.journal("fixture-redistribution")[0]["report"],
-            f"reports/fixture-redistribution/{D4}/{EPOCH}.html",
-        )
+        for ext in (".md", ".html", ".json"):
+            self.assertTrue((self.results / relative).with_suffix(ext).is_file())
 
 
 class JudgeOnly(Fakes):

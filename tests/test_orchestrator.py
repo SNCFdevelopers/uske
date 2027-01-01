@@ -21,7 +21,7 @@ import yaml
 
 from tests.envelope import dumps, envelope
 from tests.fakes.s3 import FakeS3
-from uske import cli, gate, journal, outcomes, policies, results
+from uske import cli, journal, outcomes, policies, results
 
 HERE = Path(__file__).parent
 FIXTURES = HERE / "fixtures" / "policies"
@@ -239,35 +239,27 @@ class Classify(Workdir):
         )
         self.assertEqual(line["state"], "rejected")
 
-    def test_the_recorded_report_is_the_one_that_survives(self):
-        path = self.write("report.json", report("Rejected", [SECRET_FAILED]))
-        durable = "/results/reports/pilote/abcdef.html"
-        code, line = run(
-            "classify",
-            "--playbook",
-            str(LIGHT),
-            "--ref",
-            "r:1",
-            "--digest",
-            D1,
-            "--report",
-            path,
-            "--report-link",
-            durable,
+    def test_the_recorded_report_is_the_one_that_is_kept(self):
+        kept = self.tmp / "kept"
+        line = self.classify(
+            LIGHT, "r:1", D1, report("Rejected", [SECRET_FAILED]), 0,
+            "--keep-reports", str(kept), "--policy", str(FIXTURES / "standard.yaml"),
+        )  # fmt: skip
+        self.assertTrue(line["report"].startswith(f"reports/fixture-standard/{D1}/"))
+        self.assertEqual(
+            json.loads((kept / line["report"]).read_text()),
+            report("Rejected", [SECRET_FAILED]),
         )
-        self.assertEqual((code, line["report"]), (0, durable))
 
-    def test_a_rejudged_digest_never_overwrites_an_earlier_report(self):
-        # The line written by an earlier screening must keep pointing at its own report: named
-        # by the screening's `run`, the parent's name that every child carries.
-        template = (HERE.parent / "deploy/base/workflowtemplate.yaml").read_text()
-        # the key under the journals' prefix, as the line cites it (D3)
-        links = re.findall(r"--report-link (reports/\S+?\.html)", template)
-        self.assertTrue(links)
-        for link in links:
-            self.assertTrue(link.endswith("/{{workflow.parameters.run}}.html"), link)
+    def test_a_report_is_not_kept_without_its_policy(self):
+        path = self.write("report.json", report("Direct placement"))
+        code, _ = run(
+            "classify", "--playbook", str(LIGHT), "--ref", "r:1", "--digest", D1,
+            "--report", path, "--keep-reports", str(self.tmp / "kept"),
+        )  # fmt: skip
+        self.assertEqual(code, 1)
 
-    def test_without_a_link_the_read_path_is_recorded(self):
+    def test_when_not_kept_the_read_path_is_recorded(self):
         line = self.classify(LIGHT, "r:1", D1, report("Rejected", [SECRET_FAILED]))
         self.assertTrue(line["report"].endswith(".json"))
 
@@ -397,73 +389,49 @@ class Record(Workdir):
         )
         self.assertEqual(out, {"written": 2})
 
-    def test_reports_go_before_the_lines_and_once(self):
-        """`--reports`: each file at reports/<its path>; a retry writes and fails nothing."""
-        report_dir = self.tmp / "judged"
-        (report_dir / "fixture-standard" / D1).mkdir(parents=True)
-        (report_dir / "fixture-standard" / D1 / "R.html").write_text("<p>1</p>")
-        line = {**self.classify(LIGHT, "r:1", D1, None), "run": "R"}
-        argv = (
-            "record", "--policy", str(FIXTURES / "standard.yaml"),
-            "--results", str(self.results), "--run", "R", "--since", "20201114T050000Z",
-            "--lines", self.write("l.json", [line]), "--reports", str(report_dir),
-        )  # fmt: skip
-        self.assertEqual(run(*argv), (0, {"written": 1}))
-        cited = self.results / "reports" / "fixture-standard" / D1 / "R.html"
-        self.assertEqual(cited.read_text(), "<p>1</p>")
-        self.assertEqual(run(*argv), (0, {"written": 0}))
-        self.assertEqual(cited.read_text(), "<p>1</p>")
-
     def test_a_digest_judged_again_in_a_run_cites_its_own_report(self):
         """The policy relaunched under the same `run`: the first report is kept, and knock gets
         the second one, which the placement rests on."""
-        line = {"ref": "r:1", "digest": D1, "ruleset": "sha256:" + "b" * 64, "run": "R"}
-        key = f"reports/fixture-standard/{D1}/R"
+        policy = str(FIXTURES / "standard.yaml")
+        kept = {}
 
-        def judge(n, **verdict):
-            judged = self.tmp / f"judged-{n}"
-            (judged / "fixture-standard" / D1).mkdir(parents=True)
-            for ext in ("html", "json"):
-                (judged / "fixture-standard" / D1 / f"R.{ext}").write_text(f'"{n}"')
-            written = {
-                **line, **verdict, "ts": f"2026-11-14T0{n}:00:00Z", "report": f"{key}.html",
-            }  # fmt: skip
+        def judge(n, value):
+            kept[n] = self.tmp / f"kept-{n}"
+            line = self.classify(
+                LIGHT, "r:1", D1, value, 0,
+                "--keep-reports", str(kept[n]), "--policy", policy, "--run", "R",
+            )  # fmt: skip
+            self.write(f"l{n}.json", [line])
+            return line["report"]
+
+        def record(n):
             return run(
-                "record", "--policy", str(FIXTURES / "standard.yaml"),
-                "--results", str(self.results), "--run", "R", "--since", "20261114T000000Z",
-                "--lines", self.write(f"l{n}.json", [written]), "--reports", str(judged),
+                "record", "--policy", policy, "--results", str(self.results),
+                "--run", "R", "--since", "20261114T000000Z",
+                "--lines", str(self.tmp / f"l{n}.json"), "--reports", str(kept[n]),
             )  # fmt: skip
 
-        judge(1, state="inconclusive", reason="uske/no-verdict")
-        self.assertEqual(judge(2, state="direct-placement"), (0, {"written": 1}))
-        shutil.rmtree(self.tmp / "judged-2")  # the step is retried on the same inputs
-        self.assertEqual(judge(2, state="direct-placement"), (0, {"written": 0}))
+        incomplete = report("Direct placement", [SECRET_INCOMPLETE])
+        cited = [judge(1, incomplete)]
+        self.assertEqual(record(1), (0, {"written": 1}))
+        cited.append(judge(2, report("Direct placement")))
+        self.assertEqual(record(2), (0, {"written": 1}))
+        self.assertEqual(record(2), (0, {"written": 0}))  # the step is retried
 
         store = journal.open_store(self.results)
         lines = store.read("fixture-standard")
-        self.assertEqual([x["report"] for x in lines], [f"{key}.html", f"{key}-2.html"])
-        self.assertEqual(
-            [store.get_report(f"{key}{n}.json") for n in ("", "-2")], [b'"1"', b'"2"']
-        )
-        self.assertFalse(store.report_exists(f"{key}-3.json"))
-        policy = policies.load(FIXTURES / "standard.yaml")
+        self.assertEqual([x["report"] for x in lines], cited)
+        self.assertEqual(store.report_keys(), sorted(cited))
+        self.assertEqual(json.loads(store.get_report(cited[0])), incomplete)
         [op], missing = cli.attach_evidence(
-            [{"sourceDigest": D1}], "sourceDigest", policy, lines, store, self.tmp
-        )
-        self.assertEqual(missing, [])
-        self.assertEqual((self.tmp / op["evidence"]["report"]).read_text(), '"2"')
-
-    def test_a_symlinked_report_is_never_put(self):
-        report_dir = self.tmp / "judged" / "fixture-standard" / D1
-        report_dir.mkdir(parents=True)
-        (report_dir / "R.html").symlink_to(self.write("secret.txt", "x"))
-        line = self.classify(LIGHT, "r:1", D1, None)
-        run(
-            "record", "--policy", str(FIXTURES / "standard.yaml"),
-            "--results", str(self.results), "--lines", self.write("l.json", [line]),
-            "--reports", str(self.tmp / "judged"),
+            [{"sourceDigest": D1}], "sourceDigest", policies.load(policy), lines, store,
+            self.tmp,
         )  # fmt: skip
-        self.assertFalse((self.results / "reports").exists())
+        self.assertEqual(missing, [])
+        self.assertEqual(
+            json.loads((self.tmp / op["evidence"]["report"]).read_text()),
+            report("Direct placement"),
+        )
 
     def test_refusal_line_has_the_journal_keys(self):
         journal = [json.loads(l) for l in JOURNAL.read_text().splitlines() if l.strip()]
@@ -1698,9 +1666,8 @@ class ObjectStore(Workdir):
         # the report the line cites is not in the bucket: nothing to hand knock
         self.assertEqual(approved["approved"], 0)
         self.assertEqual(approved["discarded"], {"report-missing": 1})
-        cited = gate.report_json(verdict["report"])
         journal.open_store(self.URL).put_report(
-            cited, json.dumps(report("Direct placement")).encode()
+            verdict["report"], json.dumps(report("Direct placement")).encode()
         )
         _, approved = run("approve", *base, "--plan", plan_file, "--out", str(out))
         self.assertEqual(approved["approved"], 1)
@@ -1711,22 +1678,22 @@ class ObjectStore(Workdir):
         )
 
     def test_the_report_lands_before_the_segment_that_cites_it(self):
-        report_dir = self.tmp / "judged"
-        (report_dir / "fixture-redistribution" / D1).mkdir(parents=True)
-        (report_dir / "fixture-redistribution" / D1 / "R.html").write_text("<p>1</p>")
-        line = {**self.classify(LIGHT, "r:1", D1, None), "run": "R"}
+        kept = self.tmp / "kept"
+        line = self.classify(
+            LIGHT, "r:1", D1, report("Direct placement"), 0,
+            "--keep-reports", str(kept), "--policy", self.POLICY_FILE, "--run", "R",
+        )  # fmt: skip
         base = (
             "record", "--policy", self.POLICY_FILE, "--results", self.URL,
             "--run", "R", "--since", "20201114T050000Z",
             "--lines", self.write("l.json", [line]),
         )  # fmt: skip
-        self.assertEqual(run(*base, "--reports", str(report_dir)), (0, {"written": 1}))
-        key = f"results/reports/fixture-redistribution/{D1}/R.html"
+        self.assertEqual(run(*base, "--reports", str(kept)), (0, {"written": 1}))
+        key = f"results/{line['report']}"
         self.assertEqual(list(self.fake.objects), [key] + self.segments())
-        self.assertEqual(self.fake.objects[key], b"<p>1</p>")
         line["state"] = "rejected"  # a new verdict, the same report already there
         self.write("l.json", [line])
-        self.assertEqual(run(*base, "--reports", str(report_dir)), (0, {"written": 1}))
+        self.assertEqual(run(*base, "--reports", str(kept)), (0, {"written": 1}))
         self.assertEqual(len(self.fake.objects), 3)
         self.assertEqual(run(*base), (0, {"written": 0}))  # no --reports: lines only
         self.assertEqual(len(self.fake.objects), 3)

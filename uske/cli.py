@@ -32,6 +32,7 @@ from uske import (
     outcomes,
     playbooks,
     policies,
+    reports,
     results,
 )
 
@@ -261,7 +262,7 @@ def classify_lines(
     ref: str,
     digest: str,
     report: Path | None,
-    report_link: str | None,
+    cited: str | None,
     regis_exit: int,
     source_ref: str,
     source_digest: str,
@@ -271,7 +272,7 @@ def classify_lines(
 ) -> list[dict]:
     """The result lines of one judged digest: one, or two when a held image closes its source.
 
-    The report is read where the screening wrote it, and recorded where it will still be.
+    The report is read where regis wrote it; the line cites `cited`, where it was kept.
     """
     if bool(source_ref) != bool(source_digest):
         # half a pair would write an anonymous closing line, or silently skip the second gate
@@ -306,8 +307,8 @@ def classify_lines(
         state=outcome.value,
         ruleset=ruleset,
         reason=reason,
-        # what a human opens, when the workflow kept it; else what was read, for a local run
-        report=(report_link or str(report_path)) if document is not None else None,
+        # what a human opens, when the report was kept; else what was read, for a local run
+        report=(cited or str(report_path)) if document is not None else None,
         run=run or None,  # Argo passes an empty string when it has none
         repairable=True if repairable else None,
     )
@@ -343,12 +344,20 @@ def classify_lines(
 
 
 def cmd_classify(args) -> None:
+    cited = None
+    if args.keep_reports and args.report:
+        if not args.policy:
+            raise Failure("--keep-reports needs --policy")
+        store = journal.DirStore(args.keep_reports)
+        cited = reports.JudgedReports(store, _policy(args.policy).name).keep(
+            args.digest, Path(args.report)
+        )
     lines = classify_lines(
         Path(args.playbook) if args.playbook is not None else None,
         args.ref,
         args.digest,
         Path(args.report) if args.report else None,
-        args.report_link,
+        cited,
         args.regis_exit,
         args.source_ref,
         args.source_digest,
@@ -364,48 +373,6 @@ def _now() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-REPORT_EXTS = ("md", "html", "json")
-
-
-def _report_stem(store, relative: Path, base: str, judged: dict[str, bytes]) -> str:
-    """The name one judgment's files (`judged`, by suffix) take under `relative`.
-
-    `base`, or the first of `base-2`, `base-3`… when `base` already holds another judgment. A
-    name that holds these same bytes is this judgment's own: a retried step finds it again.
-    """
-    stem, n = base, 1
-    while any(
-        store.report_exists(key := str(relative / f"{stem}{suffix}"))
-        and store.get_report(key) != judged.get(suffix)
-        for suffix in {*(f".{ext}" for ext in REPORT_EXTS), *judged}
-    ):
-        n += 1
-        stem = f"{base}-{n}"
-    return stem
-
-
-def put_reports(store, root: Path) -> dict[str, str]:
-    """Copy the files under `root` to `reports/`; each key a line may cite -> the key written.
-
-    The files of one judgment share a directory and a name, and move to another name together.
-    """
-    judgments: dict[tuple[Path, str], dict[str, bytes]] = {}
-    for f in sorted(root.rglob("*")):
-        if f.is_file() and not f.is_symlink():
-            relative = "reports" / f.relative_to(root).parent
-            files = judgments.setdefault((relative, f.stem), {})
-            files[f.suffix] = f.read_bytes()
-    written = {}
-    for (relative, base), files in judgments.items():
-        stem = _report_stem(store, relative, base, files)
-        for suffix, body in files.items():
-            key = str(relative / f"{stem}{suffix}")
-            if not store.report_exists(key):
-                store.put_report(key, body)
-            written[str(relative / f"{base}{suffix}")] = key
-    return written
-
-
 def record_lines(
     policy: policies.Policy,
     results_dir: str | Path,
@@ -414,18 +381,15 @@ def record_lines(
     promoted: str | Path | None,
     run: str,
     since: str = "",
-    reports: str | Path | None = None,
+    kept: str | Path | None = None,
     *,
     instance: str,
 ) -> tuple[int, list[str]]:
     """Append this screening's lines to the journal: how many were written, and the stale ones.
 
     `since` is the run's start, `%Y-%m-%dT%H:%M:%SZ`; a line another run or a hand wrote
-    after it wins on its digest and is refused. Every file under `reports`, laid out as
-    `<policy>/<digest>/<name>.<ext>`, goes first to `reports/` and that same path, unless
-    already there (D5): a retried step rewrites nothing. When another judgment holds that name,
-    as when a policy is relaunched under the same `run`, the files go to `<name>-2`, and the
-    lines cite them there: a line never cites the report of an earlier judgment.
+    after it wins on its digest and is refused. `kept` is the directory where `classify` kept
+    the reports: they go first, so a line never cites a report the results lack.
     """
     if not (lines or applied or promoted):
         raise Failure("record needs --lines, --applied or --promoted")
@@ -476,13 +440,8 @@ def record_lines(
     refused: list[str] = []
     if run:
         found, refused = results.overridden(existing, found, run, since)
-    moved = put_reports(store, Path(reports)) if reports else {}
-    found = [
-        {**line, "report": moved[line["report"]]}
-        if line.get("report") in moved
-        else line
-        for line in found
-    ]
+    if kept:
+        reports.JudgedReports(store, policy.name).transfer(Path(kept))
     written, stale = store.append(
         policy.name, found, envelope=envelope(policy, instance)
     )
@@ -538,13 +497,13 @@ def attach_evidence(
     directory of the document knock reads.
     """
     kept, missing, fetched = [], [], {}
+    judged = reports.JudgedReports(store, policy.name)
     for entry in entries:
         digest = entry[digest_key]
         if digest not in fetched:
             fetched[digest] = None
-            report = gate.judged_report(lines, digest)
-            source = gate.report_json(report) if report else None
-            if source and store.report_exists(source):
+            body = judged.evidence(lines, digest)
+            if body is not None:
                 relative = (
                     Path("evidence") / policy.name / f"{digest.split(':')[-1]}.json"
                 )
@@ -552,7 +511,7 @@ def attach_evidence(
                 if not target.resolve().is_relative_to(base.resolve()):
                     raise Failure(f"{target}: outside {base}")
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(store.get_report(source))
+                target.write_bytes(body)
                 fetched[digest] = relative.as_posix()
         if fetched[digest] is None:
             missing.append(entry)
@@ -1074,9 +1033,12 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--digest", required=True)
     s.add_argument("--report", help="the regis report read to judge")
     s.add_argument(
-        "--report-link",
-        help="where that report survives the screening; recorded instead of --report",
+        "--keep-reports",
+        default="",
+        help="a directory where the report is kept, for `record --reports`: under reports/, "
+        "named after its content, as the line cites it. Needs --policy",
     )
+    s.add_argument("--policy", help="the policy the report is kept for")
     s.add_argument("--regis-exit", type=int, default=0)
     s.add_argument(
         "--source-ref",
@@ -1138,8 +1100,8 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument(
         "--reports",
         default="",
-        help="a directory of <policy>/<digest>/<name>.<ext> reports, put under reports/ "
-        "before the lines, unless already there: a line never cites a missing report",
+        help="the directory `classify --keep-reports` wrote: the policy's reports are copied to "
+        "the results before the lines, unless already there",
     )
     s.set_defaults(run=cmd_record)
 

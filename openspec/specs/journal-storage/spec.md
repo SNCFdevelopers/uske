@@ -30,15 +30,33 @@ the same lines in the same order for the same writes.
 - **THEN** the journal lines read on both storages are the same, in the same order, and
   each cited `report` exists under the storage where it is cited
 
+### Requirement: A report is named after its judgment
+
+`<name>` SHALL be the sha256, in hexadecimal, of the JSON report the judge wrote, in the cluster
+as outside it. The JSON and its readable forms SHALL carry the same name. A file that already
+exists under `reports/` MUST NOT be rewritten. The reports SHALL be written before the line that
+cites them.
+
+The report handed to the placer SHALL be the JSON of the report that the last judgment of the
+digest cites. A placement line and a closing line (`rebuilt`) are not judgments of the digest. If
+that judgment cites no report, or its JSON is missing, the operation MUST be withheld: the report of
+an earlier judgment is never handed over.
+
 #### Scenario: A policy relaunched under the same run
 
-- **GIVEN** an `inconclusive` line of `run` R that cites `reports/p/sha256:abc…/R.html`
-- **WHEN** the policy is relaunched under `run` R, and `record --reports` receives another report
-  of `sha256:abc…` under the name `R`
-- **THEN** the files the first line cites keep their content, the new ones go to `R-2.html` and
-  `R-2.json`, and the new line cites `R-2.html`
+- **GIVEN** an `inconclusive` line of `run` R on `sha256:abc…`, and the report it cites
+- **WHEN** the policy is relaunched under `run` R, and `sha256:abc…` is judged again with another
+  report
+- **THEN** the files the first line cites keep their content, and the new line cites another name
 - **AND** the report handed to the placer is the one of the new judging
 - **AND** replaying the step on the same inputs writes no other file
+
+#### Scenario: A decision without a report
+
+- **GIVEN** an `inconclusive` line that cites a report, then a `direct-placement` line on the same
+  digest that cites none
+- **WHEN** the plan is approved
+- **THEN** the operation is withheld, reason `uske/report-missing`
 
 ### Requirement: A write adds a segment and rewrites none
 

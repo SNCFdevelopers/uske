@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import shlex
 import shutil
 import subprocess
@@ -22,9 +21,8 @@ from pathlib import Path
 
 import yaml
 
-from uske import gate, journal, playbooks, policies, results
+from uske import gate, journal, playbooks, policies, reports, results
 from uske.cli import (
-    REPORT_EXTS,
     Failure,
     Refused,
     approve_plan,
@@ -364,31 +362,21 @@ class _Screening:
         self.verdicts.extend(lines)
 
     def keep_report(self, out: Path, digest: str) -> str | None:
-        """Copy the reports next to the journal, before the line that cites them is written (D5).
+        """Keep the reports next to the journal, before the line that cites them is written (D5).
 
-        The line cites the Markdown, else the HTML, else the JSON, relative to the results
-        directory. The JSON is always kept beside it, under the same name: knock signs it on
-        what it admits (`evidence.report`). The report is named after the epoch, or the first
-        free name after it (`<epoch>-2`, `<epoch>-3`…): a report already there is never
-        rewritten. A judged-only screening writes nothing there: its line cites the report in
-        the work directory.
+        A judged-only screening writes nothing there: its line cites the work directory.
         """
-        written = [ext for ext in REPORT_EXTS if (out / f"report.{ext}").is_file()]
-        if not written:
-            return None
+        report, kept = out / "report.json", self.store
         if self.judge_only:
-            return str(out / f"report.{written[0]}")
-        # the epoch names the report, never the run: one judgment, one file, never rewritten
-        relative = Path("reports") / self.policy.name / digest
-        if isinstance(self.store, journal.DirStore):
-            root = self.store.root
-            inside(root / relative, root / "reports")
-        stem = _free_stem(self.store, relative, _file_name(self.epoch) or "report")
-        for ext in written:  # exclusive: fails rather than rewrite a cited report
-            self.store.put_report(
-                str(relative / f"{stem}.{ext}"), (out / f"report.{ext}").read_bytes()
+            kept = journal.DirStore(self.work / "kept")
+        if isinstance(kept, journal.DirStore):
+            inside(
+                kept.root / "reports" / self.policy.name / digest, kept.root / "reports"
             )
-        return str(relative / f"{stem}.{written[0]}")
+        cited = reports.JudgedReports(kept, self.policy.name).keep(digest, report)
+        if cited and self.judge_only:
+            return str(kept.root / cited)
+        return cited
 
     def record(
         self,
@@ -433,21 +421,6 @@ class _Screening:
         }
         if launch(["sh", "-c", self.after_record], env):
             raise Failure("USKE_AFTER_RECORD failed: nothing more is placed")
-
-
-def _file_name(text: str) -> str:
-    return re.sub(r"[^A-Za-z0-9._-]+", "_", text).strip("._")
-
-
-def _free_stem(store, relative: Path, base: str) -> str:
-    """The first name no report carries yet under `relative`: `base`, then `base-2`, `base-3`…"""
-    stem, n = base, 1
-    while any(
-        store.report_exists(str(relative / f"{stem}.{ext}")) for ext in REPORT_EXTS
-    ):
-        n += 1
-        stem = f"{base}-{n}"
-    return stem
 
 
 def screen_policy(

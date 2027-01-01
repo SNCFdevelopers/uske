@@ -512,7 +512,7 @@ spec:
                     classify --playbook {{inputs.parameters.playbook}}
                     --ref {{inputs.parameters.ref}} --digest {{inputs.parameters.digest}}
                     --report /tmp/report/report.json
-                    --report-link reports/{{workflow.parameters.name}}/{{inputs.parameters.digest}}/{{workflow.parameters.run}}.html
+                    --keep-reports /work/kept --policy {{workflow.parameters.path}}
                     --regis-exit {{steps.regis.exitCode}}
                     --source-ref "{{inputs.parameters.source-ref}}"
                     --source-digest "{{inputs.parameters.source-digest}}"
@@ -522,7 +522,6 @@ spec:
                 - {name: lines, value: "{{inputs.parameters.lines}}"}
                 - {name: key, value: "{{inputs.parameters.key}}"}
                 - {name: digest, value: "{{inputs.parameters.digest}}"}
-                - {name: html, value: /tmp/report/report.html}
               artifacts:
                 - {name: work, from: "{{inputs.artifacts.work}}"}
                 - {name: report, from: "{{steps.regis.outputs.artifacts.report}}", optional: true}
@@ -717,9 +716,9 @@ spec:
         image: uske
         command: [sh, -c]
         # The reports go first, under `reports/` beside the journals: a line never cites a
-        # report the prefix lacks. One already there (a retried step) is never rewritten; another
-        # judgment under the same run goes to `<run>-2`, and its line cites it there.
-        args: ["python -m uske {{inputs.parameters.args}} --reports /tmp/judged/reports"]
+        # report the prefix lacks. A report is named after its content: a retried step finds
+        # it there and writes nothing, another judgment has another name.
+        args: ["python -m uske {{inputs.parameters.args}} --reports /tmp/judged"]
         workingDir: /app
         env: *journal-env
       outputs:
@@ -735,7 +734,6 @@ spec:
             value: lines
           - name: key
           - name: digest
-          - {name: html, value: ""}  # where regis wrote it; empty for an unknown track (D-21)
         artifacts:
           - *work-in
           - {name: report, path: /tmp/report, optional: true, mode: 511, recurseMode: true}
@@ -743,20 +741,12 @@ spec:
         image: uske
         command: [sh, -c]
         args:
-          # The report outlives the screening: record-judged puts it at the key the line cites,
-          # under `results`, before the line (change `rapport-durable-dans-le-journal`).
+          # `--keep-reports` leaves the report in /work/kept, under the name the line cites: this
+          # step has no key to the journal, so record-judged copies it there, before the line.
           - >-
             set -o pipefail &&
             out=/work/{{inputs.parameters.lines}}/{{workflow.parameters.name}}/{{inputs.parameters.key}}.json &&
-            copy=/work/reports/{{workflow.parameters.name}}/{{inputs.parameters.digest}}/{{workflow.parameters.run}}.html &&
             mkdir -p "$(dirname "$out")" &&
-            if [ -f "{{inputs.parameters.html}}" ]; then
-              mkdir -p "$(dirname "$copy")" && cp "{{inputs.parameters.html}}" "$copy";
-            fi &&
-            json="$(dirname "{{inputs.parameters.html}}")/report.json" &&
-            if [ -f "{{inputs.parameters.html}}" ] && [ -f "$json" ]; then
-              cp "$json" "${copy%.html}.json";
-            fi &&
             python -m uske {{inputs.parameters.args}} | tee "$out"
         workingDir: /app
       outputs:
@@ -765,17 +755,13 @@ spec:
             path: /work/{{inputs.parameters.lines}}/{{workflow.parameters.name}}/{{inputs.parameters.key}}.json
             archive: {none: {}}
             s3: {key: "runs/{{workflow.parameters.run}}/policies/{{workflow.parameters.name}}/{{workflow.name}}/{{inputs.parameters.lines}}/{{inputs.parameters.key}}.json"}
+          # A directory: its JSON, which knock signs on what it admits, and what a human opens.
+          # The key ends with "/": Argo's garbage collection then deletes what it holds.
           - name: report
-            path: /work/reports/{{workflow.parameters.name}}/{{inputs.parameters.digest}}/{{workflow.parameters.run}}.html
-            optional: true
+            path: /work/kept/reports/{{workflow.parameters.name}}/{{inputs.parameters.digest}}
+            optional: true  # nothing judged: an unknown track, or no report from regis
             archive: {none: {}}
-            s3: {key: "runs/{{workflow.parameters.run}}/policies/{{workflow.parameters.name}}/{{workflow.name}}/reports/{{workflow.parameters.name}}/{{inputs.parameters.digest}}/{{workflow.parameters.run}}.html"}
-          # The JSON beside it: knock signs it on what it admits (`evidence.report`, knock #376).
-          - name: report-json
-            path: /work/reports/{{workflow.parameters.name}}/{{inputs.parameters.digest}}/{{workflow.parameters.run}}.json
-            optional: true
-            archive: {none: {}}
-            s3: {key: "runs/{{workflow.parameters.run}}/policies/{{workflow.parameters.name}}/{{workflow.name}}/reports/{{workflow.parameters.name}}/{{inputs.parameters.digest}}/{{workflow.parameters.run}}.json"}
+            s3: {key: "runs/{{workflow.parameters.run}}/policies/{{workflow.parameters.name}}/{{workflow.name}}/reports/{{workflow.parameters.name}}/{{inputs.parameters.digest}}/"}
 
     - name: regis-analyze
       # Always: the ~530 MB artifact is fetched by the init container, and OnFailure does not

@@ -190,7 +190,22 @@ class Manifests(unittest.TestCase):
         }
         self.assertIn("--results", shell(parent["import"]))
         child = {t["name"]: t for t in self.base["uske-policy"]["spec"]["templates"]}
-        self.assertIn("--reports /tmp/judged/reports", shell(child["record-judged"]))
+        # what classify keeps comes back under the directory record reads (reports.py)
+        self.assertIn("--reports /tmp/judged", shell(child["record-judged"]))
+        (kept,) = [
+            a
+            for a in child["classify"]["outputs"]["artifacts"]
+            if a["name"] == "report"
+        ]
+        (read,) = [
+            a
+            for a in child["record-judged"]["inputs"]["artifacts"]
+            if a["name"] == "reports"
+        ]
+        inner = kept["path"].removeprefix("/work/kept/reports/")
+        self.assertEqual(read["path"], "/tmp/judged/reports")
+        # the trailing "/" is what makes Argo's GC delete a directory
+        self.assertEqual(kept["s3"]["key"], f"{read['s3']['key']}{inner}/")
         self.assertTrue(
             {"uske", "uske-read", "record", "record-judged"}
             <= {
