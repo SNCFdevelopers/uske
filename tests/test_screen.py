@@ -50,6 +50,10 @@ def without_ts(lines: list[dict]) -> list[dict]:
     return [{k: v for k, v in line.items() if k != "ts"} for line in lines]
 
 
+# the placer with the key of the re-judgments: another command than the one that admits
+SIGNER = "env KNOCK_ATTEST_KEY_REF=verdict.key knock"
+
+
 class Fakes(unittest.TestCase):
     """A temporary directory, the fakes first on PATH, and their calls logged."""
 
@@ -70,6 +74,7 @@ class Fakes(unittest.TestCase):
         }
         for name in ("USKE_REGIS_CMD", "USKE_KNOCK_CMD", "USKE_AFTER_RECORD"):
             self.env[name] = ""
+        self.env["USKE_KNOCK_SIGN_CMD"] = SIGNER
         patcher = mock.patch.dict(os.environ, self.env)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -1337,6 +1342,32 @@ class Replayed(Placing):
         self.verdicts()
         code, summary, _ = self.again()
         self.assertEqual((code, summary["signed"]), (0, 1))
+
+    def test_without_a_key_of_its_own_uske_signs_nothing(self):
+        """*No key for the re-judgments*: the decision is kept, and the verdict stays due."""
+        self.place()
+        self.change("redistribution")
+        os.environ["USKE_KNOCK_SIGN_CMD"] = ""
+        code, summary, err = self.again()
+        self.assertEqual((code, summary["replayed"], summary["signed"]), (1, 1, 0), err)
+        self.assertNotIn("knock sign-verdicts", self.verbs())
+        for setting in ("USKE_KNOCK_SIGN_CMD", "KNOCK_ATTEST_ADMISSION_SIGNER"):
+            self.assertIn(setting, err)
+        os.environ["USKE_KNOCK_SIGN_CMD"] = SIGNER
+        code, summary, _ = self.again()
+        self.assertEqual((code, summary["replayed"], summary["signed"]), (0, 0, 1))
+
+    def test_the_admission_command_never_signs_a_re_judgment(self):
+        self.place()
+        os.environ["USKE_KNOCK_SIGN_CMD"] = "knock"
+        out = io.StringIO()
+        with contextlib.redirect_stderr(out), contextlib.redirect_stdout(io.StringIO()):
+            code = cli.main(
+                ["screen", "--policy", str(REDISTRIBUTION), "--results", str(self.results),
+                 "--playbooks", str(self.playbooks)]
+            )  # fmt: skip
+        self.assertEqual(code, 1)
+        self.assertIn("USKE_KNOCK_SIGN_CMD", out.getvalue())
 
     def test_a_signature_that_failed_is_due_without_another_replay(self):
         self.place()

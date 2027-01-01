@@ -317,10 +317,8 @@ def classify_lines(
             document = json.loads(report_path.read_text()) if report_path else None
         except (OSError, json.JSONDecodeError):
             document = None  # unreadable is inconclusive, not a failure
-        outcome, reason = (
-            outcomes.classify_standing(document, rules)
-            if replayed
-            else outcomes.classify(document, rules, regis_exit)
+        outcome, reason = outcomes.classify(
+            document, rules, regis_exit, replayed=replayed
         )
     repairable = (
         outcome is outcomes.Outcome.REMEDIATION_REQUIRED
@@ -1002,6 +1000,11 @@ environment:
                        USKE_REGIS_CMD="docker run --rm -v $PWD:$PWD regis:1"
   USKE_KNOCK_CMD     the placer's command, likewise. Default: knock, from PATH.
                        USKE_KNOCK_CMD="docker run --rm -v $PWD:$PWD --env-file knock.env knock:1"
+  USKE_KNOCK_SIGN_CMD
+                     the command that signs re-judgments, with a key that cannot admit an
+                     image. No default: without it, none is signed, and a policy that owes one
+                     fails once everything else is done.
+                       USKE_KNOCK_SIGN_CMD="docker run --rm -v $PWD:$PWD --env-file verdict.env knock:1"
   USKE_AFTER_RECORD  run by `sh -c` after each step that wrote the journal, before the next one,
                      with USKE_POLICY, USKE_RESULTS and USKE_STEP set; a failure stops
                      the policy.
@@ -1556,7 +1559,7 @@ def parser() -> argparse.ArgumentParser:
         help="a whole renewal in one command: analyze the oldest placed images again, record, "
         "have knock sign",
         epilog="The environment of `uske screen` applies: USKE_REGIS_CMD, USKE_KNOCK_CMD, "
-        "USKE_AFTER_RECORD and USKE_INSTANCE.",
+        "USKE_KNOCK_SIGN_CMD, USKE_AFTER_RECORD and USKE_INSTANCE.",
     )
     which = s.add_mutually_exclusive_group(required=True)
     which.add_argument("--policies", help="a directory: every policy")

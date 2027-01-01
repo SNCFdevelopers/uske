@@ -56,10 +56,23 @@ TIER_IDS = {
 
 
 def report(tier: str | None, rules: list[dict] | None = None) -> dict:
-    result = {"tier": tier, "rules": rules or []}
+    """What regis writes on `tier`, its conclusion included."""
+    rules = rules or []
+    result = {"tier": tier, "rules": rules, "conclusion": conclusion(tier, rules)}
     if tier in TIER_IDS:
         result["tier_id"] = TIER_IDS[tier]
     return {"playbooks": [result]}
+
+
+def conclusion(tier: str | None, rules: list[dict]) -> str:
+    """regis's own rule (regis/core/domain/playbook/conclusion.py)."""
+    accepts = tier == "Direct placement"
+    critical = {r["status"] for r in rules if r["level"] == "critical"}
+    if tier and not accepts and "failed" in critical:
+        return "refused"
+    if "incomplete" in critical or any(r["status"] == "error" for r in rules):
+        return "inconclusive"
+    return "accepted" if accepts else "refused"
 
 
 SECRET_FAILED = {
@@ -192,8 +205,14 @@ class Classify(Workdir):
 
     def test_fail_closed(self):
         cases = {
-            "unknown tier": (report("Gold"), 0),
-            "no tier": (report(None), 0),
+            "no conclusion": (
+                {"playbooks": [{"tier_id": "direct-placement", "rules": []}]},
+                0,
+            ),
+            "unknown conclusion": (
+                {"playbooks": [{"conclusion": "approved", "rules": []}]},
+                0,
+            ),
             "incomplete critical rule": (
                 report("Direct placement", [SECRET_INCOMPLETE]),
                 0,
@@ -208,6 +227,43 @@ class Classify(Workdir):
                     self.classify(LIGHT, "r:1", D1, value, regis_exit)["state"],
                     "inconclusive",
                 )
+
+    def test_the_conclusion_decides_and_not_the_tier(self):
+        """*The report does not accept the image*."""
+        failed = [CVE_FAILED]
+        for tier_id, conclusion, rules, wanted in (
+            ("direct-placement", "refused", failed, ("rejected", "cve/cve-matching")),
+            ("direct-placement", "inconclusive", [], ("inconclusive", "regis/tier-not-computed")),
+            ("remediation-required", "refused", failed, ("remediation-required", "cve/cve-matching")),
+            ("rejected", "refused", failed, ("rejected", "cve/cve-matching")),
+            (None, "refused", [], ("rejected", None)),
+            ("gold", "accepted", [], ("direct-placement", None)),
+        ):  # fmt: skip
+            with self.subTest(tier_id=tier_id, conclusion=conclusion):
+                result = {"conclusion": conclusion, "rules": rules}
+                if tier_id:
+                    result["tier_id"] = tier_id
+                line = self.classify(FULL, "r:1", D1, {"playbooks": [result]})
+                self.assertEqual((line["state"], line.get("reason")), wanted)
+
+    def test_a_rule_in_error_places_nothing(self):
+        """regis does not conclude, whatever the level of the rule."""
+        error = {"slug": "freshness", "level": "warning", "passed": False, "status": "error"}  # fmt: skip
+        line = self.classify(FULL, "r:1", D1, report("Direct placement", [error]))
+        self.assertEqual(
+            (line["state"], line["reason"]), ("inconclusive", "freshness/age")
+        )
+
+    def test_at_admission_an_unfinished_critical_rule_waits(self):
+        """regis refuses on the certain failure; uske, which places nothing either way, judges
+        again rather than close the image on a partial report."""
+        doubtful = report("Rejected", [CVE_FAILED, SECRET_INCOMPLETE])
+        self.assertEqual(doubtful["playbooks"][0]["conclusion"], "refused")
+        line = self.classify(FULL, "r:1", D1, doubtful)
+        self.assertEqual(
+            (line["state"], line["reason"]),
+            ("inconclusive", "secrets/verified-secrets"),
+        )
 
     def test_a_tier_missed_on_an_unfinished_rule_is_inconclusive(self):
         age_unread = {
@@ -275,7 +331,8 @@ class Classify(Workdir):
         for path in (FULL, LIGHT):
             for tier in yaml.safe_load(path.read_text())["spec"]["tiers"]:
                 with self.subTest(path=path.name, tier=tier["name"]):
-                    self.assertIn(tier["id"], outcomes.TIERS)
+                    if not tier.get("accepts"):
+                        self.assertIn(tier["id"], outcomes.REFUSALS)
 
 
 def plan(
@@ -663,7 +720,7 @@ class Screening(Workdir):
         verdicts = {
             D1: report("Remediation required, then placement"),
             D2: report("Rejected", [SECRET_FAILED]),
-            D3: report("Gold"),
+            D3: report("Rejected", [SECRET_INCOMPLETE]),
         }
         _, approved, applied = self.screening(
             FIXTURES / "standard.yaml", ops, verdicts, "fixture-standard"
@@ -1199,7 +1256,7 @@ class Rebuild(Workdir):
         self.judge_source(D1, self.REPAIR)
         rebuilt = plan(self.NAME, [("1.0", D1)], transformed=True)
         for held in (S1, S2):
-            lines = self.judge_held(D1, held, report(None))
+            lines = self.judge_held(D1, held, report("Rejected", [SECRET_INCOMPLETE]))
             self.assertEqual(
                 [l["state"] for l in lines], ["inconclusive"]
             )  # nothing closes
@@ -1209,7 +1266,10 @@ class Rebuild(Workdir):
                 ({"approved": 0}, []),
             )  # no verdict, no promotion
             self.assertEqual(self.approve(rebuilt, "--transit", "transit")[1], ["1.0"])
-        self.record("held-third.json", self.judge_held(D1, S3, report(None)))
+        self.record(
+            "held-third.json",
+            self.judge_held(D1, S3, report("Rejected", [SECRET_INCOMPLETE])),
+        )
         self.assertEqual(
             self.approve(rebuilt, "--transit", "transit"),
             (

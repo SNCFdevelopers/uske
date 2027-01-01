@@ -16,7 +16,7 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
@@ -39,6 +39,13 @@ from uske.cli import (
     target,
 )
 
+NO_VERDICT_KEY = (
+    "uske has no key of its own to sign them, and never signs with the admission's. Set "
+    "USKE_KNOCK_SIGN_CMD to a knock command whose KNOCK_ATTEST_SIGNER and KNOCK_ATTEST_KEY_REF "
+    "name that key, and whose KNOCK_ATTEST_ADMISSION_SIGNER names who admits "
+    "(docs/how-to/operate.md, Sign the re-judgments)"
+)
+
 
 @dataclass(frozen=True)
 class Tools:
@@ -46,6 +53,8 @@ class Tools:
 
     regis: list[str]
     knock: list[str]
+    # knock again, holding the key that signs re-judgments and cannot admit; empty: none is signed
+    sign: list[str] = field(default_factory=list)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> Tools:
@@ -53,7 +62,11 @@ class Tools:
             value = env.get(variable, "").strip()
             return shlex.split(value) if value else [name]
 
-        return cls(prefix("USKE_REGIS_CMD", "regis"), prefix("USKE_KNOCK_CMD", "knock"))
+        return cls(
+            prefix("USKE_REGIS_CMD", "regis"),
+            prefix("USKE_KNOCK_CMD", "knock"),
+            shlex.split(env.get("USKE_KNOCK_SIGN_CMD", "")),
+        )
 
     def check(self) -> None:
         """Both commands are found before any step: a missing one fails before the journal."""
@@ -63,6 +76,13 @@ class Tools:
                     f"{name}: command not found: {prefix[0]} "
                     f"(put it on PATH, or set USKE_{name.upper()}_CMD)"
                 )
+        if self.sign and shutil.which(self.sign[0]) is None:
+            raise Failure(f"USKE_KNOCK_SIGN_CMD: command not found: {self.sign[0]}")
+        if self.sign == self.knock:
+            raise Failure(
+                "USKE_KNOCK_SIGN_CMD is the same command as USKE_KNOCK_CMD: re-judgments would "
+                "be signed with the admission key. Give it a key of its own"
+            )
 
 
 def launch(command: list[str], env: Mapping[str, str] | None = None) -> int:
@@ -340,10 +360,14 @@ class _Screening:
         # verdicts
         count = due_verdicts(self.policy, self.results, p.rejudgments, renewed)
         if count["due"]:
+            if not self.tools.sign:
+                raise Failure(
+                    f"{count['due']} verdict(s) due, none signed: {NO_VERDICT_KEY}"
+                )
             # sign, record-signed
             launch(
                 [
-                    *self.tools.knock,
+                    *self.tools.sign,
                     "sign-verdicts",
                     "--rejudgments",
                     str(p.rejudgments),

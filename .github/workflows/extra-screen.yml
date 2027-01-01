@@ -52,15 +52,21 @@ on:
       cosign-password:
         description: password of cosign-key
         required: false
+      verdict-key:
+        description: cosign key of the re-judgments, never cosign-key; absent, none is signed
+        required: false
+      verdict-password:
+        description: password of verdict-key
+        required: false
 
 permissions: {}
 
 env:
   USKE_VERSION: 0.15.1 # x-release-please-version
   # renovate: datasource=docker depName=ghcr.io/sncfdevelopers/regis
-  REGIS_VERSION: 0.47.0
+  REGIS_VERSION: 0.48.0
   # renovate: datasource=docker depName=ghcr.io/sncfdevelopers/knock
-  KNOCK_VERSION: 0.23.0
+  KNOCK_VERSION: 0.24.0
   # renovate: datasource=docker depName=moby/buildkit
   BUILDKIT_VERSION: v0.34.0
 
@@ -243,6 +249,9 @@ jobs:
       - name: Compose the judge and placer commands
         env:
           COSIGN_KEY: ${{ secrets.cosign-key }}
+          COSIGN_PASSWORD: ${{ secrets.cosign-password }}
+          VERDICT_KEY: ${{ secrets.verdict-key }}
+          VERDICT_PASSWORD: ${{ secrets.verdict-password }}
         run: |
           W="$GITHUB_WORKSPACE"; T="$RUNNER_TEMP/uske-work"; U="$(id -u):$(id -g)"
           C="$HOME/.docker/config.json"
@@ -253,17 +262,39 @@ jobs:
           # older knock ignores the variable.
           signer="-e KNOCK_ATTEST_SIGNER=keyless -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN"
           signer="$signer -e KNOCK_ATTEST_PUBLIC_SIGSTORE=true"
-          signer="$signer -e KNOCK_ATTEST_VERIFY_OIDC_ISSUER=https://token.actions.githubusercontent.com"
-          signer="$signer -e 'KNOCK_ATTEST_VERIFY_IDENTITY=^https://github\.com/SNCFdevelopers/uske/\.github/workflows/extra-screen\.yml@'"
+          issuer="https://token.actions.githubusercontent.com"
+          identity='^https://github\.com/SNCFdevelopers/uske/\.github/workflows/extra-screen\.yml@'
+          signer="$signer -e KNOCK_ATTEST_VERIFY_OIDC_ISSUER=$issuer"
+          signer="$signer -e 'KNOCK_ATTEST_VERIFY_IDENTITY=$identity'"
+          admission="$(jq -cn --arg identity "$identity" --arg issuer "$issuer" '{identity: $identity, oidc_issuer: $issuer}')"
           if [ -n "$COSIGN_KEY" ]; then
             K="$RUNNER_TEMP/cosign.key"
             (umask 077; printf '%s\n' "$COSIGN_KEY" > "$K")
             signer="-v $K:/tmp/cosign.key:ro -e KNOCK_ATTEST_SIGNER=key -e KNOCK_ATTEST_KEY_REF=/tmp/cosign.key -e COSIGN_PASSWORD"
+            admission='{"key":"/tmp/admission.pub"}'
           fi
           common="docker run --rm --network host --user $U -v $W:$W -v $T:$T -w $W"
+          # Re-judgments are signed with a key of their own, which cannot admit an image: one
+          # stolen key is not enough to do both. Without it, none is signed. Its password goes in
+          # a file: `-e COSIGN_PASSWORD` passes the admission's.
+          verdict=""
+          if [ -n "$VERDICT_KEY" ]; then
+            [ "$VERDICT_KEY" != "$COSIGN_KEY" ] || { echo "::error::verdict-key is cosign-key: give the re-judgments a key of their own"; exit 1; }
+            V="$RUNNER_TEMP/verdict"
+            (umask 077; mkdir -p "$V"; printf '%s\n' "$VERDICT_KEY" > "$V/verdict.key"
+              printf 'COSIGN_PASSWORD=%s\n' "$VERDICT_PASSWORD" > "$V/env")
+            verdict="-v $V/verdict.key:/tmp/verdict.key:ro --env-file $V/env -e KNOCK_ATTEST_SIGNER=key -e KNOCK_ATTEST_KEY_REF=/tmp/verdict.key"
+            verdict="$verdict -e 'KNOCK_ATTEST_ADMISSION_SIGNER=$admission'"
+            if [ -n "$COSIGN_KEY" ]; then
+              docker run --rm --user "$U" -v "$K:/tmp/cosign.key:ro" -e COSIGN_PASSWORD --entrypoint cosign \
+                "ghcr.io/sncfdevelopers/knock:$KNOCK_VERSION" public-key --key /tmp/cosign.key > "$V/admission.pub"
+              verdict="$verdict -v $V/admission.pub:/tmp/admission.pub:ro"
+            fi
+          fi
           {
             echo "USKE_REGIS_CMD=$common -v $C:/home/regis/.docker/config.json:ro -v $RUNNER_TEMP/grype-db:/grype-db -e GRYPE_DB_CACHE_DIR=/grype-db -e GRYPE_DB_AUTO_UPDATE=false -e GRYPE_DB_MAX_ALLOWED_BUILT_AGE=48h -e GRYPE_CHECK_FOR_APP_UPDATE=false ghcr.io/sncfdevelopers/regis:$REGIS_VERSION-full"
             echo "USKE_KNOCK_CMD=$common -v $C:/tmp/.docker/config.json:ro -e KNOCK_REGISTRIES -e KNOCK_TRANSFORM_PACKAGE_MIRRORS $signer -e BUILDKIT_HOST=tcp://127.0.0.1:1234 ghcr.io/sncfdevelopers/knock:$KNOCK_VERSION"
+            [ -z "$verdict" ] || echo "USKE_KNOCK_SIGN_CMD=$common -v $C:/tmp/.docker/config.json:ro -e KNOCK_REGISTRIES $verdict ghcr.io/sncfdevelopers/knock:$KNOCK_VERSION"
             echo "USKE_AFTER_RECORD=$RUNNER_TEMP/after-record.sh"
             echo "USKE_WORK=$T"
           } >> "$GITHUB_ENV"

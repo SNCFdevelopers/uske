@@ -3,6 +3,7 @@
     {
       "tier": "Rejected",
       "tier_id": "rejected",
+      "conclusion": "refused",
       "rules": [
         {
           "slug": "no-secret",

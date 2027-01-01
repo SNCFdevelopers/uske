@@ -13,6 +13,7 @@ spec:
   # any other critical vulnerability is rejected, without a build.
   tiers:
     - id: direct-placement
+      accepts: true
       name: Direct placement
       condition: >-
         rules["cve-critical-os-fixable"].passed &&

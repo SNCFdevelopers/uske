@@ -21,7 +21,7 @@
           "type": "string"
         },
         "status": {
-          "description": "`signed`; `unchanged`: the last verdict already says this on this report, nothing was signed; `absent`: the registry no longer holds the digest; `refused`: the report cannot back a verdict on this image; `failed`: an operational failure, to be retried.",
+          "description": "`signed`; `unchanged`: the last verdict already says this on this report, nothing was signed; `absent`: the registry no longer holds the digest; `refused`: the verdict cannot be signed on this image, see `reason`; `failed`: an operational failure, to be retried.",
           "enum": [
             "signed",
             "unchanged",
@@ -31,6 +31,28 @@
           ],
           "title": "Status",
           "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "report-missing",
+                "report-mismatch",
+                "conclusion-mismatch"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "not-admitted",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why an entry was refused. `report-missing`, `report-mismatch`: the report cannot back a verdict on this image; `conclusion-mismatch`: the report concludes otherwise, or carries no conclusion; `not-admitted`: the entry says `PASSED`, and the image carries no signature of the admission signer.",
+          "title": "Reason"
         },
         "message": {
           "anyOf": [
@@ -42,7 +64,7 @@
             }
           ],
           "default": null,
-          "description": "Why an entry was refused or failed.",
+          "description": "Why an entry was refused or failed, for a person.",
           "title": "Message"
         }
       },

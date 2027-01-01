@@ -47,6 +47,10 @@ jobs:
     secrets:
       cosign-key: ${{ inputs.signer == 'key' && secrets.BENCH_COSIGN_KEY || '' }}
       cosign-password: ${{ inputs.signer == 'key' && secrets.BENCH_COSIGN_PASSWORD || '' }}
+      # Keyless, the run's identity admits, so the throwaway key can sign the re-judgments. With
+      # `key` it admits: no re-judgment is signed.
+      verdict-key: ${{ inputs.signer != 'key' && secrets.BENCH_COSIGN_KEY || '' }}
+      verdict-password: ${{ inputs.signer != 'key' && secrets.BENCH_COSIGN_PASSWORD || '' }}
   # The opt-in issues (change notify-owners), on a manual run only: a pull request never opens
   # issues in this repository.
   notify:

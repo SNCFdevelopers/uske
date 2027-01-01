@@ -25,6 +25,7 @@ spec:
   # "remediable" class is empty (specification §8.8.1a).
   tiers:
     - id: direct-placement
+      accepts: true
       name: Direct placement
       condition: >-
         rules["no-secret"].passed &&

@@ -14,6 +14,7 @@ metadata:
 spec:
   tiers:
     - id: direct-placement
+      accepts: true
       name: Direct placement
       condition: >-
         rules["cve-critical-os-fixable"].passed &&

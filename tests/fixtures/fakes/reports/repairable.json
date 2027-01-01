@@ -3,6 +3,7 @@
     {
       "tier": "Remediation required, then placement",
       "tier_id": "remediation-required",
+      "conclusion": "refused",
       "rules": [
         {
           "slug": "cve-critical-os-fixable",

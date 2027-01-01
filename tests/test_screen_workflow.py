@@ -450,7 +450,12 @@ class Shape(unittest.TestCase):
     def test_the_signing_key_is_an_optional_secret(self) -> None:
         # Requirement « le placeur signe ce qu'il place ».
         secrets = self.workflow[True]["workflow_call"]["secrets"]
-        for name in ("cosign-key", "cosign-password"):
+        for name in (
+            "cosign-key",
+            "cosign-password",
+            "verdict-key",
+            "verdict-password",
+        ):
             self.assertIs(secrets[name]["required"], False)
         env = next(s for s in self.all_steps() if s.get("name") == "Cribler")["env"]
         self.assertEqual(env["COSIGN_PASSWORD"], "${{ secrets.cosign-password }}")
@@ -482,23 +487,39 @@ class Shape(unittest.TestCase):
             for s in self.all_steps()
             if s.get("name") == "Compose the judge and placer commands"
         )["env"]
-        self.assertEqual(step_env, {"COSIGN_KEY": "${{ secrets.cosign-key }}"})
+        self.assertEqual(
+            step_env,
+            {
+                "COSIGN_KEY": "${{ secrets.cosign-key }}",
+                "COSIGN_PASSWORD": "${{ secrets.cosign-password }}",
+                "VERDICT_KEY": "${{ secrets.verdict-key }}",
+                "VERDICT_PASSWORD": "${{ secrets.verdict-password }}",
+            },
+        )
 
     def test_the_judge_never_sees_the_signer(self) -> None:
         regis = self.prefix("USKE_REGIS_CMD")
         for word in ("ACTIONS_ID_TOKEN", "cosign", "COSIGN", "KNOCK_ATTEST", "$signer"):
             self.assertNotIn(word, regis)
 
-    def composed(self, cosign_key: str) -> dict[str, list[str]]:
+    def composed(self, cosign_key: str, verdict_key: str = "") -> dict[str, list[str]]:
         """The prefixes as `uske` reads them: written to GITHUB_ENV by bash, then shlex."""
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "env"
+            docker = Path(tmp) / "bin" / "docker"  # derives the admission's public key
+            docker.parent.mkdir()
+            docker.write_text("#!/bin/sh\necho PUBLIC\n")
+            docker.chmod(0o755)
             subprocess.run(
                 ["bash", "-e", "-c", self.compose()],
                 check=True,
+                capture_output=True,
                 env={
                     **os.environ,
+                    "PATH": f"{docker.parent}{os.pathsep}{os.environ['PATH']}",
                     "COSIGN_KEY": cosign_key,
+                    "VERDICT_KEY": verdict_key,
+                    "VERDICT_PASSWORD": "s3cret",
                     "GITHUB_WORKSPACE": tmp,
                     "RUNNER_TEMP": tmp,
                     "GITHUB_ENV": str(out),
@@ -533,6 +554,41 @@ class Shape(unittest.TestCase):
         self.assertFalse([a for a in knock if a.startswith("ACTIONS_ID_TOKEN")])
         for arg in cmds["USKE_REGIS_CMD"]:
             self.assertNotIn("cosign", arg)
+
+    def test_without_a_verdict_key_no_command_signs_re_judgments(self) -> None:
+        for cosign_key in ("", "KEY"):
+            self.assertNotIn("USKE_KNOCK_SIGN_CMD", self.composed(cosign_key))
+
+    def test_re_judgments_are_signed_with_their_own_key(self) -> None:
+        """*A key for the re-judgments*: the placer's command never holds it, nor theirs the
+        admission's private key, and no command line shows the password."""
+        for cosign_key, admission in (
+            (
+                "",
+                {
+                    "identity": r"^https://github\.com/SNCFdevelopers/uske/\.github/workflows/"
+                    r"extra-screen\.yml@",
+                    "oidc_issuer": "https://token.actions.githubusercontent.com",
+                },
+            ),
+            ("KEY", {"key": "/tmp/admission.pub"}),
+        ):
+            with self.subTest(cosign_key=cosign_key):
+                cmds = self.composed(cosign_key, "VERDICT")
+                sign, place = cmds["USKE_KNOCK_SIGN_CMD"], cmds["USKE_KNOCK_CMD"]
+                name = "KNOCK_ATTEST_ADMISSION_SIGNER="
+                [signer] = [a for a in sign if a.startswith(name)]
+                self.assertEqual(json.loads(signer.removeprefix(name)), admission)
+                self.assertIn("KNOCK_ATTEST_KEY_REF=/tmp/verdict.key", sign)
+                self.assertFalse([a for a in sign if "/tmp/cosign.key" in a])
+                self.assertFalse([a for a in sign if a.startswith("ACTIONS_ID_TOKEN")])
+                self.assertFalse([a for a in place if "verdict" in a])
+                self.assertFalse([a for a in sign if "s3cret" in a])
+
+    def test_the_admission_key_is_refused_for_re_judgments(self) -> None:
+        with self.assertRaises(subprocess.CalledProcessError) as caught:
+            self.composed("KEY", "KEY")
+        self.assertIn(b"a key of their own", caught.exception.stdout)
 
     def test_the_lock_is_the_policy_name(self) -> None:
         self.assertEqual(
@@ -655,6 +711,10 @@ class Example(unittest.TestCase):
                 "cosign-key": "${{ inputs.signer == 'key' && secrets.BENCH_COSIGN_KEY || '' }}",
                 "cosign-password": (
                     "${{ inputs.signer == 'key' && secrets.BENCH_COSIGN_PASSWORD || '' }}"
+                ),
+                "verdict-key": "${{ inputs.signer != 'key' && secrets.BENCH_COSIGN_KEY || '' }}",
+                "verdict-password": (
+                    "${{ inputs.signer != 'key' && secrets.BENCH_COSIGN_PASSWORD || '' }}"
                 ),
             },
         )

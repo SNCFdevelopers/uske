@@ -8,9 +8,11 @@ it after `argo lint`.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -428,6 +430,51 @@ class Manifests(unittest.TestCase):
         self.assertIn("regis evaluate", shell(templates["regis-evaluate"]))
         self.assertNotIn("regis analyze", shell(templates["regis-evaluate"]))
 
+    def test_re_judgments_are_never_signed_with_the_admission_key(self) -> None:
+        """*No key for the re-judgments*: without a complete Secret of its own, the step signs
+        nothing and names what to create."""
+        templates = {
+            t["name"]: t for t in self.base["uske-policy"]["spec"]["templates"]
+        }
+        container = templates["knock-sign"]["container"]
+        for variable in container["env"]:
+            source = variable["valueFrom"]["secretKeyRef"]
+            self.assertEqual(
+                (source["name"], source["optional"]), ("uske-verdict-signer", True)
+            )
+        script = container["args"][0].replace("{{workflow.parameters.name}}", "p")
+        script = script.replace("/work/verdicts", "verdicts")
+        admission = '{"key": "/keys/admission/cosign.pub"}'
+        for own, signs in (
+            ({}, False),
+            ({"VERDICT_SIGNER": "key", "VERDICT_ADMISSION_SIGNER": admission}, False),
+            ({"VERDICT_SIGNER": "key", "VERDICT_KEY_REF": "/k"}, False),
+            (
+                {"VERDICT_SIGNER": "key", "VERDICT_KEY_REF": "/k",
+                 "VERDICT_ADMISSION_SIGNER": admission},
+                True,
+            ),
+            ({"VERDICT_SIGNER": "keyless", "VERDICT_ADMISSION_SIGNER": admission}, True),
+        ):  # fmt: skip
+            with self.subTest(own=own), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / "verdicts").mkdir()
+                knock = root / "knock"
+                knock.write_text('#!/bin/sh\necho "{}" > p.signed.json\nexit 2\n')
+                knock.chmod(0o755)
+                done = subprocess.run(
+                    ["sh", "-c", script],
+                    cwd=root,
+                    env={"PATH": f"{root}:{os.environ['PATH']}", **own},
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(done.returncode == 0, signs, done.stderr)
+                self.assertEqual((root / "verdicts" / "p.signed.json").exists(), signs)
+                if not signs:
+                    self.assertIn("uske-verdict-signer", done.stderr)
+
     def test_both_ceilings_are_one(self) -> None:
         """*La base et le banc*: policies at a time and judgements at a time, both 1."""
         for overlay in (self.base, self.kind):
@@ -444,7 +491,7 @@ class Manifests(unittest.TestCase):
             ("regis-analyze", {"grype", "registry-ca"}),
             ("knock", {"registry-ca", "knock-key"}),
             ("knock-once", {"registry-ca", "knock-key"}),
-            ("knock-sign", {"registry-ca", "knock-key"}),
+            ("knock-sign", {"registry-ca", "admission-pub", "verdict-key"}),
             ("checkout", {"work", "repository"}),
         ):
             with self.subTest(template=name):

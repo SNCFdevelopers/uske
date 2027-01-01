@@ -11,8 +11,8 @@ resources:
   - artifacts.yaml
 images:
   - {name: uske, newName: uske, newTag: dev}
-  - {name: regis, newName: ghcr.io/sncfdevelopers/regis, digest: "sha256:e5f63c0a2776a7b15dd847b5bd9763183680dcb42760ca8242bce39d4a9fb00c"}  # 0.47.0-full
-  - {name: knock, newName: ghcr.io/sncfdevelopers/knock, digest: "sha256:4704637040731bdd9be509414ea4b2de1cd25990ff39911b3514c437e60835ea"}  # 0.23.0
+  - {name: regis, newName: ghcr.io/sncfdevelopers/regis, digest: "sha256:a1e9969dfbb14fff3590d0a1c6757b6322c44a92e7fd32f9e2eeebfa43e2df01"}  # 0.48.0-full
+  - {name: knock, newName: ghcr.io/sncfdevelopers/knock, digest: "sha256:55353036d31315ea0c65425b4dcd43751969014f8bba68141f90d778376e4a76"}  # 0.24.0
 patches:
   # Rounds are started by hand here.
   - target: {kind: CronWorkflow, name: uske}
@@ -59,9 +59,12 @@ patches:
         path: /spec/volumes
         value:
           - {name: repository, hostPath: {path: /repository, type: Directory}}
-          # The CA bundle for regis and knock, and knock's test signing key.
+          # The CA bundle for regis and knock, knock's test signing key, and the key that signs
+          # the re-judgments, with the public half of the first.
           - {name: registry-ca, secret: {secretName: registry-ca}}
           - {name: knock-key, secret: {secretName: uske-knock-key}}
+          - {name: admission-pub, secret: {secretName: uske-knock-key, items: [{key: cosign.pub, path: cosign.pub}]}}
+          - {name: verdict-key, secret: {secretName: uske-verdict-key}}
       # checkout: the policy file and the rule sets only, from the host; the work artifact then
       # stays small.
       - op: replace
@@ -92,12 +95,14 @@ patches:
         value:
           - {name: registry-ca, mountPath: /etc/registry-ca, readOnly: true}
           - {name: knock-key, mountPath: /keys, readOnly: true}
-      # knock-sign, the verdicts of a replayed playbook: the same mounts as knock.
+      # knock-sign, the verdicts of a re-judgment: a key of its own, and of the admission's the
+      # public half only.
       - op: add
         path: /spec/templates/18/container/volumeMounts  # knock-sign
         value:
           - {name: registry-ca, mountPath: /etc/registry-ca, readOnly: true}
-          - {name: knock-key, mountPath: /keys, readOnly: true}
+          - {name: admission-pub, mountPath: /keys/admission, readOnly: true}
+          - {name: verdict-key, mountPath: /keys/verdict, readOnly: true}
   # The renewal: passes started by hand (renewal.yaml), the same sources, CA and key. A template it
   # references in uske-policy or uske-screening is patched there; its volumes come from here.
   - target: {kind: CronWorkflow, name: uske-renewal}
@@ -130,7 +135,8 @@ patches:
         value:
           - {name: repository, hostPath: {path: /repository, type: Directory}}
           - {name: registry-ca, secret: {secretName: registry-ca}}
-          - {name: knock-key, secret: {secretName: uske-knock-key}}
+          - {name: admission-pub, secret: {secretName: uske-knock-key, items: [{key: cosign.pub, path: cosign.pub}]}}
+          - {name: verdict-key, secret: {secretName: uske-verdict-key}}
   # dt-sync (change `dt-sync`): passes started by hand, the same checkout, CA and policies.
   - target: {kind: CronWorkflow, name: dt-sync}
     patch: |-

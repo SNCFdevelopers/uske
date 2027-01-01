@@ -6,7 +6,7 @@
 
 Anything that is not a readable answer places nothing, as a refusal does, without being one.
 *Outcomes* returns `inconclusive` for
-a report that is missing, empty, unreadable or has no known tier; the *Gate* returns nothing for an
+a report that is missing, empty, unreadable or has no conclusion; the *Gate* returns nothing for an
 inconclusive digest; a missing apply file means that nothing was applied; a policy with an unknown
 track is never sent to the judge. The *Census* does the opposite, and says so: an image whose usage
 stays unanswered is counted separately, so that the figure it publishes does not drop silently. So
@@ -37,8 +37,8 @@ writes as JSON. Each step can be reread, replayed and tested with its input file
 
 The policies, their owners and their tracks are in the policy repository; the addresses and the
 secrets, in the environment. `uske` carries no business knowledge: a track names its playbook
-file (`playbooks.py`), and what the playbook decides is read from it, its tier `id` and its
-`curable` rules.
+file (`playbooks.py`), and what the playbook decides is read from it: its accepting
+tiers, the `id` of the others and its `curable` rules.
 
 ## Security
 
@@ -47,6 +47,8 @@ file (`playbooks.py`), and what the playbook decides is read from it, its tier `
 - **Least privilege**: the service account can only report step outputs and artifact GC tasks,
   and create and watch the child Workflows (*Deployment View*). The journal's S3 keys reach only
   the steps that read or write it.
+- **Two signing keys**: the placer admits with one and signs re-judgments with another. `uske` never
+  falls back from the second to the first: without it, no re-judgment is signed.
 - **Nothing is taken on trust**: the *Tracker sync* verifies the placer's CycloneDX attestation,
   with its public key, before sending an inventory. One exception, never in the deployed workflow:
   `--unverified-registry` sends the unsigned inventories of one named host, tagged

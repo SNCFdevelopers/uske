@@ -85,12 +85,14 @@ uv run uske screen --policy policies/redis.yaml --playbooks playbooks/ --results
   each source to repair is recorded `inconclusive` (`uske/no-transit`), with a warning on stderr.
 
 It runs `regis` and `knock` from `PATH`, without a shell, and reads only the files they write and
-their exit codes. Three environment variables change that:
+their exit codes. Four environment variables change that:
 
 ```bash
 # A prefix replaces the command name; the arguments are appended.
 export USKE_REGIS_CMD="docker run --rm -v $PWD:$PWD ghcr.io/sncfdevelopers/regis:VERSION"
 export USKE_KNOCK_CMD="docker run --rm -v $PWD:$PWD --env-file knock.env ghcr.io/sncfdevelopers/knock:VERSION"
+# The same knock, holding the key that signs re-judgments. Unset, none is signed.
+export USKE_KNOCK_SIGN_CMD="docker run --rm -v $PWD:$PWD --env-file knock-sign.env ghcr.io/sncfdevelopers/knock:VERSION"
 # Run by `sh -c`, with USKE_POLICY, USKE_RESULTS and USKE_STEP set, after each step that wrote the journal.
 export USKE_AFTER_RECORD='git -C "$USKE_RESULTS" add -A && git -C "$USKE_RESULTS" commit -qm "journal($USKE_POLICY): $USKE_STEP"'
 # The URI naming this installation, the source of every journal line; --judge-only does without.
@@ -323,7 +325,7 @@ A verdict has no expiry date: its reader refuses one that is too old. `knock ver
 tolerates 7 days by default, `knock`'s Kyverno example 720 hours. The `uske-renewal` `CronWorkflow`
 analyzes the placed images again before that, and has `knock` sign the new verdicts
 ([how it works](../explanation/how-it-works.md#verdicts-that-age)). It runs every hour, apart from
-the screenings, and needs `knock` 0.23.0 or later.
+the screenings, and needs `knock` 0.24.0 or later and [a key to sign with](#sign-the-re-judgments).
 
 **Set `renew-after` in the overlay**: the base gives it no value, and the Workflow is refused
 without one. Put it below the age your strictest reader tolerates, with room for the wait and for
@@ -397,30 +399,49 @@ these images. Decisions written by hand stay as they are.
 
 It also replays the playbook on the images already placed, from the reports it kept, and has
 `knock` sign the new verdicts ([how it works](../explanation/how-it-works.md#images-already-placed)).
-An image that no longer passes stays in the registry with a `FAILED` verdict. This needs
-`knock` 0.23.0 or later: with an older one, the policy fails when a verdict is due.
+An image that no longer passes stays in the registry with a `FAILED` verdict. The signature needs
+[a key of its own](#sign-the-re-judgments).
 
 **Before you add a rule that reads a new analyzer**, declare the analyzer in the playbook's
 `spec.analyzers`, and let the images be analyzed with it. The reports kept until then lack its
 findings: the replay cannot conclude on them, and signs nothing unless another critical rule fails.
 
-`uske` signs these verdicts with the key of the Secret `uske-knock`, the admission's. To sign them
-with a key of their own, create the Secret `uske-verdict-signer`. Its keys replace those of
-`uske-knock` on that step only:
-
-| Key | Value |
-| --- | --- |
-| `KNOCK_ATTEST_SIGNER`, `KNOCK_ATTEST_KEY_REF` | The orchestrator's signer and key |
-| `KNOCK_ATTEST_VERDICT_SIGNERS` | The admission's public key, such as `[{"key": "/keys/admission.pub"}]` |
-
-Mount both key files on the `knock-sign` template. Then make the readers trust the new key: knock's
-guide *Sign the verdict of a re-judgment* says where.
-
 | What you see | What to do |
 | --- | --- |
 | `<n> placed image(s) not replayed` | Read the `replay` step's log. The next screening tries again. |
-| `<n> verdict(s) not signed` | The `record` step names each image, with `knock`'s reason. The next screening signs again, without another replay. |
 | `standing` and `inconclusive` in the journal | The playbook could not conclude. The next [renewal](#renew-the-verdicts) analyzes the image, whatever its age. |
+
+### Sign the re-judgments
+
+A replay or a renewal signs a new verdict on an image already placed. `uske` signs it with a key
+that only does that. It never uses the admission's: whoever steals one key can then not both admit
+an image and change its verdict. This needs `knock` 0.24.0 or later.
+
+1. Create a key pair, such as with `cosign generate-key-pair`. Do not reuse the admission's.
+2. Create the Secret `uske-verdict-signer`:
+
+   | Key | Value |
+   | --- | --- |
+   | `KNOCK_ATTEST_SIGNER` | `key`, or `keyless` |
+   | `KNOCK_ATTEST_KEY_REF` | The new private key, such as `/keys/verdict/cosign.key`. Not read with `keyless` |
+   | `KNOCK_ATTEST_ADMISSION_SIGNER` | Who admits: `{"key": "/keys/admission/cosign.pub"}`, or `{"identity": "…", "oidc_issuer": "…"}` |
+   | `COSIGN_PASSWORD` | The password of the new key |
+
+3. Mount the new key, and the **public** half of the admission's, on the `knock-sign` template. Add
+   their volumes to `uske-policy` and to `uske-renewal-policy`
+   ([the kind overlay](../../deploy/kind/kustomization.yaml) shows both).
+4. Make the readers trust the new key for verdicts only, with `KNOCK_ATTEST_VERDICT_SIGNERS`:
+   knock's guide *Sign the verdict of a re-judgment* says where. An image signature counts only
+   from the admission's key.
+
+With `uske screen` and `uske renew`, set the same variables in the command of
+`USKE_KNOCK_SIGN_CMD` ([Screen locally](#screen-locally)).
+
+| What you see | What to do |
+| --- | --- |
+| `No verdict signed: uske has no key of its own`, or `<n> verdict(s) due, none signed` | Follow the steps above. The decisions are in the journal, and the next screening signs the verdicts due. |
+| `<n> verdict(s) not signed` | The `record` step names each image, with `knock`'s reason. The next screening signs again, without another replay. |
+| `not-admitted` as that reason | The image has no signature from the signer that `KNOCK_ATTEST_ADMISSION_SIGNER` names. Check that value first: `knock` signs no `PASSED` on an image nobody admitted. |
 
 ### A record step fails: a later line wins
 

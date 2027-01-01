@@ -14,9 +14,14 @@ API (`census`: enumerate the registry, subtract what the journals record as plac
 A policy's track names its playbook: `admission-track: derogation` is judged with
 `<playbooks>/derogation.yaml`. `uske` knows no track, so a repository adds one by adding its file; a
 track without its file is never evaluated (`uske/unknown-track`). Of a playbook, `uske` reads only
-two things: the `id` of each tier (`direct-placement`, `remediation-required`, `rejected`), never
-its name, and the rules tagged `curable`. Before anything is judged, it refuses a playbooks directory
-whose tiers lack such an `id` ([`uske/playbooks.py`](../../uske/playbooks.py)).
+three things: which tiers accept (`accepts: true`), the `id` of the others (`remediation-required`
+or `rejected`), and the rules tagged `curable`. Before anything is judged, it refuses a playbooks
+directory where a playbook has no accepting tier, or another tier without such an `id` ([`uske/playbooks.py`](../../uske/playbooks.py)).
+
+`regis` concludes, and `uske` follows: an image is placed on its verdict only if the report says
+`conclusion: accepted`. On `refused`, the `id` of the tier reached says whether a remediation is
+worth trying. Anything else is `inconclusive`. This needs `regis` 0.48.0 and `knock` 0.24.0 or
+later; `knock` checks the same conclusion before it signs.
 
 Policies and playbooks are not in the image: a screening checks out the repository that holds them.
 
@@ -127,13 +132,15 @@ the current one on the report it kept (`regis evaluate`): no image is analyzed a
 decision keeps the date of its findings (`analyzed_at`).
 
 `knock sign-verdicts` then signs the new verdict on the placed digest: `PASSED` for
-`direct-placement`, `FAILED` for any other conclusive state. The image stays where it is, and
+`direct-placement`, `FAILED` for any other conclusive state. It signs with a key that cannot admit:
+one stolen key is not enough to let an image in and to change its verdict
+([the steps](../how-to/operate.md#sign-the-re-judgments)). The image stays where it is, and
 `knock verify --require verdict` refuses it on a `FAILED`. A copy, or a rebuild that only adds to
 its source, follows its source's judgment; an image held in the transit has its own.
 
 | The replay | The verdict on the image |
 | --- | --- |
-| passes | `PASSED`, under the new playbook |
+| is accepted | `PASSED`, under the new playbook |
 | fails a critical rule, whatever else is unfinished | `FAILED` |
 | leaves a critical rule unfinished, and fails none | the former one stays; the operators are told |
 | has no report to read (`uske/report-missing`) | the former one stays; the operators are told |
