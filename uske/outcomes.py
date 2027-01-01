@@ -241,8 +241,9 @@ REASONS = (
         "Closing line on the source: its remediated image was judged and refused. One attempt "
         "per source; this is not a new verdict on the source (SDR-0016).",
         "The line's `rebuilt` key is the digest of the refused image: `uske decisions` on the "
-        "source shows that image's line and report. To try again, reopen the source: append "
-        "a `uske/reopened` line by hand, as " + HOW + " shows.",
+        "source shows that image's line and report. A changed playbook or track reopens the "
+        "source. To try again under the same playbook, append a `uske/reopened` line by hand, "
+        "as " + HOW + " shows.",
     ),
     Reason(
         "uske/transformation-refused",
@@ -251,8 +252,8 @@ REASONS = (
         "behavior, held without a remediation order) was judged and refused. The transform "
         "is at fault, not the source: the line keeps the refused `transform_version`.",
         "Fix the import's `transform:` in the policy. The next screening whose plan carries "
-        "another transform version builds and judges the image again; until then the "
-        "operation is withheld.",
+        "another transform version builds and judges the image again, and so does the next "
+        "one after the playbook or the track changes; until then the operation is withheld.",
     ),
     Reason(
         "uske/rebuild-refused",
@@ -271,8 +272,7 @@ REASONS = (
         "`remediate:` step: `knock` held the operation back.",
         "Declare `remediate:` in the policy, then reopen the source ("
         + HOW
-        + "); or remove "
-        "the rule from the track's repairable list.",
+        + "); or remove the rule's `curable` tag from the track's playbook, which reopens it.",
     ),
     Reason(
         "uske/no-transit",

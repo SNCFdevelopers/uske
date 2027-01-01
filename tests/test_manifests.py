@@ -296,6 +296,21 @@ class Manifests(unittest.TestCase):
             for step in group
         }
         self.assertEqual(steps["pending"]["template"], "uske-read")
+        for gate in ("policy", "staged"):  # both gates compare the track's playbook
+            [pending] = [
+                step
+                for group in templates[gate]["steps"]
+                for step in group
+                if step["name"] == "pending"
+            ]
+            [args] = [
+                p["value"]
+                for p in pending["arguments"]["parameters"]
+                if p["name"] == "args"
+            ]
+            self.assertIn(
+                "--playbooks /work/repo/{{workflow.parameters.playbooks}}", args
+            )
         self.assertEqual(steps["resolve"]["template"], "uske-read")
         for template in self.base["uske-policy"]["spec"]["templates"]:
             for group in template.get("steps", []):

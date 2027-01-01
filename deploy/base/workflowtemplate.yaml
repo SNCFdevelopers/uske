@@ -330,6 +330,7 @@ spec:
                 - name: args
                   value: >-
                     pending --policy {{workflow.parameters.path}}
+                    --playbooks /work/repo/{{workflow.parameters.playbooks}}
                     --plan /work/plans/{{workflow.parameters.name}}.json --results {{workflow.parameters.results}}
               artifacts:
                 - {name: work, from: "{{steps.plan.outputs.artifacts.work}}"}
@@ -539,6 +540,7 @@ spec:
                 - name: args
                   value: >-
                     pending --policy {{workflow.parameters.path}}
+                    --playbooks /work/repo/{{workflow.parameters.playbooks}}
                     --staged /work/staged/{{workflow.parameters.name}}.json --results {{workflow.parameters.results}}
               artifacts:
                 - {name: work, from: "{{inputs.artifacts.work}}"}

@@ -18,7 +18,7 @@
 | ID | Stimulus | Environment | Expected response | Measure | Met? |
 |----|----------|-------------|-------------------|---------|------|
 | QS-01 | The judge fails, or returns a report that is empty, unreadable or has no known tier | degraded | The outcome is `inconclusive`; no operation is returned to the placer for this digest | **0** operations returned, across the six cases of the test | yes — `test_fail_closed` |
-| QS-02 | A remediated image is refused at the second gate | normal | The source is closed and is no longer remediated | **0** remediation orders for this source in the following screenings | yes — `test_a_refused_rebuild_closes_its_source` |
+| QS-02 | A remediated image is refused at the second gate | normal | The source is closed and is no longer remediated | **0** remediation orders for this source in the following screenings, under the same playbook | yes — `test_a_refused_rebuild_closes_its_source` |
 | QS-03 | A team contests a refusal that is three weeks old | normal | Date, state, playbook and reason found with `uske decisions` | **1 minute** at most, from question to answer | **not measured** — no real journal is three weeks old (RISK-02) |
 | QS-04 | Two successive copies of a journal file are compared | normal | The older one is a prefix of the newer one | **0** modified or deleted lines | partly — `test_append_only_and_repeat_suppressed` covers `uske`; in the cluster, the bucket's version history shows an overwrite or a deletion, but a bucket administrator can delete versions (RISK-01) |
 | QS-05 | A first gate is replayed after a source was closed | degraded | The source stays closed | **0** lines that reopen it | yes — `test_replaying_the_first_gate_does_not_reopen_a_closed_source` |

@@ -44,7 +44,8 @@ Without a transit, a `staged` operation is withheld and its source recorded `inc
 (`uske/no-transit`); the rest of the plan is placed. A transformed image that is judged and
 refused does not close its source: the transform is at fault, not the source. The journal gets a
 `rejected` line on the source, reason `uske/transformation-refused`, with the refused
-`transform_version`, and the operation is withheld until a plan carries another transform version:
+`transform_version`, and the operation is withheld until a plan carries another transform version,
+or the playbook changes:
 fix the import's `transform:`, and the next screening builds and judges the image again. An image
 that is both repaired and transformed is a repair: its refusal says `uske/remediation-refused`.
 This needs `knock` 0.18.0 or later, which brings `setUser` and `removePackages` and writes `staged`
@@ -88,7 +89,7 @@ the mark. That needs `knock` 0.16.0 or later, which writes `remediated` in its p
 one does not write the key, and nothing is renewed. A
 repaired image that is judged and refused closes its source: the
 journal gets a `rejected` line on the source digest, reason `uske/remediation-refused` (older
-lines say `uske/rebuild-refused`), and that source is not ordered again. An order on an import
+lines say `uske/rebuild-refused`), and that source is not ordered again under that playbook. An order on an import
 that declares no `remediate:` closes the source too (`uske/remediation-undeclared`).
 This holds for a renewed repair too: when the tag carries a repair, a new source that `regis`
 judged sound is still ordered repaired, and if the repaired image is refused, the source is
@@ -101,7 +102,20 @@ The journal keeps both verdicts and the link: the source's line, the held image'
 wrote (`placed`): at `--apply-plan` for a copy or a rebuild placed directly, after `knock promote`
 for a held image.
 
-To reopen a source, someone writes one line, dated when they write it:
+A decision holds for the playbook it was taken under: the journal line keeps its fingerprint
+(`ruleset`, the sha256 of the file). When `knock` plans an image `uske` decided under another
+playbook, because the file changed or the policy changed track, the screening judges it again
+under the current one. The new decision is written even when the state is the same, so the next
+screening does not judge the image again. Any edit of the file counts, a comment included.
+
+Closing lines follow the same rule. After `uske/remediation-refused`,
+`uske/remediation-undeclared` or `uske/transformation-refused`, a changed playbook has the source
+judged from the start: repaired or transformed again if it still calls for it, and closed again if
+the new image is refused. A decision a person took (`placed-by-exception`, `abandoned`, an
+arbitrated `rejected`) is never reopened this way. An image `knock` no longer plans, because it is
+already placed, is not judged again either.
+
+To reopen a source under the same playbook, someone writes one line, dated when they write it:
 
 ```json
 {"ts": "2026-10-10T16:13:29Z", "ref": "<source ref>", "digest": "<source digest>", "state": "inconclusive", "ruleset": "none", "reason": "uske/reopened"}

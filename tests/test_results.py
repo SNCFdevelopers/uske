@@ -63,6 +63,50 @@ class KeepTest(unittest.TestCase):
         kept, _ = results.keep([], new)
         self.assertEqual(kept, new[:1])
 
+    def test_a_repeated_state_under_another_playbook_is_kept_once(self):
+        old = line("D", "2026-11-14T05:00:00Z", "rejected", ruleset="sha256:a")
+        new = line("D", "2026-11-14T05:10:00Z", "rejected", ruleset="sha256:b")
+        self.assertEqual(results.keep([old], [new])[0], [new])
+        self.assertEqual(
+            results.keep([old, new], [{**new, "ts": "2026-11-14T05:20:00Z"}])[0], []
+        )
+
+    def test_a_repeated_state_never_follows_a_decision_by_hand(self):
+        hand = line(
+            "D", "2026-11-14T05:00:00Z", "rejected", arbitration={"by": "j", "why": "w"}
+        )
+        new = line("D", "2026-11-14T05:10:00Z", "rejected", ruleset="sha256:b")
+        self.assertEqual(results.keep([hand], [new])[0], [])
+
+
+class PendingTest(unittest.TestCase):
+    def due(self, *lines) -> bool:
+        return bool(results.pending([{"digest": "D"}], list(lines), "sha256:b"))
+
+    def test_what_a_changed_playbook_reopens(self):
+        ts = "2026-11-14T05:00:00Z"
+        old = line("D", ts, "rejected", ruleset="sha256:a")
+        by = {"by": "j", "why": "w"}
+        for name, lines, due in (
+            ("never decided", [], True),
+            ("refused", [old], True),
+            ("sound", [{**old, "state": "direct-placement"}], True),
+            ("same playbook", [{**old, "ruleset": "sha256:b"}], False),
+            ("closed", [{**old, "reason": "uske/remediation-refused"}], True),
+            ("arbitrated", [{**old, "arbitration": by}], False),
+            ("imported", [{**old, "ts_origin": ts}], False),
+            ("no playbook", [{**old, "ruleset": "none"}], False),
+            ("abandoned", [{**old, "state": "abandoned"}], False),
+            ("exception", [{**old, "state": "placed-by-exception"}], False),
+            (
+                "a placement is no decision",
+                [{**old, "ruleset": "sha256:b"}, {**old, "placed": "sha256:p"}],
+                False,
+            ),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.due(*lines), due)
+
 
 class OverriddenTest(unittest.TestCase):
     def test_a_line_from_another_run_since_the_start_wins(self):

@@ -6,6 +6,7 @@ the `id` of its tiers and the rules tagged `curable`; the schema stays `regis`'s
 
 from __future__ import annotations
 
+import hashlib
 import re
 from pathlib import Path
 from typing import Literal
@@ -91,6 +92,11 @@ def resolve(track: str | None, playbooks_dir: str | Path) -> Path | None:
     root = Path(playbooks_dir).resolve()
     path = (root / f"{track}.yaml").resolve()
     return path if path.is_relative_to(root) and path.is_file() else None
+
+
+def fingerprint(raw: bytes | None) -> str:
+    """The `ruleset` a journal line carries: the playbook's content, or `none` without one."""
+    return "none" if raw is None else "sha256:" + hashlib.sha256(raw).hexdigest()
 
 
 def curable(playbook: Playbook) -> frozenset[str]:
