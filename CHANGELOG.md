@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.1](https://github.com/SNCFdevelopers/uske/compare/v0.15.0...v0.15.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **renewal:** fail the pass when a policy could not be renewed ([#188](https://github.com/SNCFdevelopers/uske/issues/188)) ([fbf24d6](https://github.com/SNCFdevelopers/uske/commit/fbf24d6e8a3b1f56a5966a1638d9d0eb695a48c6))
+
 ## [0.15.0](https://github.com/SNCFdevelopers/uske/compare/v0.14.0...v0.15.0) (2027-01-01)
 
 
