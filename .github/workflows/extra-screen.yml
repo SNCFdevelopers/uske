@@ -62,7 +62,7 @@ on:
 permissions: {}
 
 env:
-  USKE_VERSION: 0.16.0 # x-release-please-version
+  USKE_VERSION: 0.16.1 # x-release-please-version
   # renovate: datasource=docker depName=ghcr.io/sncfdevelopers/regis
   REGIS_VERSION: 0.48.0
   # renovate: datasource=docker depName=ghcr.io/sncfdevelopers/knock
