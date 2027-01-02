@@ -57,6 +57,7 @@ which is a log and not the list of what is in force.
 | [0032](../../adr/local/0032-grype-cache-in-screen.md) | The `screen` job keeps its grype database cache (supersedes ADR-0030 for that one cache) | accepted | 2026-12-18 | Operability | yes — `.github/check-pipeline.sh` excuses only that cache |
 | [0033](../../adr/local/0033-journal-lines-are-cloudevents.md) | Journal lines are CloudEvents, the contract with the adapters that carry decisions | accepted | 2026-12-19 | Contestability | yes — `tests/test_events.py`; change `journal-lines-as-cloudevents` |
 | [0034](../../adr/local/0034-notify-sends-journal-events.md) | A notify step sends journal events to adapters, GitHub Issues first | accepted | 2026-12-19 | Contestability | yes — `tests/test_notify.py`, `tests/test_github_issues.py`; change `notify-owners` |
+| [0035](../../adr/local/0035-merge-on-the-maintainers-order.md) | The agent merges a pull request on the maintainer's order, and only then (supersedes ADR-0022) | accepted | 2027-01-02 | Operability | yes — `.claude/settings.json` asks before `gh pr merge` |
 
 ### The ontrack-engineering track
 
@@ -86,7 +87,7 @@ ontrack check` measures it.
 | [ADR-0019](../../adr/ontrack-engineering/ADR-0019-vulnerabilities.md) | Vulnerabilities | accepted | 2026-12-12 | **no** — #85 |
 | [ADR-0020](../../adr/ontrack-engineering/ADR-0020-adding-dependencies.md) | Adding a dependency | accepted | 2026-12-12 | yes |
 | [ADR-0021](../../adr/ontrack-engineering/ADR-0021-build-provenance.md) | Build provenance | accepted | 2026-12-12 | **no** — #86 |
-| [ADR-0022](../../adr/ontrack-engineering/ADR-0022-review-and-merge.md) | Review and merge | accepted | 2026-12-12 | yes — #89 |
+| [ADR-0022](../../adr/ontrack-engineering/ADR-0022-review-and-merge.md) | Review and merge | accepted — superseded by 0035 | 2026-12-12 | not applicable — superseded |
 | [ADR-0023](../../adr/ontrack-engineering/ADR-0023-license.md) | License | accepted | 2026-12-12 | yes |
 | [ADR-0024](../../adr/ontrack-engineering/ADR-0024-code-scanning.md) | Code scanning | accepted | 2026-12-12 | **no** — #86 |
 | [ADR-0025](../../adr/ontrack-engineering/ADR-0025-tools.md) | Tools outside the package manager | accepted | 2026-12-12 | yes — #91 |
